@@ -9,6 +9,7 @@ on:
         options:
           - all
           - kernel
+          - iso
         default: all
       kernel_version:
         description: "Exact kernel version (blank = latest of the series)"
@@ -125,6 +126,7 @@ jobs:
             out/*.iso
             out/*.sha256
           retention-days: 30
+          compression-level: 0
           if-no-files-found: warn
 
       - name: Smoke test in QEMU
