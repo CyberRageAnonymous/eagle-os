@@ -47,7 +47,12 @@ shopt -s nullglob
 kernel_debs=("$KERNEL_DEBS"/linux-image-*.deb)
 [ "${#kernel_debs[@]}" -gt 0 ] || die "no linux-image-*.deb in $KERNEL_DEBS"
 mkdir -p "$WORK/config/packages.chroot"
-cp -f "$KERNEL_DEBS"/*.deb "$WORK/config/packages.chroot/"
+# Only the image package goes into the live system. Headers and linux-libc-dev
+# are build-time output; installing them could conflict with Debian's own
+# (newer) versions in the archive.
+cp -f "$KERNEL_DEBS"/linux-image-*.deb "$WORK/config/packages.chroot/"
+[ "$(find "$WORK/config/packages.chroot" -maxdepth 1 -name 'linux-image-*.deb' | wc -l)" -gt 0 ] \
+    || die "no linux-image package staged from $KERNEL_DEBS"
 log "Staged ${#kernel_debs[@]} kernel package(s)"
 
 # live-build installs and copies ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}; derive both
