@@ -123,7 +123,7 @@ root password, and removes any other leftover `user` account. It then writes
 `/etc/default/grub` and runs:
 
 - UEFI: `grub-install --target=x86_64-efi --efi-directory=/boot/efi
-  --bootloader-id="Eagle OS" --removable`
+  --bootloader-id=eagle-os --removable`
 - BIOS: `grub-install --target=i386-pc <disk>`
 
 followed by `update-grub` in both cases. All output is appended to

@@ -78,11 +78,11 @@ Metasploit runs without a database for basic use:
 msfconsole
 ```
 
-For the database-backed workflow, install PostgreSQL and initialize the
-database:
+For the database-backed workflow, start PostgreSQL and initialize the
+database. The live image disables PostgreSQL at boot, so start it on demand:
 
 ```bash
-sudo apt-get install postgresql
+sudo systemctl start postgresql
 sudo msfdb init
 ```
 
