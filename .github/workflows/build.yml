@@ -1,0 +1,151 @@
+name: Build 18 & 19 OS
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Build target"
+        type: choice
+        options:
+          - all
+          - kernel
+        default: all
+      kernel_version:
+        description: "Exact kernel version (blank = latest of the series)"
+        type: string
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KERNEL_SERIES: "6.12"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install lint tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml shellcheck
+      - name: Run repository lint
+        run: bash scripts/lint.sh
+
+  kernel:
+    name: Linux kernel ${{ env.KERNEL_SERIES }}.y
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KERNEL_VERSION: ${{ github.event.inputs.kernel_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libelf-dev libssl-dev dpkg-dev \
+            fakeroot rsync kmod cpio zstd xz-utils python3
+
+      - name: Restore cached kernel packages
+        id: kernel_cache
+        uses: actions/cache@v4
+        with:
+          path: out/kernel
+          key: kernel-${{ env.KERNEL_SERIES }}-${{ env.KERNEL_VERSION }}-${{ hashFiles('config/kernel/fragment.config', 'scripts/build-kernel.sh') }}
+
+      - name: Build kernel
+        if: steps.kernel_cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-kernel.sh
+
+      - name: Show kernel packages
+        run: |
+          ls -lh out/kernel
+          cat out/kernel/kernel-build-info.txt || true
+
+      - name: Upload kernel packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-debs
+          path: out/kernel/
+          retention-days: 30
+
+  iso:
+    name: ISO image
+    needs: kernel
+    if: >-
+      needs.kernel.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.event.inputs.target != 'kernel')
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Download kernel packages
+        uses: actions/download-artifact@v4
+        with:
+          name: kernel-debs
+          path: out/kernel
+
+      - name: Build ISO (Debian trixie container)
+        run: bash scripts/docker-build.sh
+
+      - name: Upload ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: |
+            out/*.iso
+            out/*.sha256
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Smoke test in QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86
+          bash scripts/smoke-test.sh
+          cat out/smoke-test.log | tail -n 20
+
+      - name: Publish release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          iso="$(ls out/18-19-os-*.iso | head -n1)"
+          name="$(basename "$iso")"
+          mkdir -p out/release
+          split -b 1900M -d --suffix-length=2 "$iso" "out/release/${name}.part-"
+          sha256sum "$iso" > "out/release/${name}.sha256"
+          gh release create "${GITHUB_REF_NAME}" \
+            out/release/* \
+            --title "18 & 19 OS ${GITHUB_REF_NAME#v}" \
+            --notes-file docs/RELEASE_NOTES.md

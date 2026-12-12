@@ -1,0 +1,12 @@
+NAME="18 & 19 OS"
+VERSION="1.0 (Genesis)"
+ID=eighteennineteen
+ID_LIKE=debian
+VERSION_ID="1.0"
+VERSION_CODENAME=genesis
+PRETTY_NAME="18 & 19 OS 1.0 (Genesis)"
+ANSI_COLOR="38;5;208"
+HOME_URL=https://github.com/CyberRageAnonymous/18-19-os
+BUG_REPORT_URL=https://github.com/CyberRageAnonymous/18-19-os/issues
+DOCUMENTATION_URL=https://github.com/CyberRageAnonymous/18-19-os#readme
+LOGO=18-19-logo

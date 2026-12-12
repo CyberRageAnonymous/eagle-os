@@ -1,0 +1,133 @@
+# 18-19.script - Plymouth boot splash for 18 & 19 OS 1.0 (Genesis)
+#
+# Dark, text-only theme for the Plymouth "script" plugin.
+# No PNG assets are required: all elements are rendered with Image.Text.
+#
+# Colors:
+#   Background  #0B0E14  (set_bg_color equivalent: Window.SetBackgroundTopColor /
+#                         Window.SetBackgroundBottomColor below, RGB 11, 14, 20)
+#   Amber       #FF8A00  (title)
+#   Cyan        #00E5FF  (progress indicator)
+#   Muted       #8B949E  (subtitle)
+
+# ---------------------------------------------------------------------------
+# Screen setup
+# ---------------------------------------------------------------------------
+Window.SetBackgroundTopColor(0.0431, 0.0549, 0.0784);
+Window.SetBackgroundBottomColor(0.0431, 0.0549, 0.0784);
+
+screen_x = Window.GetX();
+screen_y = Window.GetY();
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+# Animation state, advanced by the refresh callback.
+anim_frame = 0;
+boot_time = 0;
+boot_progress = 0;
+
+# ---------------------------------------------------------------------------
+# Title: "18 & 19 OS" in amber #FF8A00
+# ---------------------------------------------------------------------------
+title_image = Image.Text("18 & 19 OS", 1.0, 0.5412, 0.0);
+title_scale = Math.Min((screen_width * 0.70) / title_image.GetWidth(),
+                       (screen_height * 0.16) / title_image.GetHeight());
+if (title_scale > 0) {
+    title_image = title_image.Scale(title_image.GetWidth() * title_scale,
+                                    title_image.GetHeight() * title_scale);
+}
+title_x = screen_x + (screen_width - title_image.GetWidth()) / 2;
+title_y = screen_y + (screen_height - title_image.GetHeight()) / 2 - screen_height * 0.10;
+title_sprite = Sprite(title_image);
+title_sprite.SetX(title_x);
+title_sprite.SetY(title_y);
+title_sprite.SetZ(10);
+title_sprite.SetOpacity(1);
+
+# ---------------------------------------------------------------------------
+# Subtitle: "Two versions. One system." in muted #8B949E
+# ---------------------------------------------------------------------------
+subtitle_image = Image.Text("Two versions. One system.", 0.5451, 0.5804, 0.6196);
+subtitle_scale = Math.Min((screen_width * 0.55) / subtitle_image.GetWidth(),
+                          (screen_height * 0.07) / subtitle_image.GetHeight());
+if (subtitle_scale > 0) {
+    subtitle_image = subtitle_image.Scale(subtitle_image.GetWidth() * subtitle_scale,
+                                          subtitle_image.GetHeight() * subtitle_scale);
+}
+subtitle_x = screen_x + (screen_width - subtitle_image.GetWidth()) / 2;
+subtitle_y = title_y + title_image.GetHeight() + screen_height * 0.03;
+subtitle_sprite = Sprite(subtitle_image);
+subtitle_sprite.SetX(subtitle_x);
+subtitle_sprite.SetY(subtitle_y);
+subtitle_sprite.SetZ(10);
+subtitle_sprite.SetOpacity(1);
+
+# ---------------------------------------------------------------------------
+# Progress indicator: a cyan segment sweeping along a muted track.
+# Both are text images scaled into thin bars, so no image assets are needed.
+# ---------------------------------------------------------------------------
+track_width = Math.Min(screen_width * 0.36, 520);
+bar_width = track_width * 0.28;
+bar_height = Math.Max(4, screen_height * 0.008);
+track_x = screen_x + (screen_width - track_width) / 2;
+track_y = subtitle_y + subtitle_image.GetHeight() + screen_height * 0.06;
+
+track_image = Image.Text("==============", 0.20, 0.24, 0.30);
+track_image = track_image.Scale(track_width, bar_height);
+track_sprite = Sprite(track_image);
+track_sprite.SetX(track_x);
+track_sprite.SetY(track_y);
+track_sprite.SetZ(9);
+track_sprite.SetOpacity(1);
+
+bar_image = Image.Text("==============", 0.0, 0.8980, 1.0);
+bar_image = bar_image.Scale(bar_width, bar_height);
+bar_sprite = Sprite(bar_image);
+bar_sprite.SetX(track_x);
+bar_sprite.SetY(track_y);
+bar_sprite.SetZ(10);
+bar_sprite.SetOpacity(1);
+
+# ---------------------------------------------------------------------------
+# Boot progress callback (time, progress), kept for state only; the visible
+# animation is driven by the refresh callback below.
+# ---------------------------------------------------------------------------
+fun boot_progress_callback(time, progress) {
+    boot_time = time;
+    boot_progress = progress;
+}
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+
+# ---------------------------------------------------------------------------
+# Refresh callback: sweep the cyan segment back and forth along the track.
+# Plymouth calls this up to 50 times per second; one step per call gives a
+# smooth sweep of roughly one full cycle per two seconds (~20 fps motion
+# when combined with the 80-step cycle below).
+# ---------------------------------------------------------------------------
+fun refresh_callback() {
+    local.cycle;
+    local.offset_factor;
+
+    cycle = 80;
+    anim_frame++;
+    if (anim_frame >= cycle) {
+        anim_frame = 0;
+    }
+
+    if (anim_frame < cycle / 2) {
+        offset_factor = anim_frame / (cycle / 2);
+    } else {
+        offset_factor = (cycle - anim_frame) / (cycle / 2);
+    }
+
+    bar_sprite.SetX(track_x + (track_width - bar_width) * offset_factor);
+    bar_sprite.SetOpacity(0.75 + 0.25 * offset_factor);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ---------------------------------------------------------------------------
+# Quit callback
+# ---------------------------------------------------------------------------
+fun quit_callback() {
+}
+Plymouth.SetQuitFunction(quit_callback);

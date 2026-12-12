@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# 18 & 19 OS - assemble the live ISO with live-build.
+#
+# Intended to run as root inside a Debian trixie container:
+#   docker run --privileged -v "$PWD":/build -w /build debian:trixie \
+#       bash config/live-build/build.sh
+#
+# Environment:
+#   WORK         build directory            (default: <repo>/work/iso)
+#   OUT          output directory           (default: <repo>/out)
+#   KERNEL_DEBS  directory with kernel .debs (default: <repo>/out/kernel)
+#   VERSION      image version string       (default: VERSION_ID from branding)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+WORK="${WORK:-$ROOT/work/iso}"
+OUT="${OUT:-$ROOT/out}"
+KERNEL_DEBS="${KERNEL_DEBS:-$ROOT/out/kernel}"
+
+log()  { printf '\033[1;36m[iso]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;35m[iso:warn]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[iso:error]\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "must run as root (debootstrap needs it)"
+
+VERSION="${VERSION:-$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
+    "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)}"
+VERSION="${VERSION:-1.0}"
+IMAGE_NAME="18-19-os"
+DISTRIBUTION="trixie"
+SERIES="${KERNEL_SERIES:-6.12}"
+
+for tool in lb debootstrap mksquashfs xorriso; do
+    command -v "$tool" >/dev/null 2>&1 || die "missing tool: $tool"
+done
+
+# ---------------------------------------------------------------------------
+# 1. Fresh build directory with the live-build configuration
+# ---------------------------------------------------------------------------
+log "Preparing build tree: $WORK"
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUT"
+cp -a "$ROOT/config" "$WORK/config"
+
+# The kernel is shipped as local packages, not pulled from the archive.
+shopt -s nullglob
+kernel_debs=("$KERNEL_DEBS"/linux-image-*.deb)
+[ "${#kernel_debs[@]}" -gt 0 ] || die "no linux-image-*.deb in $KERNEL_DEBS"
+mkdir -p "$WORK/config/packages.chroot"
+cp -f "$KERNEL_DEBS"/*.deb "$WORK/config/packages.chroot/"
+log "Staged ${#kernel_debs[@]} kernel package(s)"
+
+# Package list -> live-build package-lists format.
+if [ -f "$ROOT/config/live-build/packages.list.chroot" ]; then
+    mkdir -p "$WORK/config/package-lists"
+    cp -f "$ROOT/config/live-build/packages.list.chroot" \
+        "$WORK/config/package-lists/18-19.list.chroot"
+fi
+
+# ---------------------------------------------------------------------------
+# 2. Branding staging area + rendered raster assets
+# ---------------------------------------------------------------------------
+STAGE="$WORK/config/includes.chroot/usr/share/18-19/branding-staging"
+mkdir -p "$STAGE"
+if [ -d "$ROOT/config/branding" ]; then
+    cp -a "$ROOT/config/branding/." "$STAGE/"
+fi
+
+render() { # render <svg> <width> <height> <out.png>
+    local svg="$1" w="$2" h="$3" out="$4"
+    mkdir -p "$(dirname "$out")"
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w "$w" -h "$h" -o "$out" "$svg"
+    elif command -v convert >/dev/null 2>&1; then
+        convert -background none -density 192 "$svg" -resize "${w}x${h}!" "$out"
+    else
+        die "no SVG renderer (install librsvg2-bin or imagemagick)"
+    fi
+}
+
+WALL_SVG="$ROOT/config/branding/wallpapers/18-19-wallpaper.svg"
+if [ -f "$WALL_SVG" ]; then
+    log "Rendering wallpapers and boot art"
+    BG="$WORK/config/includes.chroot/usr/share/backgrounds/18-19"
+    render "$WALL_SVG" 1920 1080 "$BG/18-19-wallpaper.png"
+    render "$WALL_SVG" 2560 1440 "$BG/18-19-wallpaper-1440p.png"
+    render "$WALL_SVG" 3840 2160 "$BG/18-19-wallpaper-4k.png"
+    GRUB_THEME="$WORK/config/includes.chroot/boot/grub/themes/18-19"
+    render "$WALL_SVG" 1920 1080 "$GRUB_THEME/background.png"
+    if [ -f "$ROOT/config/branding/grub/theme.txt" ]; then
+        cp -f "$ROOT/config/branding/grub/theme.txt" "$GRUB_THEME/theme.txt"
+    fi
+    if [ -f "$ROOT/config/branding/syslinux/splash.svg" ]; then
+        render "$ROOT/config/branding/syslinux/splash.svg" 640 480 \
+            "$WORK/syslinux-splash.png"
+    fi
+else
+    warn "wallpaper SVG missing; skipping raster rendering"
+fi
+
+# ---------------------------------------------------------------------------
+# 3. Configure and build
+# ---------------------------------------------------------------------------
+cd "$WORK"
+
+HELP="$(lb config --help 2>&1 || true)"
+has_opt() { printf '%s\n' "$HELP" | grep -q -- "$1"; }
+
+ARGS=(
+    --distribution "$DISTRIBUTION"
+    --architecture amd64
+    --binary-images iso-hybrid
+    --archive-areas "main contrib non-free non-free-firmware"
+    --mirror-bootstrap "https://deb.debian.org/debian/"
+    --mirror-chroot "https://deb.debian.org/debian/"
+    --mirror-binary "https://deb.debian.org/debian/"
+    --image-name "$IMAGE_NAME"
+    --iso-application "18 & 19 OS"
+    --iso-publisher "18 & 19 OS Project - https://github.com/CyberRageAnonymous/18-19-os"
+    --iso-volume "18_19_OS"
+    --linux-packages none
+    --linux-flavours none
+    --bootappend-live "boot=live components quiet splash console=tty0 console=ttyS0,115200n8"
+    --bootappend-live-failsafe "boot=live components noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
+    --hostname "18-19-os"
+    --username user
+    --fullname "18 & 19 OS Live User"
+    --locale en_US.UTF-8
+    --keyboard us
+    --timezone UTC
+    --memtest none
+    --apt-indices false
+    --checksums sha256
+    --compression xz
+    --debootstrap-options "--variant=minbase"
+)
+
+if has_opt "--apt-recommends"; then
+    ARGS+=(--apt-recommends false)
+fi
+if [ -f "$WORK/syslinux-splash.png" ] && has_opt "--syslinux-splash"; then
+    ARGS+=(--syslinux-splash "$WORK/syslinux-splash.png" --syslinux-timeout 50)
+fi
+if has_opt "--uefi-secure-boot"; then
+    log "Enabling UEFI Secure Boot support (shim + signed grub)"
+    ARGS+=(--uefi-secure-boot enable)
+else
+    warn "this live-build lacks --uefi-secure-boot; UEFI boot requires Secure Boot disabled"
+fi
+
+log "lb config (${#ARGS[@]} options)"
+lb config "${ARGS[@]}"
+
+log "lb build (this takes a while)"
+lb build
+
+# ---------------------------------------------------------------------------
+# 4. Collect and verify the image
+# ---------------------------------------------------------------------------
+shopt -s nullglob
+isos=("$WORK"/*.iso "$WORK"/binary/*.iso)
+[ "${#isos[@]}" -gt 0 ] || die "live-build did not produce an ISO"
+SRC_ISO="${isos[0]}"
+for candidate in "${isos[@]}"; do
+    if [ "$(stat -c%s "$candidate")" -gt "$(stat -c%s "$SRC_ISO")" ]; then
+        SRC_ISO="$candidate"
+    fi
+done
+
+FINAL_ISO="$OUT/${IMAGE_NAME}-${VERSION}-amd64.hybrid.iso"
+cp -f "$SRC_ISO" "$FINAL_ISO"
+log "ISO written: $FINAL_ISO ($(du -h "$FINAL_ISO" | cut -f1))"
+( cd "$OUT" && sha256sum "$(basename "$FINAL_ISO")" | tee "$(basename "$FINAL_ISO").sha256" )
+
+# Verify the squashfs really contains our identity.
+SQUASH="$WORK/binary/live/filesystem.squashfs"
+if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
+    log "Verifying image contents"
+    if unsquashfs -cat "$SQUASH" etc/os-release 2>/dev/null | grep -q 'NAME="18 & 19 OS"'; then
+        log "OK: /etc/os-release is branded"
+    else
+        warn "could not confirm branded /etc/os-release in squashfs"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/hostname 2>/dev/null | grep -qx '18-19-os'; then
+        log "OK: hostname is 18-19-os"
+    else
+        warn "could not confirm hostname in squashfs"
+    fi
+    if unsquashfs -cat "$SQUASH" usr/share/plymouth/themes/18-19/18-19.plymouth 2>/dev/null | grep -q '18 & 19 OS'; then
+        log "OK: plymouth theme installed"
+    else
+        warn "plymouth theme missing from image"
+    fi
+    unsquashfs -cat "$SQUASH" usr/share/18-19/ascii-logo.txt 2>/dev/null | head -n1 || true
+fi
+
+log "Done."

@@ -1,0 +1,59 @@
+# GRUB2 theme for 18 & 19 OS 1.0 (Genesis)
+# Two versions. One system.
+#
+# Background: the build renders the wallpaper SVG to background.png
+# (referenced as ${root}/background.png) in this theme directory.
+
+title-text: "18 & 19 OS"
+title-font: "DejaVu Sans Bold 48"
+title-color: "#FF8A00"
+desktop-image: "background.png"
+desktop-color: "#0B0E14"
+terminal-font: "DejaVu Sans Regular 14"
+
++ label {
+    left = 20%
+    top = 18%
+    width = 60%
+    height = 5%
+    align = "center"
+    text = "Two versions. One system."
+    font = "DejaVu Sans Regular 20"
+    color = "#8B949E"
+}
+
++ boot_menu {
+    left = 25%
+    width = 50%
+    top = 38%
+    height = 42%
+    item_font = "DejaVu Sans Regular 18"
+    item_color = "#E6EDF3"
+    selected_item_font = "DejaVu Sans Bold 18"
+    selected_item_color = "#FF8A00"
+    item_spacing = 1
+    icon_width = 0
+    icon_height = 0
+}
+
++ progress_bar {
+    left = 25%
+    width = 50%
+    top = 86%
+    height = 10
+    fg_color = "#00E5FF"
+    bg_color = "#232B38"
+    border_color = "#0B0E14"
+    text = ""
+}
+
++ label {
+    left = 20%
+    top = 91%
+    width = 60%
+    height = 4%
+    align = "center"
+    text = "18 & 19 OS 1.0 (Genesis)"
+    font = "DejaVu Sans Regular 14"
+    color = "#8B949E"
+}
