@@ -19,23 +19,28 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 || {
 
 echo "Booting $iso (timeout ${BOOT_TIMEOUT}s)"
 set +e
+# Use a file-backed serial console instead of -nographic: the CI shell has no
+# controlling terminal, and QEMU's stdio monitor exits on stdin EOF, which used
+# to stop the VM a few seconds after ISOLINUX with status 0.
 timeout "$BOOT_TIMEOUT" qemu-system-x86_64 \
     -m 2048 \
     -smp 2 \
     -cdrom "$iso" \
     -boot d \
-    -nographic \
+    -display none \
+    -monitor none \
+    -serial "file:$LOG" \
     -no-reboot \
     -nic user,model=e1000 \
-    >"$LOG" 2>&1
+    >"$LOG.qemu" 2>&1
 status=$?
 set -e
 
 echo "QEMU exit status: $status (124 = timeout, expected on success)"
 
-if grep -q "Kernel panic" "$LOG"; then
+if grep -qE "Kernel panic|end Kernel panic" "$LOG"; then
     echo "FAIL: kernel panic detected" >&2
-    grep -A20 "Kernel panic" "$LOG" >&2 || true
+    grep -A30 "Kernel panic" "$LOG" >&2 || true
     exit 1
 fi
 
@@ -45,7 +50,11 @@ if grep -qE "eagle-os login:" "$LOG"; then
     exit 0
 fi
 
-echo "FAIL: login prompt was not reached within ${BOOT_TIMEOUT}s" >&2
-echo "----- last 80 log lines -----" >&2
-tail -n 80 "$LOG" >&2 || true
+echo "FAIL: login prompt was not reached within ${BOOT_TIMEOUT}s (QEMU status $status)" >&2
+echo "----- last 120 serial log lines -----" >&2
+tail -n 120 "$LOG" >&2 || true
+if [ -s "$LOG.qemu" ]; then
+    echo "----- last 20 QEMU stderr lines -----" >&2
+    tail -n 20 "$LOG.qemu" >&2 || true
+fi
 exit 1

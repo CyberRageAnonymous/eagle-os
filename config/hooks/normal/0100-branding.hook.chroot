@@ -164,6 +164,15 @@ if src=$(find_brand xfce4/xfce4-desktop.xml xfce4-desktop.xml); then
     log "installed xfce4-desktop.xml"
 fi
 
+# The panel reads its first-run layout from panel/default.xml.  Ship the same
+# channel XML there as well, so the customized panel appears for new users even
+# if their per-user xfconf channel is created from the packaged default.
+PANEL_XML=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+if [ -f "$PANEL_XML" ]; then
+    install -D -m 0644 "$PANEL_XML" /etc/xdg/xfce4/panel/default.xml
+    log "installed XFCE panel layout (channel + first-run default)"
+fi
+
 # --- profile.d snippet --------------------------------------------------------
 PROFILE_D="/etc/profile.d/eagle.sh"
 if [ -f "$SHARE/profile.d/eagle.sh" ]; then

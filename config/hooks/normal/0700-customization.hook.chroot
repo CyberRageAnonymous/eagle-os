@@ -1,7 +1,7 @@
 #!/bin/bash
 # 0700-customization.hook.chroot
 # Deep Xfce customization for Eagle OS: installs nothing, resolves no
-# dependencies and changes no services. XFCE defaults ship in
+# dependencies and changes no services. Xfce defaults ship in
 # config/includes.chroot/etc/xdg/; this hook only makes sure the skeleton
 # user profile carries the same terminal/GTK settings, refreshes caches
 # when the tools exist, and always exits 0 (idempotent, best effort).
@@ -31,7 +31,6 @@ ColorCursor=#FFB000
 ColorPalette=#0D1117;#FF6B6B;#3FB950;#FFB000;#58A6FF;#BC8CFF;#39C5CF;#E6EDF3;#484F58;#FF8A80;#56D364;#FFC94D;#79B8FF;#D2A8FF;#56D4DD;#FFFFFF
 ColorBold=#FFFFFF
 ColorBoldUseDefault=FALSE
-ScrollbackLines=10000
 ScrollingLines=10000
 EOF
     chmod 0644 "$SKEL_TERMINAL_DIR/terminalrc" 2>/dev/null || true

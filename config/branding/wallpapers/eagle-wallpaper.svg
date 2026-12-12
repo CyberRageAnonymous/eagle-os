@@ -4,17 +4,6 @@
   <title id="title">Eagle OS</title>
   <desc id="desc">Dark technical wallpaper with a geometric white and amber eagle head inside orbital rings and spread-wing feather blades, above the EAGLE OS wordmark. Built to fly.</desc>
   <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#111827"/>
-      <stop offset="0.45" stop-color="#0B0F14"/>
-      <stop offset="1" stop-color="#070A0F"/>
-    </linearGradient>
-    <pattern id="gridSmall" width="48" height="48" patternUnits="userSpaceOnUse">
-      <path d="M48 0H0V48" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1"/>
-    </pattern>
-    <pattern id="gridLarge" width="240" height="240" patternUnits="userSpaceOnUse">
-      <path d="M240 0H0V240" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
-    </pattern>
     <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
       <feGaussianBlur stdDeviation="22"/>
     </filter>
@@ -24,9 +13,9 @@
   </defs>
 
   <!-- Base -->
-  <rect x="0" y="0" width="1920" height="1080" fill="url(#bgGrad)"/>
-  <rect x="0" y="0" width="1920" height="1080" fill="url(#gridSmall)"/>
-  <rect x="0" y="0" width="1920" height="1080" fill="url(#gridLarge)"/>
+  <rect x="0" y="0" width="1920" height="1080" fill="#0B0F14"/>
+  <path d="M0 0V1080M48 0V1080M96 0V1080M144 0V1080M192 0V1080M240 0V1080M288 0V1080M336 0V1080M384 0V1080M432 0V1080M480 0V1080M528 0V1080M576 0V1080M624 0V1080M672 0V1080M720 0V1080M768 0V1080M816 0V1080M864 0V1080M912 0V1080M960 0V1080M1008 0V1080M1056 0V1080M1104 0V1080M1152 0V1080M1200 0V1080M1248 0V1080M1296 0V1080M1344 0V1080M1392 0V1080M1440 0V1080M1488 0V1080M1536 0V1080M1584 0V1080M1632 0V1080M1680 0V1080M1728 0V1080M1776 0V1080M1824 0V1080M1872 0V1080M1920 0V1080M0 0H1920M0 48H1920M0 96H1920M0 144H1920M0 192H1920M0 240H1920M0 288H1920M0 336H1920M0 384H1920M0 432H1920M0 480H1920M0 528H1920M0 576H1920M0 624H1920M0 672H1920M0 720H1920M0 768H1920M0 816H1920M0 864H1920M0 912H1920M0 960H1920M0 1008H1920M0 1056H1920" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1"/>
+  <path d="M0 0V1080M240 0V1080M480 0V1080M720 0V1080M960 0V1080M1200 0V1080M1440 0V1080M1680 0V1080M1920 0V1080M0 0H1920M0 240H1920M0 480H1920M0 720H1920M0 960H1920" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
 
   <g clip-path="url(#canvasClip)">
     <!-- Ambient glows, built from stacked translucent shapes -->
@@ -58,7 +47,7 @@
     <circle cx="960" cy="450" r="250" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1.5"/>
     <circle cx="960" cy="450" r="200" fill="none" stroke="#FF8A00" stroke-opacity="0.30" stroke-width="2" stroke-dasharray="3 16"/>
     <circle cx="960" cy="450" r="150" fill="none" stroke="#00E5FF" stroke-opacity="0.20" stroke-width="1.5" stroke-dasharray="90 26"/>
-    <rect x="850" y="340" width="220" height="220" fill="none" stroke="#FF8A00" stroke-opacity="0.24" stroke-width="2" transform="rotate(45 960 450)"/>
+    <path d="M960,294.4 L1115.6,450 L960,605.6 L804.4,450 Z" fill="none" stroke="#FF8A00" stroke-opacity="0.24" stroke-width="2"/>
     <circle cx="710" cy="450" r="5" fill="#FF8A00" opacity="0.8"/>
     <circle cx="1210" cy="450" r="5" fill="#00E5FF" opacity="0.8"/>
 
@@ -116,10 +105,10 @@
 
     <!-- Eagle emblem: spread-wing feather blades behind the head -->
     <g transform="translate(960 450) scale(0.95)">
-      <rect x="145" y="54" width="235" height="22" rx="5" fill="#FF8A00" opacity="0.5" transform="rotate(14 145 65)"/>
-      <rect x="145" y="53" width="285" height="24" rx="5" fill="#00E5FF" opacity="0.65" transform="rotate(-12 145 65)"/>
-      <rect x="145" y="52" width="255" height="26" rx="5" fill="#E6EDF3" opacity="0.5" transform="rotate(-36 145 65)"/>
-      <rect x="145" y="52" width="215" height="26" rx="5" fill="#FF8A00" opacity="0.9" transform="rotate(-62 145 65)"/>
+      <polygon points="147.7,54.3 375.7,111.2 370.4,132.5 142.3,75.7" fill="#FF8A00" opacity="0.5"/>
+      <polygon points="142.5,53.3 421.3,-6.0 426.3,17.5 147.5,76.7" fill="#00E5FF" opacity="0.65"/>
+      <polygon points="137.4,54.5 343.7,-95.4 358.9,-74.4 152.6,75.5" fill="#E6EDF3" opacity="0.5"/>
+      <polygon points="133.5,58.9 234.5,-130.9 257.4,-118.7 156.5,71.1" fill="#FF8A00" opacity="0.9"/>
 
       <!-- Soft glow behind the head -->
       <path d="M-138,-92 Q-210,-56 -246,26 Q-268,72 -262,110 Q-244,66 -214,52 L-168,52 L-118,60 L-88,96 L-10,142 L70,148 L140,110 L186,55 L196,-25 L150,-118 L60,-166 L-50,-158 Z"
@@ -147,7 +136,7 @@
   <!-- Eyebrow -->
   <rect x="810" y="62" width="150" height="3" rx="1.5" fill="#FF8A00" opacity="0.9"/>
   <rect x="960" y="62" width="150" height="3" rx="1.5" fill="#00E5FF" opacity="0.9"/>
-  <text x="960" y="118" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="30" font-weight="600" letter-spacing="12" fill="#8B949E">SECURITY &#183; PERFORMANCE</text>
+  <text x="960" y="118" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="30" font-weight="600" fill="#8B949E">SECURITY &#183; PERFORMANCE</text>
 
   <!-- Divider -->
   <rect x="660" y="700" width="300" height="4" rx="2" fill="#FF8A00"/>
@@ -156,13 +145,14 @@
   <circle cx="960" cy="702" r="4" fill="#00E5FF"/>
 
   <!-- Wordmark -->
-  <text x="960" y="845" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" letter-spacing="30"><tspan fill="#E6EDF3">EAGLE</tspan><tspan fill="#FF8A00"> OS</tspan></text>
+  <text x="1190" y="845" text-anchor="end" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#E6EDF3" xml:space="preserve">E  A  G  L  E</text>
+  <text x="1250" y="845" text-anchor="start" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#FF8A00">O  S</text>
 
   <!-- Tagline -->
-  <text x="960" y="918" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="38" font-weight="400" letter-spacing="6" fill="#E6EDF3" opacity="0.85">Built to fly.</text>
+  <text x="960" y="918" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="38" font-weight="400" fill="#E6EDF3" opacity="0.85">Built to fly.</text>
 
   <!-- Footer -->
   <circle cx="700" cy="1000" r="4" fill="#FF8A00" opacity="0.85"/>
   <circle cx="1220" cy="1000" r="4" fill="#00E5FF" opacity="0.85"/>
-  <text x="960" y="1010" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="8" fill="#8B949E" opacity="0.85">VERSION 1.0 &#183; GENESIS</text>
+  <text x="960" y="1010" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="24" font-weight="600" fill="#8B949E" opacity="0.85">VERSION 1.0 &#183; GENESIS</text>
 </svg>
