@@ -19,7 +19,7 @@ trixie container and produced by GitHub Actions.
 | Customization | Preconfigured panel, Whisker menu, shortcuts, terminal palette, JetBrains Mono, dark GTK/XFCE defaults |
 | Low-RAM | zram compressed swap (zstd, 50% of RAM), `earlyoom`, TLP power tuning, small volatile journal, trimmed background services |
 | Hardware | Full Xorg input/video drivers, firmware for Wi-Fi/GPU/MediaTek, WWAN modem tools, sensors, NVMe/SMART and extra filesystems |
-| Security | Curated Debian toolkit for recon, web, wireless, passwords, forensics, reverse engineering and anonymity |
+| Security | 91-package Kali-style toolkit for recon, web, wireless, passwords, forensics, reverse engineering and anonymity, plus Metasploit from a strictly pinned Kali source |
 | Boot | One hybrid ISO: isolinux for BIOS, GRUB for UEFI, Plymouth splash |
 | Identity | Branded `/etc/os-release`, motd, wallpapers, GRUB theme, `eagle-info` |
 | Installer | `whiptail` guided copy-to-disk with GRUB setup for BIOS or UEFI |

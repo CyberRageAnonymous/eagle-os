@@ -38,8 +38,13 @@ from the Debian or Kali repositories as described below.
   a Debian package always wins when both archives provide it. Kali-only
   dependencies are still installable, and `libaio1t64` has a narrow exception
   at priority 500 because Metasploit needs a newer build than trixie ships.
-- The Kali archive key is `config/archives/kali.key.chroot`; it is a binary
-  keyring so apt accepts it from `trusted.gpg.d`.
+- The Kali archive key is `config/archives/kali.key.chroot` (ASCII-armored);
+  live-build detects the PGP block and installs it in the build chroot as
+  `/etc/apt/trusted.gpg.d/kali.key.chroot.asc`.
+- The Kali source, pin and key are chroot-only. live-build removes them before
+  the binary stage, so the installed system has a Debian-only `sources.list`;
+  this also means the installed system does not automatically gain new Kali
+  packages.
 - The security list names `metasploit-framework` explicitly. Apt installs it at
   priority 100 because an explicit request is allowed even for a pinned
   archive, while the pin keeps Kali from replacing core Debian packages.
@@ -95,10 +100,30 @@ apt-cache search <term>
 sudo apt-get install <package>
 ```
 
-Debian packages are preferred. Kali-only tools can be installed from the
-pinned source, but read the package list first and prefer tools that do not
-replace Debian libraries. The Kali repository remains pinned, so an explicit
-`apt-get install <package>` is required.
+Debian packages are preferred. The released image does not keep the Kali
+source: live-build strips `config/archives/*` before the binary stage, so the
+installed system has a Debian-only `sources.list`. To install additional
+Kali-only tools on an installed system, add the repository and the same pin
+manually:
+
+```bash
+sudo wget -qO /etc/apt/trusted.gpg.d/kali.asc \
+    https://archive.kali.org/archive-key.asc
+echo 'deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware' \
+    | sudo tee /etc/apt/sources.list.d/kali.list
+sudo tee /etc/apt/preferences.d/kali.pref >/dev/null <<'EOF'
+Package: *
+Pin: release o=Kali
+Pin-Priority: 100
+EOF
+sudo apt-get update
+sudo apt-cache policy <package>
+sudo apt-get install -y --no-install-recommends <package>
+```
+
+Keep the pin in place. Without it, a rolling Kali suite can replace core
+Debian libraries. If a tool needs a newer library than trixie provides, prefer
+a backport or a container instead of raising the archive priority globally.
 
 Because the custom `-eagle` kernel is unsigned, keep Secure Boot disabled when
 a tool needs a kernel module (for example packet-capture or driver modules).

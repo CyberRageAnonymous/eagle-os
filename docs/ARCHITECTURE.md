@@ -334,8 +334,11 @@ Debian trixie is authoritative. `config/archives/kali.list.chroot` adds Kali
 rolling only for `metasploit-framework`, with `kali.pref.chroot` pinning all
 Kali packages to priority 100 so Debian always wins when both archives have a
 package. `libaio1t64` has a narrow pin-500 exception because Metasploit needs a
-newer build than trixie ships. The Kali key is a binary keyring in
-`config/archives/kali.key.chroot`. Removing the security list and the
+newer build than trixie ships. The Kali key is an ASCII-armored public key in
+`config/archives/kali.key.chroot`; live-build installs it as
+`/etc/apt/trusted.gpg.d/kali.key.chroot.asc` for the chroot pass. The source,
+pin and key are chroot-only and are removed before the binary stage, so the
+installed system tracks Debian alone. Removing the security list and the
 `config/archives/kali.*` files returns the image to a Debian-only toolset.
 
 `build.sh` copies every `packages*.list.chroot` file into live-build's
