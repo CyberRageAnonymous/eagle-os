@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Eagle OS shell defaults
 # Sourced by interactive login shells.
 

@@ -337,7 +337,7 @@ create_user() {
     # created at boot, so remove it first and create a clean one.
     if chroot "$TARGET" id -u "$username" >/dev/null 2>&1; then
         chroot "$TARGET" userdel -r "$username" >> "$LOG_FILE" 2>&1 || true
-        rm -rf "$TARGET/home/$username"
+        rm -rf "${TARGET:?}/home/${username:?}"
         log "removed the pre-existing live account $username"
     fi
     if ! chroot "$TARGET" useradd -m -s /bin/bash -G sudo "$username" \

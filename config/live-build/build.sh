@@ -72,12 +72,17 @@ done
 [ "$staged" -gt 0 ] || die "no ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} package in $KERNEL_DEBS"
 log "Staged ${staged} kernel image package(s)"
 
-# Package list -> live-build package-lists format.
-if [ -f "$ROOT/config/live-build/packages.list.chroot" ]; then
-    mkdir -p "$WORK/config/package-lists"
-    cp -f "$ROOT/config/live-build/packages.list.chroot" \
-        "$WORK/config/package-lists/eagle.list.chroot"
-fi
+# Package lists -> live-build package-lists format. Extra lists are optional
+# and let the performance, hardware, and security workstreams evolve
+# independently of the base desktop list.
+mkdir -p "$WORK/config/package-lists"
+shopt -s nullglob
+package_lists=("$ROOT"/config/live-build/packages*.list.chroot)
+[ "${#package_lists[@]}" -gt 0 ] || die "no package lists in $ROOT/config/live-build"
+for list in "${package_lists[@]}"; do
+    cp -f "$list" "$WORK/config/package-lists/$(basename "$list")"
+done
+log "Staged ${#package_lists[@]} package list(s)"
 
 # ---------------------------------------------------------------------------
 # 2. Branding staging area + rendered raster assets
