@@ -1,0 +1,501 @@
+#!/bin/bash
+# 18-19-installer - interactive disk installer for 18 & 19 OS
+# Copies the running live system to a disk, then configures boot and users.
+
+set -euo pipefail
+
+LOG_FILE="/var/log/18-19-installer.log"
+TARGET="/target"
+MEDIUM="/run/live/medium"
+DISK=""
+ROOT_PART=""
+ESP_PART=""
+ROOT_FS="ext4"
+USE_UEFI=0
+FORMAT_ESP=0
+HOSTNAME_VALUE="18-19-os"
+
+export NCURSES_NO_UTF8_ACS=1
+
+if [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null 2>&1; then
+        exec sudo -- "$0" "$@"
+    fi
+    printf 'This installer must run as root.\n' >&2
+    exit 1
+fi
+
+if [ ! -d "$MEDIUM" ]; then
+    printf 'This is not a live session (%s is missing).\n' "$MEDIUM" >&2
+    exit 1
+fi
+
+for needed in whiptail lsblk findmnt mountpoint sgdisk mkfs.ext4 mount umount \
+    rsync chroot blkid partprobe udevadm; do
+    if ! command -v "$needed" >/dev/null 2>&1; then
+        printf 'Required tool is missing: %s\n' "$needed" >&2
+        exit 1
+    fi
+done
+
+mkdir -p "$(dirname "$LOG_FILE")"
+: >> "$LOG_FILE"
+
+log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"; }
+
+msg() { whiptail --title "$1" --msgbox "$2" 20 78 || true; }
+info() { whiptail --title "$1" --infobox "$2" 10 70; }
+inputbox() { whiptail --title "$1" --inputbox "$2" 0 0 "${3:-}" 3>&1 1>&2 2>&3; }
+passwordbox() { whiptail --title "$1" --passwordbox "$2" 0 0 3>&1 1>&2 2>&3; }
+yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
+yesno_defaultno() { whiptail --title "$1" --defaultno --yesno "$2" 20 78; }
+
+fail() {
+    log "ERROR: $*"
+    whiptail --title "Installation failed" --textbox "$LOG_FILE" 24 90 || true
+    exit 1
+}
+
+unmount_target() {
+    set +e
+    if mountpoint -q "$TARGET"; then
+        local dir
+        for dir in run sys proc dev/pts dev; do
+            if mountpoint -q "$TARGET/$dir"; then
+                umount -R "$TARGET/$dir"
+            fi
+        done
+        umount -R "$TARGET"
+    fi
+    rmdir "$TARGET" 2>/dev/null
+    set -e
+}
+
+cleanup() {
+    local rc=$?
+    trap - EXIT
+    unmount_target
+    exit "$rc"
+}
+trap cleanup EXIT
+
+on_error() {
+    local rc=$1
+    local line=$2
+    trap - ERR
+    set +e
+    log "Unexpected failure (exit $rc) near line $line"
+    whiptail --title "Installation failed" --textbox "$LOG_FILE" 24 90 || true
+    exit "$rc"
+}
+trap 'on_error "$?" "$LINENO"' ERR
+
+part_name() {
+    local disk=$1 number=$2
+    if [[ "$disk" =~ [0-9]$ ]]; then
+        printf '%sp%s' "$disk" "$number"
+    else
+        printf '%s%s' "$disk" "$number"
+    fi
+}
+
+devices_menu() {
+    local line name desc
+    local -a args=()
+    while IFS= read -r line; do
+        name=${line%% *}
+        desc=${line#* }
+        args+=("$name" "$desc")
+    done < <(lsblk -dpno NAME,SIZE,MODEL,TRAN 2>/dev/null |
+        grep -E '^/dev/' | grep -vE '^/dev/(loop|zram|sr|ram)')
+    if [ "${#args[@]}" -eq 0 ]; then
+        return 1
+    fi
+    whiptail --title "Select target disk" --menu \
+        "Choose the disk to install on:" 22 90 12 "${args[@]}" 3>&1 1>&2 2>&3
+}
+
+partition_menu() {
+    local disk=$1 name size fstype type
+    local -a args=()
+    while read -r name size fstype type; do
+        [ "$type" = "part" ] || continue
+        args+=("$name" "$size ${fstype:-unknown}")
+    done < <(lsblk -pno NAME,SIZE,FSTYPE,TYPE "$disk" 2>/dev/null)
+    if [ "${#args[@]}" -eq 0 ]; then
+        return 1
+    fi
+    whiptail --title "Select root partition" --menu \
+        "Choose the partition to use as / (its contents will be erased):" \
+        22 90 12 "${args[@]}" 3>&1 1>&2 2>&3
+}
+
+choose_fs() {
+    whiptail --title "Filesystem" --menu \
+        "Choose the filesystem for the root partition:" 18 90 4 \
+        "ext4" "ext4 - reliable default" \
+        "btrfs" "btrfs - snapshots and subvolumes" 3>&1 1>&2 2>&3
+}
+
+confirm_erase() {
+    local typed
+    msg "Warning" "All data on the selected disk will be destroyed.
+
+Selected disk: $DISK"
+    if ! yesno "Confirm" "Really use the whole disk $DISK for 18 & 19 OS?"; then
+        return 1
+    fi
+    typed=$(inputbox "Final confirmation" "Type the device path exactly to start:
+
+$DISK") || return 1
+    if [ "$typed" != "$DISK" ]; then
+        msg "Cancelled" "The typed path did not match. Nothing was changed."
+        return 1
+    fi
+    return 0
+}
+
+choose_existing_esp() {
+    local name fstype esp default_esp=""
+    local -a candidates=()
+    while read -r name fstype; do
+        [ "$fstype" = "vfat" ] || continue
+        candidates+=("$name")
+    done < <(lsblk -rpno NAME,FSTYPE 2>/dev/null)
+    if [ "${#candidates[@]}" -gt 0 ]; then
+        default_esp=${candidates[0]}
+    fi
+    esp=$(inputbox "EFI system partition" \
+        "Enter the existing EFI system partition (vfat) for the boot loader:" \
+        "$default_esp") || return 1
+    if [ ! -b "$esp" ]; then
+        msg "Error" "Not a block device: $esp"
+        return 1
+    fi
+    ESP_PART=$esp
+    FORMAT_ESP=0
+    return 0
+}
+
+partition_disk() {
+    local root_number=2
+    info "Partitioning" "Creating a new partition table on $DISK..."
+    sgdisk -Z "$DISK" >> "$LOG_FILE" 2>&1
+    sgdisk -o "$DISK" >> "$LOG_FILE" 2>&1
+    if [ "$USE_UEFI" -eq 1 ]; then
+        sgdisk -n 1:0:+512M -t 1:ef00 -c 1:"EFI System" "$DISK" >> "$LOG_FILE" 2>&1
+        ESP_PART=$(part_name "$DISK" 1)
+        FORMAT_ESP=1
+    else
+        sgdisk -n 1:0:+1M -t 1:ef02 -c 1:"BIOS boot" "$DISK" >> "$LOG_FILE" 2>&1
+        ESP_PART=""
+        FORMAT_ESP=0
+    fi
+    sgdisk -n "${root_number}:0:0" -t "${root_number}:8300" \
+        -c "${root_number}:18-19 OS root" "$DISK" >> "$LOG_FILE" 2>&1
+    ROOT_PART=$(part_name "$DISK" "$root_number")
+    partprobe "$DISK" >> "$LOG_FILE" 2>&1 || true
+    udevadm settle >> "$LOG_FILE" 2>&1 || true
+    log "created partitions: root=$ROOT_PART esp=${ESP_PART:-none}"
+}
+
+format_root() {
+    info "Formatting" "Formatting $ROOT_PART as $ROOT_FS..."
+    if [ "$ROOT_FS" = "btrfs" ]; then
+        if ! command -v mkfs.btrfs >/dev/null 2>&1; then
+            fail "btrfs tools are not available."
+        fi
+        mkfs.btrfs -f -L "18-19-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
+    else
+        mkfs.ext4 -F -L "18-19-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
+    fi
+    if [ -n "$ESP_PART" ] && [ "$FORMAT_ESP" -eq 1 ]; then
+        if ! command -v mkfs.vfat >/dev/null 2>&1; then
+            fail "dosfstools (mkfs.vfat) is not available."
+        fi
+        mkfs.vfat -F32 -n "18-19-ESP" "$ESP_PART" >> "$LOG_FILE" 2>&1
+    fi
+}
+
+mount_target() {
+    mkdir -p "$TARGET"
+    mount "$ROOT_PART" "$TARGET"
+    if [ -n "$ESP_PART" ]; then
+        mkdir -p "$TARGET/boot/efi"
+        mount "$ESP_PART" "$TARGET/boot/efi"
+    fi
+    log "mounted $ROOT_PART on $TARGET"
+}
+
+copy_system() {
+    info "Copying" "Copying the live system to $TARGET. This can take several minutes..."
+    if ! rsync -aHAX --info=progress2 \
+        --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
+        --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
+        --exclude=/var/cache/apt/archives --exclude=/live --exclude=/boot/efi \
+        --exclude=/var/log/18-19-installer.log \
+        / "$TARGET/" >> "$LOG_FILE" 2>&1; then
+        fail "Copying the system failed."
+    fi
+}
+
+ensure_kernel() {
+    local file
+    if ls "$TARGET"/boot/vmlinuz* >/dev/null 2>&1; then
+        return 0
+    fi
+    log "no kernel in the target /boot, copying from the live medium"
+    for file in "$MEDIUM"/live/vmlinuz*; do
+        [ -e "$file" ] || continue
+        cp -a "$file" "$TARGET/boot/" || true
+    done
+    for file in "$MEDIUM"/live/initrd*; do
+        [ -e "$file" ] || continue
+        cp -a "$file" "$TARGET/boot/" || true
+    done
+}
+
+mount_pseudo() {
+    local dir
+    for dir in dev proc sys run; do
+        mkdir -p "$TARGET/$dir"
+        mount --rbind "/$dir" "$TARGET/$dir"
+    done
+    mount --make-rslave "$TARGET/dev" || true
+    mount --make-rslave "$TARGET/run" || true
+    cp -f /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
+}
+
+run_target() {
+    if ! chroot "$TARGET" "$@" >> "$LOG_FILE" 2>&1; then
+        fail "Command failed inside the target system: $*"
+    fi
+}
+
+run_target_optional() {
+    if ! chroot "$TARGET" "$@" >> "$LOG_FILE" 2>&1; then
+        log "Warning: optional command failed: $*"
+    fi
+}
+
+write_fstab() {
+    local root_uuid root_type esp_uuid pass
+    root_uuid=$(blkid -s UUID -o value "$ROOT_PART")
+    root_type=$(blkid -s TYPE -o value "$ROOT_PART")
+    pass=1
+    [ "$root_type" = "btrfs" ] && pass=0
+    {
+        printf '# /etc/fstab: static file system information for 18 & 19 OS\n'
+        printf '# <file system> <mount point> <type> <options> <dump> <pass>\n'
+        printf 'UUID=%s / %s defaults,noatime 0 %s\n' "$root_uuid" "$root_type" "$pass"
+        if [ -n "$ESP_PART" ]; then
+            esp_uuid=$(blkid -s UUID -o value "$ESP_PART")
+            printf 'UUID=%s /boot/efi vfat umask=0077 0 1\n' "$esp_uuid"
+        fi
+    } > "$TARGET/etc/fstab"
+    log "wrote /etc/fstab"
+}
+
+configure_hostname() {
+    local value
+    value=$(inputbox "Hostname" \
+        "Enter the hostname for the installed system:" "18-19-os") ||
+        fail "The installation was cancelled."
+    if ! [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+        fail "Invalid hostname: $value"
+    fi
+    HOSTNAME_VALUE=$value
+    printf '%s\n' "$HOSTNAME_VALUE" > "$TARGET/etc/hostname"
+    {
+        printf '127.0.0.1\tlocalhost\n'
+        printf '127.0.1.1\t%s\n' "$HOSTNAME_VALUE"
+        printf '::1\t\tlocalhost ip6-localhost ip6-loopback\n'
+    } > "$TARGET/etc/hosts"
+    log "set the target hostname to $HOSTNAME_VALUE"
+}
+
+create_user() {
+    local username password password2
+    username=$(inputbox "User account" \
+        "Enter the name of the first user:" "user") ||
+        fail "The installation was cancelled."
+    if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+        fail "Invalid username: $username"
+    fi
+    password=$(passwordbox "User password" \
+        "Enter the password for $username:") ||
+        fail "The installation was cancelled."
+    if [ -z "$password" ]; then
+        fail "The password must not be empty."
+    fi
+    password2=$(passwordbox "User password" "Repeat the password:") ||
+        fail "The installation was cancelled."
+    if [ "$password" != "$password2" ]; then
+        fail "The passwords do not match."
+    fi
+    if ! chroot "$TARGET" useradd -m -s /bin/bash -G sudo "$username" \
+        >> "$LOG_FILE" 2>&1; then
+        fail "Could not create the user $username."
+    fi
+    if ! printf '%s:%s\n' "$username" "$password" |
+        chroot "$TARGET" chpasswd >> "$LOG_FILE" 2>&1; then
+        fail "Could not set the user password."
+    fi
+    run_target_optional passwd -l root
+    if [ "$username" != "user" ]; then
+        run_target_optional passwd -l user
+    fi
+    log "created the user $username"
+}
+
+configure_grub_defaults() {
+    local theme_line="" snippet
+    if [ -f "$TARGET/etc/default/grub" ]; then
+        theme_line=$(sed -n 's/^GRUB_THEME=.*/&/p' "$TARGET/etc/default/grub" | head -n 1)
+    fi
+    if [ -d "$TARGET/etc/default/grub.d" ]; then
+        while IFS= read -r snippet; do
+            if grep -qs 'boot=live' "$snippet"; then
+                rm -f "$snippet"
+                log "removed live boot snippet $snippet"
+            fi
+        done < <(find "$TARGET/etc/default/grub.d" -type f 2>/dev/null)
+    fi
+    {
+        printf 'GRUB_DEFAULT=0\n'
+        printf 'GRUB_TIMEOUT=5\n'
+        printf 'GRUB_DISTRIBUTOR="18 & 19 OS"\n'
+        printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n'
+        printf 'GRUB_CMDLINE_LINUX=""\n'
+        if [ -n "$theme_line" ]; then
+            printf '%s\n' "$theme_line"
+        fi
+    } > "$TARGET/etc/default/grub"
+}
+
+install_bootloader() {
+    info "Boot loader" "Installing the boot loader..."
+    if [ "$USE_UEFI" -eq 1 ]; then
+        run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+            --bootloader-id="18 & 19 OS" --removable
+    else
+        run_target grub-install --target=i386-pc "$DISK"
+    fi
+    run_target update-grub
+}
+
+finalize_target() {
+    configure_hostname
+    create_user
+    configure_grub_defaults
+    rm -f "$TARGET/etc/sudoers.d/18-19-live"
+    rm -f "$TARGET/etc/skel/Desktop/18-19-installer.desktop"
+    rm -f "$TARGET/usr/share/applications/18-19-installer.desktop"
+    run_target_optional env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
+        live-boot live-config live-boot-initramfs-tools
+    run_target_optional update-initramfs -u -k all
+    install_bootloader
+    run_target_optional systemctl enable NetworkManager
+    log "target configuration finished"
+}
+
+finish() {
+    local reboot_now=0
+    sync
+    if yesno "Finished" "The installation is complete.
+
+Reboot now?"; then
+        reboot_now=1
+    fi
+    unmount_target
+    trap - EXIT
+    if [ "$reboot_now" -eq 1 ]; then
+        reboot
+    fi
+    exit 0
+}
+
+main() {
+    local mode live_source parent typed
+    whiptail --title "18 & 19 OS installer" --msgbox \
+        "Welcome to the 18 & 19 OS installer.
+
+This tool writes the live system to a disk and sets up the boot loader.
+
+It is destructive: every question is a chance to stop. Read them.
+" 22 78 || true
+
+    if ! yesno "Before you continue" "Back up your data first.
+
+Continue?"; then
+        exit 0
+    fi
+
+    DISK=$(devices_menu) || exit 0
+    if [ ! -b "$DISK" ]; then
+        fail "Not a block device: $DISK"
+    fi
+
+    live_source=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null || true)
+    if [ -n "$live_source" ]; then
+        parent=$(lsblk -no PKNAME "$live_source" 2>/dev/null | head -n 1 || true)
+        if [ -n "$parent" ] && [ "$DISK" = "/dev/$parent" ]; then
+            msg "Not allowed" "The selected disk contains the running live system.
+Choose another disk."
+            exit 1
+        fi
+    fi
+
+    mode=$(whiptail --title "Installation mode" --menu \
+        "How should the disk be used?" 20 90 4 \
+        "erase" "Erase the whole disk and install 18 & 19 OS" \
+        "partition" "Use an existing partition as /" 3>&1 1>&2 2>&3) || exit 0
+
+    if [ "$mode" = "partition" ]; then
+        ROOT_PART=$(partition_menu "$DISK") || exit 0
+        typed=$(lsblk -no TYPE "$ROOT_PART" | head -n 1)
+        if [ "$typed" != "part" ]; then
+            fail "$ROOT_PART is not a partition."
+        fi
+        if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
+            exit 0
+        fi
+        if [ -d /sys/firmware/efi ]; then
+            if ! yesno_defaultno "Boot mode" "Use UEFI boot for the installed system?"; then
+                USE_UEFI=0
+            else
+                USE_UEFI=1
+                choose_existing_esp || exit 0
+            fi
+        fi
+    else
+        if ! confirm_erase; then
+            exit 0
+        fi
+        if [ -d /sys/firmware/efi ]; then
+            if ! yesno "Boot mode" \
+                "Create an EFI system partition and install for UEFI boot?"; then
+                USE_UEFI=0
+            else
+                USE_UEFI=1
+            fi
+        fi
+    fi
+
+    ROOT_FS=$(choose_fs) || exit 0
+
+    if [ "$mode" = "erase" ]; then
+        partition_disk
+    fi
+
+    format_root
+    mount_target
+    copy_system
+    ensure_kernel
+    mount_pseudo
+    write_fstab
+    finalize_target
+    finish
+}
+
+main "$@"

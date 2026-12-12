@@ -99,9 +99,6 @@
     <circle cx="960" cy="500" r="268" fill="none" stroke="url(#ringGrad)" stroke-opacity="0.13" stroke-width="1.5" stroke-dasharray="90 26"/>
     <rect x="884" y="424" width="152" height="152" fill="none" stroke="#FF8A00" stroke-opacity="0.28" stroke-width="2" transform="rotate(45 960 500)"/>
     <circle cx="960" cy="152" r="5" fill="#FF8A00" opacity="0.8"/>
-    <circle cx="960" cy="848" r="5" fill="#00E5FF" opacity="0.7"/>
-    <circle cx="612" cy="500" r="4" fill="#FF8A00" opacity="0.55"/>
-    <circle cx="1308" cy="500" r="4" fill="#00E5FF" opacity="0.55"/>
 
     <!-- Circuit traces: top left, cyan -->
     <g fill="none" stroke="#00E5FF" stroke-opacity="0.32" stroke-width="2">
@@ -162,23 +159,23 @@
 
   <!-- Soft shadow under the main numerals -->
   <g text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-weight="800" fill="#000000" opacity="0.42" filter="url(#shadowBlur)">
-    <text x="660" y="586" font-size="368" letter-spacing="-8">18</text>
-    <text x="1260" y="586" font-size="368" letter-spacing="-8">19</text>
+    <text x="626" y="586" font-size="368" letter-spacing="-8">18</text>
+    <text x="1294" y="586" font-size="368" letter-spacing="-8">19</text>
   </g>
 
   <!-- Glow copies -->
   <g text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-weight="800" filter="url(#softBlur)">
-    <text x="660" y="570" font-size="368" letter-spacing="-8" fill="#FF8A00" opacity="0.38">18</text>
-    <text x="1260" y="570" font-size="368" letter-spacing="-8" fill="#00E5FF" opacity="0.30">19</text>
-    <text x="960" y="545" font-family="Georgia, 'DejaVu Serif', serif" font-size="250" font-style="italic" font-weight="700" fill="#FF8A00" opacity="0.42">&amp;</text>
+    <text x="626" y="570" font-size="368" letter-spacing="-8" fill="#FF8A00" opacity="0.38">18</text>
+    <text x="1294" y="570" font-size="368" letter-spacing="-8" fill="#00E5FF" opacity="0.30">19</text>
+    <text x="960" y="538" font-family="Georgia, 'DejaVu Serif', serif" font-size="218" font-style="italic" font-weight="700" fill="#FF8A00" opacity="0.42">&amp;</text>
   </g>
 
   <!-- Main numerals -->
   <g text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-weight="800">
-    <text x="660" y="570" font-size="368" letter-spacing="-8" fill="url(#amberText)">18</text>
-    <text x="1260" y="570" font-size="368" letter-spacing="-8" fill="url(#cyanText)">19</text>
+    <text x="626" y="570" font-size="368" letter-spacing="-8" fill="url(#amberText)">18</text>
+    <text x="1294" y="570" font-size="368" letter-spacing="-8" fill="url(#cyanText)">19</text>
   </g>
-  <text x="960" y="545" text-anchor="middle" font-family="Georgia, 'DejaVu Serif', serif" font-size="250" font-style="italic" font-weight="700" fill="url(#amberText)">&amp;</text>
+  <text x="960" y="538" text-anchor="middle" font-family="Georgia, 'DejaVu Serif', serif" font-size="218" font-style="italic" font-weight="700" fill="url(#amberText)">&amp;</text>
 
   <!-- Divider -->
   <rect x="660" y="640" width="600" height="4" rx="2" fill="url(#dividerGrad)"/>
@@ -192,8 +189,8 @@
   <text x="962" y="838" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="42" font-weight="400" letter-spacing="3"><tspan fill="#8B949E">Two versions.</tspan><tspan fill="#E6EDF3" dx="14">One system.</tspan></text>
 
   <!-- Footer -->
-  <circle cx="838" cy="965" r="4" fill="#FF8A00" opacity="0.85"/>
-  <circle cx="1082" cy="965" r="4" fill="#00E5FF" opacity="0.85"/>
+  <circle cx="700" cy="965" r="4" fill="#FF8A00" opacity="0.85"/>
+  <circle cx="1228" cy="965" r="4" fill="#00E5FF" opacity="0.85"/>
   <text x="964" y="975" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="8" fill="#8B949E" opacity="0.85">VERSION 1.0 &#183; GENESIS</text>
 
   <!-- Vignette -->

@@ -140,14 +140,8 @@ ARGS=(
     --linux-packages "$KERNEL_PACKAGE"
     --linux-flavours "$KERNEL_FLAVOUR"
     --debian-installer none
-    --bootappend-live "boot=live components quiet splash console=tty0 console=ttyS0,115200n8"
-    --bootappend-live-failsafe "boot=live components noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
-    --hostname "18-19-os"
-    --username user
-    --fullname "18 & 19 OS Live User"
-    --locale en_US.UTF-8
-    --keyboard us
-    --timezone UTC
+    --bootappend-live "boot=live components quiet splash hostname=18-19-os locale=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
+    --bootappend-live-failsafe "boot=live components hostname=18-19-os noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
     --memtest none
     --apt-indices false
     --checksums sha256
@@ -158,12 +152,11 @@ ARGS=(
 if has_opt "--apt-recommends"; then
     ARGS+=(--apt-recommends false)
 fi
-if has_opt "--uefi-secure-boot"; then
-    log "Enabling UEFI Secure Boot support (shim + signed grub)"
-    ARGS+=(--uefi-secure-boot enable)
-else
-    warn "this live-build lacks --uefi-secure-boot; UEFI boot requires Secure Boot disabled"
-fi
+# Secure Boot: live-build's "auto" mode ships shim + signed GRUB, but our
+# custom kernel is unsigned, so on machines with Secure Boot enabled the
+# firmware would reject it. We keep the default "auto" (tolerant) and
+# document that Secure Boot must be disabled for now.
+log "UEFI Secure Boot: shim present, custom kernel unsigned (disable Secure Boot to boot)"
 
 log "lb config (${#ARGS[@]} options)"
 lb config "${ARGS[@]}"

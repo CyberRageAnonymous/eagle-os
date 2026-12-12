@@ -1,0 +1,11 @@
+[Configuration]
+FontName=Monospace 11
+MiscDefaultGeometry=110x30
+MiscCursorBlinks=TRUE
+MiscCursorShape=TERMINAL_CURSOR_SHAPE_BLOCK
+MiscBell=FALSE
+MiscSlimTabs=FALSE
+ColorForeground=#E6EDF3
+ColorBackground=#0B0E14
+ColorCursor=#FF8A00
+ColorPalette=#0B0E14;#FF5F5F;#5FD75F;#FFD75F;#5F87FF;#D787FF;#5FD7D7;#E6EDF3;#4C566A;#FF8787;#87FF87;#FFFF87;#87AFFF;#FF87FF;#87FFFF;#FFFFFF

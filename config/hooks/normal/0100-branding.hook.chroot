@@ -1,0 +1,188 @@
+#!/bin/bash
+# 0100-branding.hook.chroot
+# Install 18 & 19 OS branding inside the live-build chroot.
+# Every source is optional: the hook must never break the CI build when a
+# branding file is missing.
+set -e
+
+STAGING="/usr/share/18-19/branding-staging"
+SHARE="/usr/share/18-19"
+WALLPAPER="/usr/share/backgrounds/18-19/18-19-wallpaper.png"
+PLYMOUTH_DIR="/usr/share/plymouth/themes/18-19"
+GRUB_THEME_DIR="/boot/grub/themes/18-19"
+
+log() { printf '[0100-branding] %s\n' "$*"; }
+
+canon() { readlink -f "$1" 2>/dev/null || printf '%s' "$1"; }
+
+# Print the first existing file among the given relative paths, looking in the
+# CI staging directory first and the installed share directory second.
+find_brand() {
+    local rel
+    for rel in "$@"; do
+        if [ -f "$STAGING/$rel" ]; then
+            printf '%s\n' "$STAGING/$rel"
+            return 0
+        fi
+    done
+    for rel in "$@"; do
+        if [ -f "$SHARE/$rel" ]; then
+            printf '%s\n' "$SHARE/$rel"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Print the first existing directory among the given absolute candidates.
+find_brand_dir() {
+    local dir
+    for dir in "$@"; do
+        if [ -d "$dir" ]; then
+            printf '%s\n' "$dir"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# --- os-release, lsb-release, issue, issue.net, motd -------------------------
+if src=$(find_brand os-release); then
+    rm -f /etc/os-release
+    install -m 0644 "$src" /etc/os-release
+    log "installed /etc/os-release"
+elif [ -f /etc/os-release ]; then
+    log "keeping the existing /etc/os-release"
+fi
+
+if src=$(find_brand lsb-release); then
+    install -m 0644 "$src" /etc/lsb-release
+    log "installed /etc/lsb-release"
+fi
+
+for name in issue issue.net motd; do
+    if src=$(find_brand "$name"); then
+        install -m 0644 "$src" "/etc/$name"
+        log "installed /etc/$name"
+    fi
+done
+
+# --- Wallpaper ----------------------------------------------------------------
+if src=$(find_brand wallpapers/18-19-wallpaper.png 18-19-wallpaper.png wallpaper.png); then
+    mkdir -p "$(dirname "$WALLPAPER")"
+    install -m 0644 "$src" "$WALLPAPER"
+    log "installed wallpaper"
+elif [ -f "$WALLPAPER" ]; then
+    log "keeping the existing wallpaper"
+else
+    log "warning: no wallpaper PNG available, skipping"
+fi
+
+# --- ASCII logo ---------------------------------------------------------------
+if src=$(find_brand ascii-logo.txt); then
+    mkdir -p "$SHARE"
+    install -m 0644 "$src" "$SHARE/ascii-logo.txt"
+    log "installed ASCII logo"
+elif [ -f "$SHARE/ascii-logo.txt" ]; then
+    log "keeping the existing ASCII logo"
+else
+    log "warning: no ASCII logo available, skipping"
+fi
+
+# --- Plymouth theme -----------------------------------------------------------
+if src_dir=$(find_brand_dir "$STAGING/plymouth/18-19" "$STAGING/plymouth" "$SHARE/plymouth/18-19" "$SHARE/plymouth" /usr/share/plymouth/themes/18-19); then
+    if [ "$(canon "$src_dir")" != "$(canon "$PLYMOUTH_DIR")" ]; then
+        mkdir -p "$PLYMOUTH_DIR"
+        cp -a "$src_dir"/. "$PLYMOUTH_DIR"/ || log "warning: plymouth copy had errors"
+        log "installed plymouth theme"
+    else
+        log "plymouth theme already in place"
+    fi
+fi
+
+if [ -d "$PLYMOUTH_DIR" ]; then
+    if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        plymouth-set-default-theme -R 18-19 || true
+    else
+        mkdir -p /etc/plymouth
+        {
+            printf '[Daemon]\n'
+            printf 'Theme=18-19\n'
+        } > /etc/plymouth/plymouthd.conf
+        update-initramfs -u -k all || true
+    fi
+    log "configured plymouth theme 18-19"
+fi
+
+# --- GRUB theme ---------------------------------------------------------------
+mkdir -p "$GRUB_THEME_DIR"
+if src_dir=$(find_brand_dir "$STAGING/grub" "$SHARE/grub"); then
+    if [ "$(canon "$src_dir")" != "$(canon "$GRUB_THEME_DIR")" ]; then
+        cp -a "$src_dir"/. "$GRUB_THEME_DIR"/ || log "warning: grub theme copy had errors"
+    fi
+fi
+if [ ! -f "$GRUB_THEME_DIR/background.png" ] && [ -f "$WALLPAPER" ]; then
+    cp -f "$WALLPAPER" "$GRUB_THEME_DIR/background.png" || true
+fi
+
+GRUB_CMDLINE_LINUX_VALUE=""
+if [ -f /etc/default/grub ]; then
+    GRUB_CMDLINE_LINUX_VALUE=$(sed -n 's/^GRUB_CMDLINE_LINUX="\(.*\)"$/\1/p' /etc/default/grub | head -n 1)
+fi
+
+cat > /etc/default/grub <<EOF
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="18 & 19 OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX_VALUE"
+GRUB_THEME="$GRUB_THEME_DIR/theme.txt"
+EOF
+log "wrote /etc/default/grub (update-grub is not run here)"
+
+# --- Hostname and hosts -------------------------------------------------------
+printf '18-19-os\n' > /etc/hostname
+if [ ! -f /etc/hosts ]; then
+    {
+        printf '127.0.0.1\tlocalhost\n'
+        printf '127.0.1.1\t18-19-os\n'
+        printf '::1\t\tlocalhost ip6-localhost ip6-loopback\n'
+    } > /etc/hosts
+else
+    if ! grep -qs '^127\.0\.1\.1[[:space:]]' /etc/hosts; then
+        printf '127.0.1.1\t18-19-os\n' >> /etc/hosts
+    fi
+fi
+log "set hostname to 18-19-os"
+
+# --- Xfce desktop channel XML -------------------------------------------------
+if src=$(find_brand xfce4/xfce4-desktop.xml xfce4-desktop.xml); then
+    XFCE_XML_DIR=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+    mkdir -p "$XFCE_XML_DIR"
+    install -m 0644 "$src" "$XFCE_XML_DIR/xfce4-desktop.xml"
+    log "installed xfce4-desktop.xml"
+fi
+
+# --- profile.d snippet --------------------------------------------------------
+PROFILE_D="/etc/profile.d/18-19.sh"
+if [ -f "$SHARE/profile.d/18-19.sh" ]; then
+    install -m 0644 "$SHARE/profile.d/18-19.sh" "$PROFILE_D"
+elif [ ! -f "$PROFILE_D" ]; then
+    mkdir -p /etc/profile.d
+    {
+        printf '# 18 & 19 OS shell defaults (fallback installed by 0100-branding)\n'
+        printf '[ -n "${BASH_VERSION:-}" ] || return 0\n'
+        printf "alias info='18-19-info'\n"
+    } > "$PROFILE_D"
+fi
+chmod 0644 "$PROFILE_D" 2>/dev/null || true
+
+# --- Live system services -----------------------------------------------------
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+    systemctl disable apt-daily.service apt-daily-upgrade.service >/dev/null 2>&1 || true
+    systemctl set-default graphical.target >/dev/null 2>&1 || true
+    log "disabled apt daily jobs and set graphical target (best effort)"
+fi
+
+log "branding hook finished"

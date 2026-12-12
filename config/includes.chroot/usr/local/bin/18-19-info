@@ -1,0 +1,195 @@
+#!/bin/bash
+# 18-19-info - system information for 18 & 19 OS
+# Prints a short system summary with the 18 & 19 OS identity.
+
+set -u
+
+BOOT_GREETING=0
+case "${1:-}" in
+    --boot-greeting) BOOT_GREETING=1 ;;
+    -h|--help)
+        printf 'Usage: 18-19-info [--boot-greeting]\n'
+        exit 0
+        ;;
+    '') ;;
+    *)
+        printf 'Unknown option: %s\n' "$1" >&2
+        exit 2
+        ;;
+esac
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then
+    AMBER=$'\033[38;5;208m'
+    CYAN=$'\033[38;5;45m'
+    MUTED=$'\033[38;5;245m'
+    RESET=$'\033[0m'
+else
+    AMBER=''
+    CYAN=''
+    MUTED=''
+    RESET=''
+fi
+
+unquote() {
+    local value=$1
+    value=${value%\"}
+    value=${value#\"}
+    printf '%s' "$value"
+}
+
+OS_NAME="18 & 19 OS"
+OS_VERSION=""
+OS_PRETTY=""
+if [ -r /etc/os-release ]; then
+    while IFS='=' read -r key value; do
+        case "$key" in
+            NAME) OS_NAME=$(unquote "$value") ;;
+            VERSION_ID) OS_VERSION=$(unquote "$value") ;;
+            PRETTY_NAME) OS_PRETTY=$(unquote "$value") ;;
+        esac
+    done < /etc/os-release
+fi
+if [ -z "$OS_PRETTY" ]; then
+    OS_PRETTY="$OS_NAME${OS_VERSION:+ $OS_VERSION}"
+fi
+
+KERNEL=$(uname -r 2>/dev/null || printf 'unknown')
+
+uptime_human() {
+    local up=0 days hours minutes
+    if [ -r /proc/uptime ]; then
+        read -r up _ < /proc/uptime
+    fi
+    up=${up%%.*}
+    days=$((up / 86400))
+    hours=$(((up % 86400) / 3600))
+    minutes=$(((up % 3600) / 60))
+    if [ "$days" -gt 0 ]; then
+        printf '%dd %dh %dm' "$days" "$hours" "$minutes"
+    else
+        printf '%dh %dm' "$hours" "$minutes"
+    fi
+}
+
+cpu_model() {
+    local line model=""
+    if [ -r /proc/cpuinfo ]; then
+        while IFS= read -r line; do
+            case "$line" in
+                "model name"*)
+                    model=${line#*: }
+                    break
+                    ;;
+            esac
+        done < /proc/cpuinfo
+    fi
+    [ -n "$model" ] || model="unknown"
+    printf '%s' "$model"
+}
+
+human_kib() {
+    local kib=$1 mib
+    mib=$((kib / 1024))
+    if [ "$mib" -ge 1024 ]; then
+        printf '%d.%d GiB' "$((mib / 1024))" "$(((mib % 1024) * 10 / 1024))"
+    else
+        printf '%d MiB' "$mib"
+    fi
+}
+
+memory_usage() {
+    local key value unit total=0 available=0 free=0 used
+    if [ -r /proc/meminfo ]; then
+        while read -r key value unit; do
+            case "$key" in
+                MemTotal:) total=$value ;;
+                MemAvailable:) available=$value ;;
+                MemFree:) free=$value ;;
+            esac
+        done < /proc/meminfo
+    fi
+    if [ "$total" -le 0 ]; then
+        printf 'unknown'
+        return 0
+    fi
+    if [ "$available" -le 0 ]; then
+        available=$free
+    fi
+    used=$((total - available))
+    printf '%s used of %s' "$(human_kib "$used")" "$(human_kib "$total")"
+}
+
+disk_usage() {
+    local fs size used avail percent mount
+    if read -r fs size used avail percent mount < <(df -hP / 2>/dev/null | tail -n 1); then
+        printf '%s used of %s (%s)' "$used" "$size" "$percent"
+    else
+        printf 'unknown'
+    fi
+}
+
+ip_addresses() {
+    local idx iface proto addr rest
+    local -a addrs=()
+    if command -v ip >/dev/null 2>&1; then
+        while read -r idx iface proto addr rest; do
+            [ "$iface" = "lo" ] && continue
+            [ "$proto" = "inet" ] || continue
+            addrs+=("$iface: ${addr%%/*}")
+        done < <(ip -o -4 addr show scope global 2>/dev/null)
+    elif command -v hostname >/dev/null 2>&1; then
+        read -r -a addrs <<< "$(hostname -I 2>/dev/null)"
+    fi
+    if [ "${#addrs[@]}" -eq 0 ]; then
+        printf 'none\n'
+    else
+        printf '%s\n' "${addrs[@]}"
+    fi
+}
+
+print_logo() {
+    local logo=/usr/share/18-19/ascii-logo.txt line
+    if [ -r "$logo" ]; then
+        while IFS= read -r line; do
+            printf '%s%s%s\n' "$AMBER" "$line" "$RESET"
+        done < "$logo"
+        return 0
+    fi
+    printf '%s\n' \
+        "$AMBER   __   ___      __   ___$RESET" \
+        "$AMBER  / /  / _ \\    / /  / _ \\$RESET" \
+        "$AMBER / /_ | (_) |  / /_ | (_) |$RESET" \
+        "$AMBER \\____|\\___/   \\____|\\___/$RESET" \
+        "$AMBER       18 & 19 OS$RESET"
+}
+
+row() {
+    printf '%s%-9s%s %s\n' "$MUTED" "$1" "$RESET" "$2"
+}
+
+if [ "$BOOT_GREETING" -eq 1 ]; then
+    printf '%s18 & 19 OS%s%s\n' "$AMBER" "$RESET" "${OS_VERSION:+ $OS_VERSION}"
+    printf '%sRun 18-19-info for system details.%s\n' "$CYAN" "$RESET"
+    printf '%sInstall to disk: sudo 18-19-installer%s\n' "$MUTED" "$RESET"
+    exit 0
+fi
+
+print_logo
+printf '\n'
+row "OS" "$OS_PRETTY"
+row "Kernel" "$KERNEL"
+row "Uptime" "$(uptime_human)"
+row "CPU" "$(cpu_model)"
+row "Memory" "$(memory_usage)"
+row "Disk /" "$(disk_usage)"
+row "Session" "${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-${DESKTOP_SESSION:-unknown}}}"
+first_address=1
+while IFS= read -r address; do
+    if [ "$first_address" -eq 1 ]; then
+        row "Network" "$address"
+        first_address=0
+    else
+        printf '%s%-9s%s %s\n' "$MUTED" "" "$RESET" "$address"
+    fi
+done < <(ip_addresses)
+printf '\n'

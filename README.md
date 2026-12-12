@@ -2,26 +2,39 @@
 
 **Two versions. One system.**
 
-A complete, installable Debian-based operating system with its own Linux
-kernel, identity and desktop, built entirely from source configuration.
+18 & 19 OS is a complete, installable Debian-based operating system built
+entirely from source configuration: its own Linux kernel, a live ISO, an XFCE
+desktop, and a consistent identity. Images are assembled with live-build inside
+a Debian trixie container and produced by GitHub Actions.
 
-- **Base:** Debian 13 (trixie)
-- **Kernel:** custom Linux 6.12 LTS built from kernel.org sources
-- **Desktop:** XFCE with a dark amber/cyan identity
-- **Boot:** hybrid ISO - BIOS (isolinux) and UEFI (GRUB) in one image
-- **Installer:** guided `18-19-installer` copies the live system to disk
-- **Languages:** English (system, code and documentation)
+- Base: Debian 13 (trixie)
+- Kernel: custom Linux 6.12 LTS built from kernel.org sources
+- Desktop: XFCE 4 with a dark amber/cyan identity
+- Boot: hybrid ISO (BIOS via isolinux, UEFI via GRUB) in one image
+- Installer: guided terminal installer, `18-19-installer`
+- Language: English (system, code and documentation)
 
----
+Dive deeper: [Architecture](docs/ARCHITECTURE.md), [Build guide](docs/BUILD.md),
+[Usage](docs/USAGE.md), [Troubleshooting](docs/TROUBLESHOOTING.md).
+
+## Highlights
+
+| Area | What is included |
+| --- | --- |
+| Kernel | Linux 6.12.y with a Debian-derived config and a `-18-19` localversion |
+| Userland | Debian trixie (main, contrib, non-free, non-free-firmware) |
+| Desktop | XFCE 4, LightDM, Arc Dark, Papirus, PipeWire, Firefox ESR |
+| Boot | One hybrid ISO: isolinux for BIOS, GRUB for UEFI, plymouth splash |
+| Identity | Custom `/etc/os-release`, motd, GRUB theme, wallpapers, `18-19-info` |
+| Installer | `whiptail` guided copy-to-disk with GRUB setup for BIOS or UEFI |
+| Build | Fully automated lint -> kernel -> ISO -> QEMU smoke test -> release |
 
 ## Quick start
 
 ### 1. Get the image
 
-Download `18-19-os-1.0-amd64.hybrid.iso` from the Releases page.
-
-Releases larger than GitHub's 2 GB per-asset limit are attached as split
-parts. Join them first:
+Download `18-19-os-1.0-amd64.hybrid.iso` from the Releases page. Releases over
+GitHub's 2 GB per-asset limit are attached as split parts; join them first:
 
 ```bash
 cat 18-19-os-1.0-amd64.hybrid.iso.part-* > 18-19-os-1.0-amd64.hybrid.iso
@@ -35,14 +48,13 @@ sudo dd if=18-19-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M \
     status=progress oflag=sync
 ```
 
-> Replace `/dev/sdX` with your USB device. Double-check it: `lsblk`.
-
-Or use any image writer (balenaEtcher, Rufus in DD mode, GNOME Disks).
+Replace `/dev/sdX` with your USB device and double-check it with `lsblk`.
+Any image writer works too (balenaEtcher, Rufus in DD mode, GNOME Disks).
 
 ### 3. Boot and try it
 
-Select **18 & 19 OS Live** in the boot menu. The live session logs in
-automatically as `user`. The password for `live` and `sudo` is `live`.
+Choose **18 & 19 OS Live** in the boot menu. A fail-safe entry is also
+available for problematic graphics hardware.
 
 ### 4. Install
 
@@ -52,99 +64,98 @@ Start **Install 18 & 19 OS** from the desktop, or run:
 sudo 18-19-installer
 ```
 
-The installer erases the selected disk (after two confirmations), copies the
-live system, installs GRUB for BIOS or UEFI, and creates your user account.
+The installer asks which disk to use, copies the live system, writes
+`/etc/fstab` by UUID, installs GRUB for BIOS or UEFI, and creates your user.
 
----
+## Live session credentials
+
+| Item | Value |
+| --- | --- |
+| User | `user` |
+| Password | `live` |
+| sudo | The live user is granted `NOPASSWD: ALL` in `/etc/sudoers.d/18-19-live`, so no password is prompted (older docs mention `live` as the sudo password) |
+
+Run `18-19-info` for a system summary with the 18 & 19 OS logo.
 
 ## What is inside
 
 | Layer | Implementation |
 | --- | --- |
-| Kernel | Linux 6.12.y LTS, Debian-derived config, `-18-19` localversion |
-| Init | systemd, live-boot, live-config |
-| Userland | Debian trixie (main, contrib, non-free, non-free-firmware) |
-| Desktop | XFCE 4, LightDM, Papirus/Arc Dark, PipeWire |
-| Browser | Firefox ESR |
-| Tools | GParted, GNOME Disks, Thunar, Mousepad, Ristretto, mpv, Evince |
-| Boot art | Custom isolinux splash, plymouth theme, GRUB theme |
-| Identity | `/etc/os-release`, issue, motd, `18-19-info`, ASCII logo |
+| Kernel | Linux 6.12.y LTS, Debian-derived config plus `config/kernel/fragment.config`, `-18-19` localversion |
+| Userland | Debian trixie, `minbase` variant, with free firmware and microcode packages |
+| Desktop | XFCE 4, LightDM greeter, Arc Dark / Papirus Dark, PipeWire, Firefox ESR |
+| Boot | Hybrid ISO, isolinux + GRUB, plymouth theme, custom GRUB theme and splash |
+| Identity | `/etc/os-release`, issue, motd, hostname `18-19-os`, `18-19-info`, ASCII logo |
 
-Useful commands inside the system:
-
-```bash
-18-19-info            # system overview with the 18 & 19 OS logo
-sudo 18-19-installer  # install to disk
-```
-
----
+The exact package set lives in `config/live-build/packages.list.chroot`.
 
 ## Build from source
 
-All heavy lifting runs on GitHub Actions (or in a local container); nothing is
-compiled on a normal workstation.
+The heavy work runs in CI or in a local container; nothing is compiled on a
+normal workstation. See [BUILD.md](docs/BUILD.md) for the full guide.
 
 ### CI (recommended)
 
 ```bash
-gh workflow run build.yml          # build kernel + ISO
-gh run watch                       # follow progress
-gh run download <run-id> -n iso    # fetch the ISO artifact
+gh workflow run build.yml -f target=all      # kernel + ISO
+gh run watch                                # follow progress
+gh run download <run-id> -n iso             # fetch the ISO artifact
 ```
 
-A full build takes roughly 60-120 minutes: about 45-90 minutes for the kernel
-(cached across runs) and 20-40 minutes for the ISO.
+Use `-f target=kernel` to rebuild only the kernel packages. A full build takes
+roughly 60-120 minutes; the kernel result is cached between runs.
 
 ### Local container build
 
 ```bash
-./scripts/build-kernel.sh          # needs build deps on the host
-./scripts/docker-build.sh          # builds the ISO in debian:trixie
-bash scripts/smoke-test.sh         # boots the ISO in QEMU
+./scripts/build-kernel.sh      # build kernel debs (host build deps required)
+./scripts/docker-build.sh      # assemble the ISO in debian:trixie
+bash scripts/smoke-test.sh     # boot the ISO in QEMU
 ```
 
-`make help` lists every target.
-
-### Requirements
-
-- Kernel build: `build-essential bc bison flex libelf-dev libssl-dev
-  dpkg-dev fakeroot rsync kmod cpio zstd xz-utils`
-- ISO build: Docker (the script uses a `debian:trixie` container)
-- Smoke test: `qemu-system-x86`
-
----
+`make help` lists every target. `make lint` runs the fast, no-build checks.
 
 ## Repository layout
 
 ```
-config/
-  kernel/fragment.config     kernel configuration overrides
-  branding/                  identity, wallpapers, plymouth, GRUB, XFCE
-  live-build/                package list and ISO assembly script
-  hooks/normal/              chroot hooks (branding, desktop, installer)
-  includes.chroot/           files baked into the image
-scripts/
-  build-kernel.sh            fetch + configure + build the kernel debs
-  docker-build.sh            containerized ISO build
-  smoke-test.sh              headless QEMU boot verification
-  lint.sh                    static checks (shell, XML, YAML, ASCII)
-.github/workflows/build.yml  lint -> kernel -> ISO -> smoke -> release
-docs/                        release notes and design notes
+18-19-os/
+|-- config/
+|   |-- branding/                  identity, wallpaper, plymouth, GRUB, XFCE
+|   |-- hooks/normal/              chroot hooks: 0100-branding, 0200-desktop,
+|   |                              0300-installer
+|   |-- includes.chroot/           files baked into the image (usr/local/bin)
+|   |-- kernel/fragment.config     kernel configuration overrides
+|   `-- live-build/                build.sh and packages.list.chroot
+|-- scripts/
+|   |-- build-kernel.sh            fetch, configure and build kernel debs
+|   |-- docker-build.sh            containerized ISO build
+|   |-- smoke-test.sh              headless QEMU boot verification
+|   `-- lint.sh                    static checks (shell, XML, YAML, ASCII)
+|-- .github/workflows/build.yml    lint -> kernel -> ISO -> smoke -> release
+|-- docs/                          release notes and design guides
+|-- Makefile                       local orchestration targets
+`-- README.md                      this file
 ```
-
----
 
 ## Versioning and releases
 
-Tags of the form `v1.0` trigger a GitHub release with the ISO attached
-(split into <2 GB parts). The kernel version and config are recorded in
-`out/kernel/kernel-build-info.txt` and shipped with the image.
+Pushing a tag of the form `v1.0` triggers the workflow and publishes a GitHub
+release with the ISO attached. Large images are split into `<2 GB` parts
+(`*.part-01`, `*.part-02`, ...) plus a `.sha256` file. The kernel version and
+config origin are recorded in `out/kernel/kernel-build-info.txt` and shipped in
+the image.
 
-## License
+## Known limitations
 
-Project code: MIT (see `LICENSE`).
-Kernel: GPL-2.0. Debian packages: their respective licenses.
+- The custom kernel is unsigned: disable Secure Boot to boot the image.
+- The installer is a guided shell (`whiptail`) installer, not a graphical one.
+- NVIDIA proprietary drivers are not preinstalled; install them from Debian's
+  repositories after installation.
 
----
+## License and credits
 
-**18 & 19 OS** - Two versions. One system.
+Project code is MIT licensed (see [LICENSE](LICENSE)). The Linux kernel is
+GPL-2.0; Debian packages carry their own licenses, documented under
+`/usr/share/doc/<package>/copyright`. Kernel sources come from kernel.org and
+the userland from Debian. Full third-party notes are in
+[LICENSE](LICENSE).

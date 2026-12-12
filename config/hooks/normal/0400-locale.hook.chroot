@@ -1,0 +1,31 @@
+#!/bin/bash
+# 0400-locale.hook.chroot
+# Normalize locale, keyboard and timezone defaults for the English image.
+set -e
+
+log() { printf '[0400-locale] %s\n' "$*"; }
+
+# Generate en_US.UTF-8 so the live session and Xfce have a working locale.
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^# *en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+    if command -v locale-gen >/dev/null 2>&1; then
+        locale-gen || log "warning: locale-gen reported an error"
+    fi
+fi
+
+if command -v update-locale >/dev/null 2>&1; then
+    update-locale LANG=en_US.UTF-8 LANGUAGE=en_US:en || true
+fi
+
+# UTC timezone and US keyboard.
+if [ -d /usr/share/zoneinfo/UTC ]; then
+    ln -sf /usr/share/zoneinfo/UTC /etc/localtime || true
+fi
+printf 'UTC\n' > /etc/timezone
+
+if [ -f /etc/default/keyboard ]; then
+    sed -i -e 's/^XKBLAYOUT=.*/XKBLAYOUT="us"/' \
+           -e 's/^XKBMODEL=.*/XKBMODEL="pc105"/' /etc/default/keyboard
+fi
+
+log "locale=en_US.UTF-8 timezone=UTC keyboard=us"
