@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 18 & 19 OS - build the custom Linux kernel and emit Debian packages.
+# Eagle OS - build the custom Linux kernel and emit Debian packages.
 #
 # The kernel is vanilla upstream source from kernel.org, built with a
 # Debian-derived configuration (so hardware coverage matches Debian), then
@@ -113,7 +113,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Apply the 18 & 19 OS configuration fragment
+# 3. Apply the Eagle OS configuration fragment
 # ---------------------------------------------------------------------------
 if [ -f "$FRAGMENT" ]; then
     log "Applying config fragment: $FRAGMENT"
@@ -163,7 +163,7 @@ scripts/config --file .config \
     --disable WERROR
 make -s ARCH=x86_64 olddefconfig
 
-cp .config "$OUT/config-${VERSION}-18-19"
+cp .config "$OUT/config-${VERSION}-eagle"
 log "Configuration origin: $CONFIG_ORIGIN"
 grep -E '^(CONFIG_LOCALVERSION|CONFIG_LOCALVERSION_AUTO|CONFIG_MODULE_SIG|CONFIG_DEBUG_INFO=|CONFIG_DEBUG_INFO_BTF|CONFIG_DEFAULT_HOSTNAME)=' .config || true
 
@@ -182,7 +182,7 @@ for deb in "$WORK"/*.deb; do
 done
 [ "$found" -eq 1 ] || die "no .deb files produced by bindeb-pkg"
 
-image_deb="$(find "$OUT" -maxdepth 1 -name 'linux-image-*.deb' | head -n1 || true)"
+image_deb="$(find "$OUT" -maxdepth 1 -name 'linux-image-*.deb' ! -name '*-dbg*' | head -n1 || true)"
 [ -n "$image_deb" ] || die "linux-image package not produced"
 
 {

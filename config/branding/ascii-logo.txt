@@ -6,5 +6,5 @@
   ##  #   # #  #    ##      # #   #     #
 #####  ###   ## # #####  ###   ###  ####
 
-       Two versions. One system.
-        18 & 19 OS 1.0 (Genesis)
+       Built to fly.
+        Eagle OS 1.0 (Genesis)

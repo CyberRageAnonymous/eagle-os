@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Eagle OS
+Description=Boot splash for Eagle OS 1.0 (Genesis). Built to fly.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eagle
+ScriptFile=/usr/share/plymouth/themes/eagle/eagle.script

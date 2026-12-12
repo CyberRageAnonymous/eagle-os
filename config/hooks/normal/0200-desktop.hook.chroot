@@ -1,13 +1,13 @@
 #!/bin/bash
 # 0200-desktop.hook.chroot
-# Desktop and live session polish for 18 & 19 OS.
+# Desktop and live session polish for Eagle OS.
 set -e
 
 log() { printf '[0200-desktop] %s\n' "$*"; }
 
 # --- LightDM --------------------------------------------------------------
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat > /etc/lightdm/lightdm.conf.d/50-18-19.conf <<'EOF'
+cat > /etc/lightdm/lightdm.conf.d/50-eagle.conf <<'EOF'
 [Seat:*]
 greeter-session=lightdm-gtk-greeter
 user-session=xfce
@@ -16,31 +16,30 @@ EOF
 # Keep the login prompt (no autologin) and only theme the greeter when the
 # greeter configuration directory is available.
 GREETER_DIR=/etc/lightdm/lightdm-gtk-greeter.conf.d
-if [ -d "$GREETER_DIR" ]; then
-    cat > "$GREETER_DIR/50-18-19.conf" <<'EOF'
+mkdir -p "$GREETER_DIR"
+cat > "$GREETER_DIR/50-eagle.conf" <<'EOF'
 [greeter]
-background=/usr/share/backgrounds/18-19/18-19-wallpaper.png
+background=/usr/share/backgrounds/eagle/eagle-wallpaper.png
 theme-name=Arc-Dark
 icon-theme-name=Papirus-Dark
 EOF
-fi
 log "configured LightDM"
 
 # --- Installer launcher on the live desktop --------------------------------
 mkdir -p /etc/skel/Desktop
-cat > /etc/skel/Desktop/18-19-installer.desktop <<'EOF'
+cat > /etc/skel/Desktop/eagle-installer.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Install 18 & 19 OS
-Comment=Install 18 & 19 OS to a disk
-Exec=/usr/local/bin/18-19-installer
+Name=Install Eagle OS
+Comment=Install Eagle OS to a disk
+Exec=/usr/local/bin/eagle-installer
 Icon=drive-harddisk
 Terminal=true
 Categories=System;
 Keywords=install;setup;disk;
 EOF
-chmod 0755 /etc/skel/Desktop/18-19-installer.desktop
+chmod 0755 /etc/skel/Desktop/eagle-installer.desktop
 
 # --- Default applications -------------------------------------------------
 mkdir -p /etc/xdg
@@ -67,12 +66,12 @@ fi
 
 # --- Live user sudo rights -------------------------------------------------
 mkdir -p /etc/sudoers.d
-cat > /etc/sudoers.d/18-19-live <<'EOF'
+cat > /etc/sudoers.d/eagle-live <<'EOF'
 user ALL=(ALL) NOPASSWD: ALL
 EOF
-chmod 0440 /etc/sudoers.d/18-19-live
+chmod 0440 /etc/sudoers.d/eagle-live
 if command -v visudo >/dev/null 2>&1; then
-    visudo -cf /etc/sudoers.d/18-19-live >/dev/null 2>&1 || true
+    visudo -cf /etc/sudoers.d/eagle-live >/dev/null 2>&1 || true
 fi
 log "installed sudoers rule for the live user"
 

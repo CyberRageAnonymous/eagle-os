@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains how 18 & 19 OS is assembled from the files in this
+This document explains how Eagle OS is assembled from the files in this
 repository. For commands, see [BUILD.md](BUILD.md); for end-user steps, see
 [USAGE.md](USAGE.md).
 
@@ -17,7 +17,7 @@ branding layer on top:
 +---------------------------------------------------------------+
 |  live-boot / live-config + initramfs (squashfs, overlayfs)     |
 +---------------------------------------------------------------+
-|  Custom Linux 6.12.y kernel (Debian config + 18-19 fragment)   |
+|  Custom Linux 6.12.y kernel (Debian config + eagle fragment)   |
 +---------------------------------------------------------------+
 |  Firmware: BIOS (isolinux) or UEFI (GRUB), shared hybrid ISO   |
 +---------------------------------------------------------------+
@@ -31,7 +31,7 @@ defaults. LightDM then presents the login screen.
 ## Source tree
 
 ```
-18-19-os/
+eagle-os/
 |-- config/
 |   |-- branding/                     os-release, lsb-release, issue, motd,
 |   |   |                             ascii-logo.txt, wallpapers/, plymouth/,
@@ -41,8 +41,8 @@ defaults. LightDM then presents the login screen.
 |   |   |-- 0200-desktop.hook.chroot  LightDM, sudoers, launchers, defaults
 |   |   `-- 0300-installer.hook.chroot installer runtime, live greeting
 |   |-- includes.chroot/usr/local/bin/
-|   |   |-- 18-19-info                system summary tool
-|   |   `-- 18-19-installer           guided disk installer (whiptail)
+|   |   |-- eagle-info                system summary tool
+|   |   `-- eagle-installer           guided disk installer (whiptail)
 |   |-- kernel/fragment.config        CONFIG_* overrides for the kernel
 |   `-- live-build/
 |       |-- build.sh                  live-build orchestration
@@ -93,15 +93,15 @@ and `scripts/build-kernel.sh`. Changing either invalidates the cache.
 6. Run `make olddefconfig`, then apply a hard safety net (disable module
    signing, trusted/revocation keys, debug info, GDB scripts, GCC plugins and
    `WERROR`) and run `olddefconfig` again.
-7. Copy the final config to `$OUT/config-<VERSION>-18-19` and log its origin.
+7. Copy the final config to `$OUT/config-<VERSION>-eagle` and log its origin.
 8. Run `make -j$JOBS bindeb-pkg KDEB_PKGVERSION=...`, collect the resulting
    `.deb` files into `$OUT`, and write `kernel-build-info.txt` with the
    version, series, config origin, build time, release and tarball checksum.
 
-The fragment sets `CONFIG_LOCALVERSION="-18-19"`, disables automatic local
-versioning, sets the default hostname to `18-19-os`, enables IKCONFIG, and
+The fragment sets `CONFIG_LOCALVERSION="-eagle"`, disables automatic local
+versioning, sets the default hostname to `eagle-os`, enables IKCONFIG, and
 builds in squashfs/overlayfs, EFI, virtio, storage, USB, graphics, sound and
-networking options. The `-18-19` suffix in the image package name is what the
+networking options. The `-eagle` suffix in the image package name is what the
 ISO builder later looks for.
 
 ## ISO assembly flow
@@ -121,18 +121,18 @@ Ownership of `out` and `work` is returned to the host user afterwards.
 2. Stage every kernel `.deb` into `config/packages.chroot` so the custom
    kernel is installed as a local package. Derive `KERNEL_PACKAGE` and
    `KERNEL_FLAVOUR` from the newest `linux-image-*` filename; the release must
-   end in `-18-19`.
-3. Copy `packages.list.chroot` to `config/package-lists/18-19.list.chroot`.
+   end in `-eagle`.
+3. Copy `packages.list.chroot` to `config/package-lists/eagle.list.chroot`.
 4. Copy `config/branding/` into a staging area at
-   `usr/share/18-19/branding-staging`, render the wallpaper SVG to 1920x1080,
+   `usr/share/eagle/branding-staging`, render the wallpaper SVG to 1920x1080,
    2560x1440 and 3840x2160 PNGs, render the GRUB theme background, and copy
    `grub/theme.txt`. Place `syslinux/splash.svg` in `config/bootloaders/`;
    live-build renders it for isolinux (640x480) and GRUB (800x600).
 5. Call `lb config` with the options below and then `lb build`.
 6. Copy the largest produced ISO to
-   `out/18-19-os-<VERSION>-amd64.hybrid.iso` and write its `.sha256`.
+   `out/eagle-os-<VERSION>-amd64.hybrid.iso` and write its `.sha256`.
 7. Verify the squashfs contents with `unsquashfs -cat`: branded `/etc/os-release`,
-   hostname `18-19-os`, the plymouth theme and the ASCII logo.
+   hostname `eagle-os`, the plymouth theme and the ASCII logo.
 
 Key `lb config` options:
 
@@ -142,10 +142,10 @@ Key `lb config` options:
 | `--binary-images` | `iso-hybrid` (one image for BIOS and UEFI) |
 | `--archive-areas` | `main contrib non-free non-free-firmware` |
 | `--mirror-*` | `https://deb.debian.org/debian/` for bootstrap, chroot and binary |
-| `--image-name` / `--iso-*` | `18-19-os`, "18 & 19 OS", publisher URL, volume `18_19_OS` |
-| `--linux-packages` / `--linux-flavours` | derived custom kernel package and `18-19` flavour |
-| `--debian-installer` / `--memtest` | `none` (the image uses `18-19-installer`) |
-| `--bootappend-live` | `boot=live components quiet splash hostname=18-19-os locale=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
+| `--image-name` / `--iso-*` | `eagle-os`, "Eagle OS", publisher URL, volume `EAGLE_OS` |
+| `--linux-packages` / `--linux-flavours` | derived custom kernel package and `eagle` flavour |
+| `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
+| `--bootappend-live` | `boot=live components quiet splash hostname=eagle-os locale=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
 | `--bootappend-live-failsafe` | same base plus `noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal` |
 | `--apt-indices` / `--checksums` / `--compression` | `false` / `sha256` / `xz` |
 | `--debootstrap-options` | `--variant=minbase` |
@@ -161,19 +161,19 @@ Hooks run in numeric order inside the build:
 
 - `0100-branding.hook.chroot`: installs `os-release`, `lsb-release`, `issue`,
   `issue.net`, `motd`, wallpaper, ASCII logo, plymouth theme (set as default via
-  `plymouth-set-default-theme -R 18-19`, with a `plymouthd.conf` fallback),
+  `plymouth-set-default-theme -R eagle`, with a `plymouthd.conf` fallback),
   GRUB theme (with wallpaper fallback for `background.png`), writes
-  `/etc/default/grub` (timeout 5, distributor "18 & 19 OS", `quiet splash`,
+  `/etc/default/grub` (timeout 5, distributor "Eagle OS", `quiet splash`,
   theme path; `update-grub` is deliberately not run here), sets hostname
-  `18-19-os` and `/etc/hosts`, installs the XFCE desktop channel XML and a
+  `eagle-os` and `/etc/hosts`, installs the XFCE desktop channel XML and a
   `profile.d` alias, and disables apt daily timers.
 - `0200-desktop.hook.chroot`: configures LightDM (GTK greeter, XFCE session,
   no autologin, themed greeter), places the installer launcher on the desktop,
   sets default applications, enables NetworkManager, Bluetooth and CUPS, and
   installs the live sudoers rule `user ALL=(ALL) NOPASSWD: ALL`.
-- `0300-installer.hook.chroot`: makes `18-19-*` tools executable, writes the
+- `0300-installer.hook.chroot`: makes `eagle-*` tools executable, writes the
   installer README, removes Calamares config, registers the system desktop
-  entry, and installs the `18-19-live-info.service` unit that prints the boot
+  entry, and installs the `eagle-live-info.service` unit that prints the boot
   greeting on tty1 only when running from the live medium.
 
 All three hooks treat branding source files as optional so a missing asset
@@ -183,18 +183,18 @@ never breaks a build.
 
 | File | Installed as / used for |
 | --- | --- |
-| `branding/os-release` | `/etc/os-release` (identity, URLs, `ID=eighteennineteen`) |
+| `branding/os-release` | `/etc/os-release` (identity, URLs, `ID=eagle`) |
 | `branding/issue`, `issue.net`, `motd` | login banners |
-| `branding/ascii-logo.txt` | `/usr/share/18-19/ascii-logo.txt`, printed by `18-19-info` |
-| `branding/wallpapers/18-19-wallpaper.svg` | desktop PNGs and GRUB/plymouth backgrounds |
-| `branding/plymouth/18-19/` | `/usr/share/plymouth/themes/18-19`, default plymouth theme |
-| `branding/grub/theme.txt` | `/boot/grub/themes/18-19/theme.txt` |
+| `branding/ascii-logo.txt` | `/usr/share/eagle/ascii-logo.txt`, printed by `eagle-info` |
+| `branding/wallpapers/eagle-wallpaper.svg` | desktop PNGs and GRUB/plymouth backgrounds |
+| `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default plymouth theme |
+| `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` |
 | `branding/syslinux/splash.svg` | isolinux/GRUB boot splash via `config/bootloaders/` |
 | `branding/xfce4/xfce4-desktop.xml` | XFCE desktop channel settings |
 
 ## Installer design
 
-`config/includes.chroot/usr/local/bin/18-19-installer` is a destructive,
+`config/includes.chroot/usr/local/bin/eagle-installer` is a destructive,
 interactive `whiptail` script. It refuses to run outside a live session (it
 checks `/run/live/medium`) and requires root (it re-executes through `sudo`).
 Its main flow:
@@ -207,7 +207,7 @@ Its main flow:
    512 MB EFI system partition, BIOS mode creates a 1 MB BIOS boot partition.
    Partition mode can reuse an existing vfat EFI partition.
 4. Choose `ext4` (default) or `btrfs`; format the root (and a fresh ESP) with
-   labels `18-19-root` / `18-19-ESP`.
+   labels `eagle-root` / `eagle-ESP`.
 5. Partitioning uses `sgdisk` (new GPT, `ef00`/`ef02` boot partition, `8300`
    root), followed by `partprobe` and `udevadm settle`.
 6. Copy the system with `rsync -aHAX --info=progress2`, excluding virtual
@@ -222,7 +222,7 @@ Its main flow:
    for UEFI or `grub-install --target=i386-pc <disk>` for BIOS, then
    `update-grub`.
 9. Offer to reboot. All output is appended to
-   `/var/log/18-19-installer.log`; failures display that log in a textbox and
+   `/var/log/eagle-installer.log`; failures display that log in a textbox and
    the EXIT trap always unmounts `/target`.
 
 ## Security notes
@@ -231,7 +231,7 @@ Its main flow:
   its modules are unsigned. Shim and signed GRUB are present, but firmware with
   Secure Boot enabled will reject the unsigned kernel: disable Secure Boot.
 - The live user `user` has passwordless sudo through
-  `/etc/sudoers.d/18-19-live` (`NOPASSWD: ALL`). That file is part of the image
+  `/etc/sudoers.d/eagle-live` (`NOPASSWD: ALL`). That file is part of the image
   and is copied by the installer, so an installed user named `user` also gets
   passwordless sudo; review it after installation if you want password prompts.
 - The installer is deliberately destructive and asks for multiple

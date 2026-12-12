@@ -74,8 +74,8 @@ live-build toolchain, runs `config/live-build/build.sh`, and fixes file
 ownership back on the host. The result is:
 
 ```
-out/18-19-os-1.0-amd64.hybrid.iso
-out/18-19-os-1.0-amd64.hybrid.iso.sha256
+out/eagle-os-1.0-amd64.hybrid.iso
+out/eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 The version string comes from `VERSION_ID` in `config/branding/os-release`
@@ -85,8 +85,8 @@ using Docker, run `sudo make iso` (root is required by `debootstrap`).
 ## Full local sequence
 
 ```bash
-git clone https://github.com/CyberRageAnonymous/18-19-os.git
-cd 18-19-os
+git clone https://github.com/CyberRageAnonymous/eagle-os.git
+cd eagle-os
 
 bash scripts/lint.sh             # fast, no-build checks
 ./scripts/build-kernel.sh        # kernel debs in out/kernel/
@@ -98,7 +98,7 @@ bash scripts/smoke-test.sh       # boots the ISO in QEMU
 `iso`, `smoke`, `clean`. `make clean` removes `out`, `work` and `work-kernel`.
 
 The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2 -nographic`
-and waits up to `BOOT_TIMEOUT` seconds (default 420) for the `18-19-os login:`
+and waits up to `BOOT_TIMEOUT` seconds (default 420) for the `eagle-os login:`
 prompt. A kernel panic fails immediately; a timeout on success is expected
 because QEMU is left running. Logs go to `out/smoke-test.log`.
 
@@ -163,14 +163,14 @@ Installer dependencies (`whiptail`, `sgdisk` via `gdisk`, `rsync`, `grub*`,
 Edit files under `config/branding/`:
 
 - Identity: `os-release`, `lsb-release`, `issue`, `issue.net`, `motd`.
-  Keep `NAME="18 & 19 OS"` and `ID=eighteennineteen` because the lint and
+  Keep `NAME="Eagle OS"` and `ID=eagle` because the lint and
   squashfs verification steps check them.
-- Artwork: `wallpapers/18-19-wallpaper.svg` is rendered to several PNG sizes,
+- Artwork: `wallpapers/eagle-wallpaper.svg` is rendered to several PNG sizes,
   the GRUB background and the bootloader splash (`syslinux/splash.svg`).
-- Boot themes: `plymouth/18-19/` and `grub/theme.txt`.
+- Boot themes: `plymouth/eagle/` and `grub/theme.txt`.
 - Desktop: `xfce4/xfce4-desktop.xml`; greeter and XFCE settings are applied by
   `config/hooks/normal/0200-desktop.hook.chroot`.
-- Text: `ascii-logo.txt`, shown by `18-19-info`.
+- Text: `ascii-logo.txt`, shown by `eagle-info`.
 
 Then rebuild the ISO. The hooks treat every source as optional, so a missing
 file degrades gracefully instead of failing the build.
@@ -197,7 +197,7 @@ git tag v1.0
 git push origin v1.0
 ```
 
-The workflow then publishes a release named `18 & 19 OS 1.0`, splitting the ISO
+The workflow then publishes a release named `Eagle OS 1.0`, splitting the ISO
 into 1900 MB numbered parts and adding a `.sha256` file. The release notes come
 from `docs/RELEASE_NOTES.md`. Update that file and the version fields in
 `config/branding/os-release` before tagging so the image identity and the

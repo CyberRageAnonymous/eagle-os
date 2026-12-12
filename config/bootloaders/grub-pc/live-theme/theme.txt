@@ -1,4 +1,4 @@
-# GRUB live theme for 18 & 19 OS 1.0 (Genesis)
+# GRUB live theme for Eagle OS 1.0 (Genesis)
 # Installed by live-build as /boot/grub/live-theme/theme.txt.
 # The splash image is rendered by live-build from config/bootloaders/splash.svg.
 
@@ -14,7 +14,7 @@ terminal-font: "Unifont Regular 16"
     width = 100%
     height = 20
     align = "center"
-    text = "Two versions. One system."
+    text = "Built to fly."
     font = "Unifont Regular 16"
     color = "#8B949E"
 }

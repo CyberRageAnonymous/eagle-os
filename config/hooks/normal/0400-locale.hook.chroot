@@ -18,7 +18,7 @@ if command -v update-locale >/dev/null 2>&1; then
 fi
 
 # UTC timezone and US keyboard.
-if [ -d /usr/share/zoneinfo/UTC ]; then
+if [ -e /usr/share/zoneinfo/UTC ]; then
     ln -sf /usr/share/zoneinfo/UTC /etc/localtime || true
 fi
 printf 'UTC\n' > /etc/timezone

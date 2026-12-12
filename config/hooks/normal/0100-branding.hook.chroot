@@ -1,15 +1,15 @@
 #!/bin/bash
 # 0100-branding.hook.chroot
-# Install 18 & 19 OS branding inside the live-build chroot.
+# Install Eagle OS branding inside the live-build chroot.
 # Every source is optional: the hook must never break the CI build when a
 # branding file is missing.
 set -e
 
-STAGING="/usr/share/18-19/branding-staging"
-SHARE="/usr/share/18-19"
-WALLPAPER="/usr/share/backgrounds/18-19/18-19-wallpaper.png"
-PLYMOUTH_DIR="/usr/share/plymouth/themes/18-19"
-GRUB_THEME_DIR="/boot/grub/themes/18-19"
+STAGING="/usr/share/eagle/branding-staging"
+SHARE="/usr/share/eagle"
+WALLPAPER="/usr/share/backgrounds/eagle/eagle-wallpaper.png"
+PLYMOUTH_DIR="/usr/share/plymouth/themes/eagle"
+GRUB_THEME_DIR="/boot/grub/themes/eagle"
 
 log() { printf '[0100-branding] %s\n' "$*"; }
 
@@ -68,7 +68,7 @@ for name in issue issue.net motd; do
 done
 
 # --- Wallpaper ----------------------------------------------------------------
-if src=$(find_brand wallpapers/18-19-wallpaper.png 18-19-wallpaper.png wallpaper.png); then
+if src=$(find_brand wallpapers/eagle-wallpaper.png eagle-wallpaper.png wallpaper.png); then
     mkdir -p "$(dirname "$WALLPAPER")"
     install -m 0644 "$src" "$WALLPAPER"
     log "installed wallpaper"
@@ -90,7 +90,7 @@ else
 fi
 
 # --- Plymouth theme -----------------------------------------------------------
-if src_dir=$(find_brand_dir "$STAGING/plymouth/18-19" "$STAGING/plymouth" "$SHARE/plymouth/18-19" "$SHARE/plymouth" /usr/share/plymouth/themes/18-19); then
+if src_dir=$(find_brand_dir "$STAGING/plymouth/eagle" "$STAGING/plymouth" "$SHARE/plymouth/eagle" "$SHARE/plymouth" /usr/share/plymouth/themes/eagle); then
     if [ "$(canon "$src_dir")" != "$(canon "$PLYMOUTH_DIR")" ]; then
         mkdir -p "$PLYMOUTH_DIR"
         cp -a "$src_dir"/. "$PLYMOUTH_DIR"/ || log "warning: plymouth copy had errors"
@@ -102,16 +102,16 @@ fi
 
 if [ -d "$PLYMOUTH_DIR" ]; then
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-        plymouth-set-default-theme -R 18-19 || true
+        plymouth-set-default-theme -R eagle || true
     else
         mkdir -p /etc/plymouth
         {
             printf '[Daemon]\n'
-            printf 'Theme=18-19\n'
+            printf 'Theme=eagle\n'
         } > /etc/plymouth/plymouthd.conf
         update-initramfs -u -k all || true
     fi
-    log "configured plymouth theme 18-19"
+    log "configured plymouth theme eagle"
 fi
 
 # --- GRUB theme ---------------------------------------------------------------
@@ -133,7 +133,7 @@ fi
 cat > /etc/default/grub <<EOF
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
-GRUB_DISTRIBUTOR="18 & 19 OS"
+GRUB_DISTRIBUTOR="Eagle OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
 GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX_VALUE"
 GRUB_THEME="$GRUB_THEME_DIR/theme.txt"
@@ -141,19 +141,19 @@ EOF
 log "wrote /etc/default/grub (update-grub is not run here)"
 
 # --- Hostname and hosts -------------------------------------------------------
-printf '18-19-os\n' > /etc/hostname
+printf 'eagle-os\n' > /etc/hostname
 if [ ! -f /etc/hosts ]; then
     {
         printf '127.0.0.1\tlocalhost\n'
-        printf '127.0.1.1\t18-19-os\n'
+        printf '127.0.1.1\teagle-os\n'
         printf '::1\t\tlocalhost ip6-localhost ip6-loopback\n'
     } > /etc/hosts
 else
     if ! grep -qs '^127\.0\.1\.1[[:space:]]' /etc/hosts; then
-        printf '127.0.1.1\t18-19-os\n' >> /etc/hosts
+        printf '127.0.1.1\teagle-os\n' >> /etc/hosts
     fi
 fi
-log "set hostname to 18-19-os"
+log "set hostname to eagle-os"
 
 # --- Xfce desktop channel XML -------------------------------------------------
 if src=$(find_brand xfce4/xfce4-desktop.xml xfce4-desktop.xml); then
@@ -164,15 +164,15 @@ if src=$(find_brand xfce4/xfce4-desktop.xml xfce4-desktop.xml); then
 fi
 
 # --- profile.d snippet --------------------------------------------------------
-PROFILE_D="/etc/profile.d/18-19.sh"
-if [ -f "$SHARE/profile.d/18-19.sh" ]; then
-    install -m 0644 "$SHARE/profile.d/18-19.sh" "$PROFILE_D"
+PROFILE_D="/etc/profile.d/eagle.sh"
+if [ -f "$SHARE/profile.d/eagle.sh" ]; then
+    install -m 0644 "$SHARE/profile.d/eagle.sh" "$PROFILE_D"
 elif [ ! -f "$PROFILE_D" ]; then
     mkdir -p /etc/profile.d
     {
-        printf '# 18 & 19 OS shell defaults (fallback installed by 0100-branding)\n'
+        printf '# Eagle OS shell defaults (fallback installed by 0100-branding)\n'
         printf '[ -n "${BASH_VERSION:-}" ] || return 0\n'
-        printf "alias info='18-19-info'\n"
+        printf "alias info='eagle-info'\n"
     } > "$PROFILE_D"
 fi
 chmod 0644 "$PROFILE_D" 2>/dev/null || true

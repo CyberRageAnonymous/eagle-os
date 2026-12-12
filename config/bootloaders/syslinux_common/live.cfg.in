@@ -1,12 +1,12 @@
 label live-@FLAVOUR@
-	menu label ^18 & 19 OS Live
+	menu label ^Eagle OS Live
 	menu default
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE@
 
 label live-@FLAVOUR@-failsafe
-	menu label 18 & 19 OS Live (fail-safe mode)
+	menu label Eagle OS Live (fail-safe mode)
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE_FAILSAFE@

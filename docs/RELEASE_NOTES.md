@@ -1,6 +1,6 @@
-# 18 & 19 OS 1.0 "Genesis" - release notes
+# Eagle OS 1.0 "Genesis" - release notes
 
-Two versions. One system.
+Built to fly.
 
 ## Highlights
 
@@ -16,10 +16,10 @@ Two versions. One system.
 ## Installation
 
 1. Download the ISO (or all `.part-*` files and join them first).
-2. Verify: `sha256sum -c 18-19-os-1.0-amd64.hybrid.iso.sha256`
-3. Write to USB: `sudo dd if=18-19-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`
-4. Boot the USB device and choose "18 & 19 OS Live".
-5. Run "Install 18 & 19 OS" from the desktop or execute `sudo 18-19-installer`.
+2. Verify: `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`
+3. Write to USB: `sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`
+4. Boot the USB device and choose "Eagle OS Live".
+5. Run "Install Eagle OS" from the desktop or execute `sudo eagle-installer`.
 
 ## Known limitations
 
@@ -35,4 +35,4 @@ See the `.sha256` file attached to this release.
 ## Source
 
 Kernel: https://kernel.org (version recorded in `kernel-build-info.txt`).
-Build system: https://github.com/CyberRageAnonymous/18-19-os
+Build system: https://github.com/CyberRageAnonymous/eagle-os

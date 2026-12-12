@@ -1,0 +1,42 @@
+#!/bin/bash
+# 0150-initramfs.hook.chroot
+# Make sure every installed kernel has an initramfs before the binary stage.
+#
+# The Debian kernel postinst only generates an initramfs when initramfs-tools
+# is already configured, and live-build's own chroot_hacks uses
+# "update-initramfs -u", which only updates *existing* images.  A kernel
+# installed earlier in the same apt run can therefore end up with no
+# /boot/initrd.img-*, which later fails at lb binary_linux-image with
+# "cp: cannot stat 'chroot/boot/initrd.img-*'".
+#
+# "update-initramfs -c" lists kernels from /lib/modules, so it creates the
+# missing images even when /boot has no initrd yet.
+set -e
+
+log() { printf '[0150-initramfs] %s\n' "$*"; }
+
+[ -x /usr/sbin/update-initramfs ] || {
+    echo "0150-initramfs: update-initramfs is missing" >&2
+    exit 1
+}
+
+shopt -s nullglob
+kernels=(/boot/vmlinuz-*)
+[ "${#kernels[@]}" -gt 0 ] || {
+    echo "0150-initramfs: no /boot/vmlinuz-* installed" >&2
+    exit 1
+}
+
+log "creating initramfs for: ${kernels[*]##*/}"
+update-initramfs -c -k all
+
+for kernel in "${kernels[@]}"; do
+    version="${kernel#/boot/vmlinuz-}"
+    if [ ! -s "/boot/initrd.img-${version}" ]; then
+        echo "0150-initramfs: /boot/initrd.img-${version} was not created" >&2
+        exit 1
+    fi
+    log "ready: /boot/initrd.img-${version} ($(du -h "/boot/initrd.img-${version}" | cut -f1))"
+done
+
+log "initramfs hook finished"

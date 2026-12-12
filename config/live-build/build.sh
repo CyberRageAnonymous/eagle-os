@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 18 & 19 OS - assemble the live ISO with live-build.
+# Eagle OS - assemble the live ISO with live-build.
 #
 # Intended to run as root inside a Debian trixie container:
 #   docker run --privileged -v "$PWD":/build -w /build debian:trixie \
@@ -26,7 +26,7 @@ die()  { printf '\033[1;31m[iso:error]\033[0m %s\n' "$*" >&2; exit 1; }
 VERSION="${VERSION:-$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
     "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)}"
 VERSION="${VERSION:-1.0}"
-IMAGE_NAME="18-19-os"
+IMAGE_NAME="eagle-os"
 DISTRIBUTION="trixie"
 SERIES="${KERNEL_SERIES:-6.12}"
 
@@ -46,14 +46,6 @@ cp -a "$ROOT/config" "$WORK/config"
 shopt -s nullglob
 kernel_debs=("$KERNEL_DEBS"/linux-image-*.deb)
 [ "${#kernel_debs[@]}" -gt 0 ] || die "no linux-image-*.deb in $KERNEL_DEBS"
-mkdir -p "$WORK/config/packages.chroot"
-# Only the image package goes into the live system. Headers and linux-libc-dev
-# are build-time output; installing them could conflict with Debian's own
-# (newer) versions in the archive.
-cp -f "$KERNEL_DEBS"/linux-image-*.deb "$WORK/config/packages.chroot/"
-[ "$(find "$WORK/config/packages.chroot" -maxdepth 1 -name 'linux-image-*.deb' | wc -l)" -gt 0 ] \
-    || die "no linux-image package staged from $KERNEL_DEBS"
-log "Staged ${#kernel_debs[@]} kernel package(s)"
 
 # live-build installs and copies ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}; derive both
 # from the actual package filename so the custom kernel is picked up.
@@ -62,23 +54,35 @@ KERNEL_DEB="$(basename "${sorted_debs[${#sorted_debs[@]}-1]}")"
 KREL="${KERNEL_DEB#linux-image-}"
 KREL="${KREL%%_*}"
 case "$KREL" in
-    *-18-19) KERNEL_FLAVOUR="18-19" ;;
-    *) die "unexpected kernel release '$KREL' (expected a -18-19 suffix)" ;;
+    *-eagle) KERNEL_FLAVOUR="eagle" ;;
+    *) die "unexpected kernel release '$KREL' (expected a -eagle suffix)" ;;
 esac
 KERNEL_PACKAGE="linux-image-${KREL%-"$KERNEL_FLAVOUR"}"
 log "Kernel package: ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} (${KERNEL_DEB})"
+
+# Stage only the image package. The debug, headers and linux-libc-dev packages
+# are build output; the -dbg package alone is about 1 GB and must never end up
+# in the live system.
+mkdir -p "$WORK/config/packages.chroot"
+staged=0
+for deb in "$KERNEL_DEBS/${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}"_*.deb; do
+    cp -f "$deb" "$WORK/config/packages.chroot/"
+    staged=$((staged + 1))
+done
+[ "$staged" -gt 0 ] || die "no ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} package in $KERNEL_DEBS"
+log "Staged ${staged} kernel image package(s)"
 
 # Package list -> live-build package-lists format.
 if [ -f "$ROOT/config/live-build/packages.list.chroot" ]; then
     mkdir -p "$WORK/config/package-lists"
     cp -f "$ROOT/config/live-build/packages.list.chroot" \
-        "$WORK/config/package-lists/18-19.list.chroot"
+        "$WORK/config/package-lists/eagle.list.chroot"
 fi
 
 # ---------------------------------------------------------------------------
 # 2. Branding staging area + rendered raster assets
 # ---------------------------------------------------------------------------
-STAGE="$WORK/config/includes.chroot/usr/share/18-19/branding-staging"
+STAGE="$WORK/config/includes.chroot/usr/share/eagle/branding-staging"
 mkdir -p "$STAGE"
 if [ -d "$ROOT/config/branding" ]; then
     cp -a "$ROOT/config/branding/." "$STAGE/"
@@ -96,14 +100,14 @@ render() { # render <svg> <width> <height> <out.png>
     fi
 }
 
-WALL_SVG="$ROOT/config/branding/wallpapers/18-19-wallpaper.svg"
+WALL_SVG="$ROOT/config/branding/wallpapers/eagle-wallpaper.svg"
 if [ -f "$WALL_SVG" ]; then
     log "Rendering wallpapers and boot art"
-    BG="$WORK/config/includes.chroot/usr/share/backgrounds/18-19"
-    render "$WALL_SVG" 1920 1080 "$BG/18-19-wallpaper.png"
-    render "$WALL_SVG" 2560 1440 "$BG/18-19-wallpaper-1440p.png"
-    render "$WALL_SVG" 3840 2160 "$BG/18-19-wallpaper-4k.png"
-    GRUB_THEME="$WORK/config/includes.chroot/boot/grub/themes/18-19"
+    BG="$WORK/config/includes.chroot/usr/share/backgrounds/eagle"
+    render "$WALL_SVG" 1920 1080 "$BG/eagle-wallpaper.png"
+    render "$WALL_SVG" 2560 1440 "$BG/eagle-wallpaper-1440p.png"
+    render "$WALL_SVG" 3840 2160 "$BG/eagle-wallpaper-4k.png"
+    GRUB_THEME="$WORK/config/includes.chroot/boot/grub/themes/eagle"
     render "$WALL_SVG" 1920 1080 "$GRUB_THEME/background.png"
     if [ -f "$ROOT/config/branding/grub/theme.txt" ]; then
         cp -f "$ROOT/config/branding/grub/theme.txt" "$GRUB_THEME/theme.txt"
@@ -139,14 +143,14 @@ ARGS=(
     --mirror-chroot "https://deb.debian.org/debian/"
     --mirror-binary "https://deb.debian.org/debian/"
     --image-name "$IMAGE_NAME"
-    --iso-application "18 & 19 OS"
-    --iso-publisher "18 & 19 OS Project - https://github.com/CyberRageAnonymous/18-19-os"
-    --iso-volume "18_19_OS"
+    --iso-application "Eagle OS"
+    --iso-publisher "Eagle OS Project - https://github.com/CyberRageAnonymous/eagle-os"
+    --iso-volume "EAGLE_OS"
     --linux-packages "$KERNEL_PACKAGE"
     --linux-flavours "$KERNEL_FLAVOUR"
     --debian-installer none
-    --bootappend-live "boot=live components quiet splash hostname=18-19-os locale=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
-    --bootappend-live-failsafe "boot=live components hostname=18-19-os noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
+    --bootappend-live "boot=live components quiet splash hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
+    --bootappend-live-failsafe "boot=live components hostname=eagle-os noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
     --memtest none
     --apt-indices false
     --checksums sha256
@@ -191,22 +195,22 @@ log "ISO written: $FINAL_ISO ($(du -h "$FINAL_ISO" | cut -f1))"
 SQUASH="$WORK/binary/live/filesystem.squashfs"
 if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     log "Verifying image contents"
-    if unsquashfs -cat "$SQUASH" etc/os-release 2>/dev/null | grep -q 'NAME="18 & 19 OS"'; then
+    if unsquashfs -cat "$SQUASH" etc/os-release 2>/dev/null | grep -q 'NAME="Eagle OS"'; then
         log "OK: /etc/os-release is branded"
     else
         warn "could not confirm branded /etc/os-release in squashfs"
     fi
-    if unsquashfs -cat "$SQUASH" etc/hostname 2>/dev/null | grep -qx '18-19-os'; then
-        log "OK: hostname is 18-19-os"
+    if unsquashfs -cat "$SQUASH" etc/hostname 2>/dev/null | grep -qx 'eagle-os'; then
+        log "OK: hostname is eagle-os"
     else
         warn "could not confirm hostname in squashfs"
     fi
-    if unsquashfs -cat "$SQUASH" usr/share/plymouth/themes/18-19/18-19.plymouth 2>/dev/null | grep -q '18 & 19 OS'; then
+    if unsquashfs -cat "$SQUASH" usr/share/plymouth/themes/eagle/eagle.plymouth 2>/dev/null | grep -q 'Eagle OS'; then
         log "OK: plymouth theme installed"
     else
         warn "plymouth theme missing from image"
     fi
-    unsquashfs -cat "$SQUASH" usr/share/18-19/ascii-logo.txt 2>/dev/null | head -n1 || true
+    unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
 log "Done."

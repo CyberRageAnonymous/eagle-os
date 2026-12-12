@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 18 & 19 OS - build the ISO locally inside a Debian trixie container.
+# Eagle OS - build the ISO locally inside a Debian trixie container.
 #
 # This is the same code path CI uses. Requires Docker; the host user needs
 # membership in the docker group.

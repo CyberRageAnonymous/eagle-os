@@ -10,7 +10,7 @@ The hybrid ISO shows a simple text menu. Two live entries are available:
 
 | Entry | When to use it |
 | --- | --- |
-| **18 & 19 OS Live** | Normal boot. Adds `quiet splash` for a clean plymouth splash. |
+| **Eagle OS Live** | Normal boot. Adds `quiet splash` for a clean plymouth splash. |
 | **Live (fail-safe)** | Graphics or boot problems. Adds `nomodeset`, `nosmp`, `nolapic`, `noapic`, `vga=normal` and related options. |
 
 Both entries use the same live system. The fail-safe entry only changes the
@@ -24,13 +24,13 @@ kernel command line. Boot parameters are set at image build time by
 - `sudo` for the live user needs no password (a `NOPASSWD` sudoers rule is
   installed). Older documentation mentioned `live` as the sudo password.
 - The desktop is XFCE. The installer shortcut is on the desktop and in the
-  applications menu as **Install 18 & 19 OS**.
-- Open a terminal and run `18-19-info` for a summary of the OS, kernel, uptime,
+  applications menu as **Install Eagle OS**.
+- Open a terminal and run `eagle-info` for a summary of the OS, kernel, uptime,
   CPU, memory, disk, session and network addresses.
 - The live system runs from the squashfs on the USB stick with an overlay;
   changes made in the live session are not kept unless you install to disk.
 - Source code and documentation are at
-  `https://github.com/CyberRageAnonymous/18-19-os`.
+  `https://github.com/CyberRageAnonymous/eagle-os`.
 
 ## Connecting Wi-Fi
 
@@ -54,10 +54,10 @@ and `firmware-brcm80211` packages. See
 
 ## Installing to disk
 
-Start **Install 18 & 19 OS** from the desktop, or run:
+Start **Install Eagle OS** from the desktop, or run:
 
 ```bash
-sudo 18-19-installer
+sudo eagle-installer
 ```
 
 The tool is a `whiptail` (terminal) installer. It is destructive: read every
@@ -80,14 +80,14 @@ medium.
 
 ### Erase-disk flow
 
-1. Pick **erase the whole disk and install 18 & 19 OS**.
+1. Pick **erase the whole disk and install Eagle OS**.
 2. Read the warning. Confirm with Yes, then type the exact device path (for
    example `/dev/sda`) when asked for the final confirmation. A mismatch
    cancels safely.
 3. Answer the boot-mode question (UEFI creates a 512 MB EFI system partition;
    BIOS creates a 1 MB BIOS boot partition).
 4. Pick `ext4` or `btrfs`. The installer creates a fresh GPT with `sgdisk`, a
-   boot partition and a root partition labeled `18-19-root`.
+   boot partition and a root partition labeled `eagle-root`.
 5. Wait while the system is copied with `rsync`, then let GRUB installation and
    the final configuration finish.
 6. Choose whether to reboot now. Remove the USB stick when prompted by your
@@ -110,20 +110,20 @@ installer does not configure dual-boot menu entries for other systems.
 
 ### Installer log
 
-All installer output is written to `/var/log/18-19-installer.log`. On a failure
+All installer output is written to `/var/log/eagle-installer.log`. On a failure
 the installer displays this log in a text box. You can also read it from a
 terminal in the live session.
 
 ## First boot after install
 
 - Remove the USB stick and let the machine boot from the disk you installed to.
-- The GRUB menu offers 18 & 19 OS. The boot command line defaults to
+- The GRUB menu offers Eagle OS. The boot command line defaults to
   `quiet splash`.
 - Log in with the username and password you chose in the installer. That user
   is a member of the `sudo` group, so `sudo` works with that user's password.
 - Note: the live sudoers rule (`NOPASSWD` for user `user`) is copied with the
   system. If you named the first user `user`, sudo will not prompt for a
-  password; edit `/etc/sudoers.d/18-19-live` if you want password prompts.
+  password; edit `/etc/sudoers.d/eagle-live` if you want password prompts.
 - Live-boot packages are purged by the installer, so the installed system boots
   from its own disk rather than the live medium.
 - Set your own locale, keyboard layout and timezone in Settings if the defaults
@@ -140,7 +140,7 @@ sudo apt-get upgrade
 
 You can also use `apt full-upgrade` for dependency-changing upgrades. Kernel
 updates come from this repository's own build; Debian kernel packages in the
-archive are separate from the custom `-18-19` kernel.
+archive are separate from the custom `-eagle` kernel.
 
 ## Installing NVIDIA drivers
 
@@ -193,7 +193,7 @@ rights. Remove a user with `sudo deluser --remove-home alice`.
 
 If the installed system will not boot:
 
-1. Boot the 18 & 19 OS live USB and open a terminal.
+1. Boot the Eagle OS live USB and open a terminal.
 2. Find the root partition with `lsblk` or `sudo blkid`.
 3. Mount it and enter it:
 
@@ -211,7 +211,7 @@ sudo chroot /mnt /bin/bash
    reset a password with `passwd <user>`.
 5. Exit the chroot, unmount with `sudo umount -R /mnt`, and reboot.
 
-Check `/var/log/18-19-installer.log` on the installed disk (mount it as above)
+Check `/var/log/eagle-installer.log` on the installed disk (mount it as above)
 to review how the system was installed.
 
 ## Keyboard, locale and timezone
@@ -223,7 +223,7 @@ Live and installed systems default to:
 | Locale | `en_US.UTF-8` |
 | Keyboard layout | `us` |
 | Timezone | `UTC` |
-| Hostname | `18-19-os` (change during installation) |
+| Hostname | `eagle-os` (change during installation) |
 
 Change them in XFCE Settings, or from the command line:
 

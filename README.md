@@ -1,8 +1,8 @@
-# 18 & 19 OS
+# Eagle OS
 
-**Two versions. One system.**
+**Built to fly.**
 
-18 & 19 OS is a complete, installable Debian-based operating system built
+Eagle OS is a complete, installable Debian-based operating system built
 entirely from source configuration: its own Linux kernel, a live ISO, an XFCE
 desktop, and a consistent identity. Images are assembled with live-build inside
 a Debian trixie container and produced by GitHub Actions.
@@ -11,7 +11,7 @@ a Debian trixie container and produced by GitHub Actions.
 - Kernel: custom Linux 6.12 LTS built from kernel.org sources
 - Desktop: XFCE 4 with a dark amber/cyan identity
 - Boot: hybrid ISO (BIOS via isolinux, UEFI via GRUB) in one image
-- Installer: guided terminal installer, `18-19-installer`
+- Installer: guided terminal installer, `eagle-installer`
 - Language: English (system, code and documentation)
 
 Dive deeper: [Architecture](docs/ARCHITECTURE.md), [Build guide](docs/BUILD.md),
@@ -21,11 +21,11 @@ Dive deeper: [Architecture](docs/ARCHITECTURE.md), [Build guide](docs/BUILD.md),
 
 | Area | What is included |
 | --- | --- |
-| Kernel | Linux 6.12.y with a Debian-derived config and a `-18-19` localversion |
+| Kernel | Linux 6.12.y with a Debian-derived config and a `-eagle` localversion |
 | Userland | Debian trixie (main, contrib, non-free, non-free-firmware) |
 | Desktop | XFCE 4, LightDM, Arc Dark, Papirus, PipeWire, Firefox ESR |
 | Boot | One hybrid ISO: isolinux for BIOS, GRUB for UEFI, plymouth splash |
-| Identity | Custom `/etc/os-release`, motd, GRUB theme, wallpapers, `18-19-info` |
+| Identity | Custom `/etc/os-release`, motd, GRUB theme, wallpapers, `eagle-info` |
 | Installer | `whiptail` guided copy-to-disk with GRUB setup for BIOS or UEFI |
 | Build | Fully automated lint -> kernel -> ISO -> QEMU smoke test -> release |
 
@@ -33,18 +33,18 @@ Dive deeper: [Architecture](docs/ARCHITECTURE.md), [Build guide](docs/BUILD.md),
 
 ### 1. Get the image
 
-Download `18-19-os-1.0-amd64.hybrid.iso` from the Releases page. Releases over
+Download `eagle-os-1.0-amd64.hybrid.iso` from the Releases page. Releases over
 GitHub's 2 GB per-asset limit are attached as split parts; join them first:
 
 ```bash
-cat 18-19-os-1.0-amd64.hybrid.iso.part-* > 18-19-os-1.0-amd64.hybrid.iso
-sha256sum -c 18-19-os-1.0-amd64.hybrid.iso.sha256
+cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
+sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 ### 2. Write it to a USB stick
 
 ```bash
-sudo dd if=18-19-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M \
+sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M \
     status=progress oflag=sync
 ```
 
@@ -53,15 +53,15 @@ Any image writer works too (balenaEtcher, Rufus in DD mode, GNOME Disks).
 
 ### 3. Boot and try it
 
-Choose **18 & 19 OS Live** in the boot menu. A fail-safe entry is also
+Choose **Eagle OS Live** in the boot menu. A fail-safe entry is also
 available for problematic graphics hardware.
 
 ### 4. Install
 
-Start **Install 18 & 19 OS** from the desktop, or run:
+Start **Install Eagle OS** from the desktop, or run:
 
 ```bash
-sudo 18-19-installer
+sudo eagle-installer
 ```
 
 The installer asks which disk to use, copies the live system, writes
@@ -73,19 +73,19 @@ The installer asks which disk to use, copies the live system, writes
 | --- | --- |
 | User | `user` |
 | Password | `live` |
-| sudo | The live user is granted `NOPASSWD: ALL` in `/etc/sudoers.d/18-19-live`, so no password is prompted (older docs mention `live` as the sudo password) |
+| sudo | The live user is granted `NOPASSWD: ALL` in `/etc/sudoers.d/eagle-live`, so no password is prompted (older docs mention `live` as the sudo password) |
 
-Run `18-19-info` for a system summary with the 18 & 19 OS logo.
+Run `eagle-info` for a system summary with the Eagle OS logo.
 
 ## What is inside
 
 | Layer | Implementation |
 | --- | --- |
-| Kernel | Linux 6.12.y LTS, Debian-derived config plus `config/kernel/fragment.config`, `-18-19` localversion |
+| Kernel | Linux 6.12.y LTS, Debian-derived config plus `config/kernel/fragment.config`, `-eagle` localversion |
 | Userland | Debian trixie, `minbase` variant, with free firmware and microcode packages |
 | Desktop | XFCE 4, LightDM greeter, Arc Dark / Papirus Dark, PipeWire, Firefox ESR |
 | Boot | Hybrid ISO, isolinux + GRUB, plymouth theme, custom GRUB theme and splash |
-| Identity | `/etc/os-release`, issue, motd, hostname `18-19-os`, `18-19-info`, ASCII logo |
+| Identity | `/etc/os-release`, issue, motd, hostname `eagle-os`, `eagle-info`, ASCII logo |
 
 The exact package set lives in `config/live-build/packages.list.chroot`.
 
@@ -118,7 +118,7 @@ bash scripts/smoke-test.sh     # boot the ISO in QEMU
 ## Repository layout
 
 ```
-18-19-os/
+eagle-os/
 |-- config/
 |   |-- branding/                  identity, wallpaper, plymouth, GRUB, XFCE
 |   |-- hooks/normal/              chroot hooks: 0100-branding, 0200-desktop,

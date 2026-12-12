@@ -17,7 +17,7 @@ Check these in order:
 3. **Bad checksum.** Re-download and verify before writing:
 
 ```bash
-sha256sum -c 18-19-os-1.0-amd64.hybrid.iso.sha256
+sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 4. **Wrong device.** Confirm the USB device with `lsblk` before running `dd`;
@@ -50,14 +50,14 @@ For a persistent fix after installation, edit `/etc/default/grub`, add
 
 ## The installer fails
 
-The installer writes everything to `/var/log/18-19-installer.log`. On failure
+The installer writes everything to `/var/log/eagle-installer.log`. On failure
 it shows that log in a text box. Read the last lines to find the failing step.
 
 Common causes:
 
 - **Mounted partitions.** Partitions that are mounted (including by another
   installer or file manager) cannot be formatted. Unmount them first and
-  re-run `sudo 18-19-installer`.
+  re-run `sudo eagle-installer`.
 - **Disk too small.** The live system needs several gigabytes for the root
   filesystem plus, in UEFI mode, a 512 MB EFI system partition. Use a larger
   disk and check sizes with `lsblk`.
@@ -81,7 +81,7 @@ live session and try again after fixing the cause.
   messages.
 - The fail-safe entry disables modesetting, which can prevent graphical
   splash rendering. Use the normal Live entry.
-- The theme is installed at `/usr/share/plymouth/themes/18-19` and set as the
+- The theme is installed at `/usr/share/plymouth/themes/eagle` and set as the
   default by a chroot hook. Verify with `plymouth-set-default-theme` inside the
   image or on the installed system.
 - Some virtual machines and headless QEMU boots fall back to the serial
@@ -107,8 +107,8 @@ current session.
 Large releases are split into numbered parts. Join them in the same directory:
 
 ```bash
-cat 18-19-os-1.0-amd64.hybrid.iso.part-* > 18-19-os-1.0-amd64.hybrid.iso
-sha256sum -c 18-19-os-1.0-amd64.hybrid.iso.sha256
+cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
+sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 The `.sha256` file is attached to the release. `sha256sum -c` must print `OK`;
@@ -120,11 +120,11 @@ above).
 Open an issue at:
 
 ```
-https://github.com/CyberRageAnonymous/18-19-os/issues
+https://github.com/CyberRageAnonymous/eagle-os/issues
 ```
 
 Include the ISO version, the hardware (CPU, GPU, disk controller) and the exact
 steps to reproduce. For installation problems, attach the relevant tail of
-`/var/log/18-19-installer.log`; for boot problems, describe the boot menu entry
+`/var/log/eagle-installer.log`; for boot problems, describe the boot menu entry
 used and whether Secure Boot is enabled. For build problems, include the CI run
 URL or the local command and its output.

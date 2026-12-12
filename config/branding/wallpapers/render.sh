@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Render 18-19-wallpaper.svg to PNG at common desktop sizes.
+# Render eagle-wallpaper.svg to PNG at common desktop sizes.
 # Uses rsvg-convert if present, otherwise ImageMagick's convert.
 set -euo pipefail
 
 SOURCE="${BASH_SOURCE[0]:-$0}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "$SOURCE")" && pwd -P)"
 ROOT_DIR="$SCRIPT_DIR"
-SVG_FILE="$ROOT_DIR/18-19-wallpaper.svg"
+SVG_FILE="$ROOT_DIR/eagle-wallpaper.svg"
 OUTPUT_DIR="$ROOT_DIR/generated"
 
 if [[ ! -f "$SVG_FILE" ]]; then
@@ -29,7 +29,7 @@ mkdir -p "$OUTPUT_DIR"
 for SIZE in 1920x1080 2560x1440 3840x2160; do
     WIDTH="${SIZE%x*}"
     HEIGHT="${SIZE#*x}"
-    OUTPUT_FILE="$OUTPUT_DIR/18-19-wallpaper-${SIZE}.png"
+    OUTPUT_FILE="$OUTPUT_DIR/eagle-wallpaper-${SIZE}.png"
     echo "Rendering $OUTPUT_FILE (${WIDTH}x${HEIGHT}) with $CONVERTER ..."
     if [[ "$CONVERTER" == "rsvg-convert" ]]; then
         rsvg-convert --width="$WIDTH" --height="$HEIGHT" --output="$OUTPUT_FILE" "$SVG_FILE"

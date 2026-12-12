@@ -1,8 +1,0 @@
-[Plymouth Theme]
-Name=18 & 19 OS
-Description=Boot splash for 18 & 19 OS 1.0 (Genesis). Two versions. One system.
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/18-19
-ScriptFile=/usr/share/plymouth/themes/18-19/18-19.script

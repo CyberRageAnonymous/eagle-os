@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 18 & 19 OS - QEMU smoke test for the built ISO.
+# Eagle OS - QEMU smoke test for the built ISO.
 #
 # Boots the live ISO headlessly over serial and waits for the login prompt.
 # Used by CI after the ISO job; can also be run locally.
@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-420}"
 LOG="${LOG:-$ROOT/out/smoke-test.log}"
 
-iso="$(ls "$ROOT"/out/18-19-os-*.iso 2>/dev/null | head -n1 || true)"
+iso="$(ls "$ROOT"/out/eagle-os-*.iso 2>/dev/null | head -n1 || true)"
 [ -n "$iso" ] || { echo "no ISO found in $ROOT/out" >&2; exit 1; }
 
 command -v qemu-system-x86_64 >/dev/null 2>&1 || {
@@ -39,9 +39,9 @@ if grep -q "Kernel panic" "$LOG"; then
     exit 1
 fi
 
-if grep -qE "18-19-os login:" "$LOG"; then
+if grep -qE "eagle-os login:" "$LOG"; then
     echo "PASS: the live system reached its login prompt"
-    grep -E "18-19-os login:" "$LOG" | tail -n1
+    grep -E "eagle-os login:" "$LOG" | tail -n1
     exit 0
 fi
 

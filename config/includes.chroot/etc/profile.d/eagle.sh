@@ -1,4 +1,4 @@
-# 18 & 19 OS shell defaults
+# Eagle OS shell defaults
 # Sourced by interactive login shells.
 
 case "$-" in
@@ -14,7 +14,7 @@ fi
 
 alias ll='ls -alF'
 alias la='ls -A'
-alias info='18-19-info'
+alias info='eagle-info'
 
 EDITOR=nano
 VISUAL=nano

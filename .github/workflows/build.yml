@@ -1,4 +1,4 @@
-name: Build 18 & 19 OS
+name: Build Eagle OS
 
 on:
   workflow_dispatch:
@@ -142,12 +142,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          iso="$(ls out/18-19-os-*.iso | head -n1)"
+          iso="$(ls out/eagle-os-*.iso | head -n1)"
           name="$(basename "$iso")"
           mkdir -p out/release
           split -b 1900M -d --suffix-length=2 "$iso" "out/release/${name}.part-"
           sha256sum "$iso" > "out/release/${name}.sha256"
           gh release create "${GITHUB_REF_NAME}" \
             out/release/* \
-            --title "18 & 19 OS ${GITHUB_REF_NAME#v}" \
+            --title "Eagle OS ${GITHUB_REF_NAME#v}" \
             --notes-file docs/RELEASE_NOTES.md

@@ -1,6 +1,6 @@
 #!/bin/bash
-# 18-19-info - system information for 18 & 19 OS
-# Prints a short system summary with the 18 & 19 OS identity.
+# eagle-info - system information for Eagle OS
+# Prints a short system summary with the Eagle OS identity.
 
 set -u
 
@@ -8,7 +8,7 @@ BOOT_GREETING=0
 case "${1:-}" in
     --boot-greeting) BOOT_GREETING=1 ;;
     -h|--help)
-        printf 'Usage: 18-19-info [--boot-greeting]\n'
+        printf 'Usage: eagle-info [--boot-greeting]\n'
         exit 0
         ;;
     '') ;;
@@ -37,7 +37,7 @@ unquote() {
     printf '%s' "$value"
 }
 
-OS_NAME="18 & 19 OS"
+OS_NAME="Eagle OS"
 OS_VERSION=""
 OS_PRETTY=""
 if [ -r /etc/os-release ]; then
@@ -148,7 +148,7 @@ ip_addresses() {
 }
 
 print_logo() {
-    local logo=/usr/share/18-19/ascii-logo.txt line
+    local logo=/usr/share/eagle/ascii-logo.txt line
     if [ -r "$logo" ]; then
         while IFS= read -r line; do
             printf '%s%s%s\n' "$AMBER" "$line" "$RESET"
@@ -160,7 +160,7 @@ print_logo() {
         "$AMBER  / /  / _ \\    / /  / _ \\$RESET" \
         "$AMBER / /_ | (_) |  / /_ | (_) |$RESET" \
         "$AMBER \\____|\\___/   \\____|\\___/$RESET" \
-        "$AMBER       18 & 19 OS$RESET"
+        "$AMBER       Eagle OS$RESET"
 }
 
 row() {
@@ -168,9 +168,9 @@ row() {
 }
 
 if [ "$BOOT_GREETING" -eq 1 ]; then
-    printf '%s18 & 19 OS%s%s\n' "$AMBER" "$RESET" "${OS_VERSION:+ $OS_VERSION}"
-    printf '%sRun 18-19-info for system details.%s\n' "$CYAN" "$RESET"
-    printf '%sInstall to disk: sudo 18-19-installer%s\n' "$MUTED" "$RESET"
+    printf '%sEagle OS%s%s\n' "$AMBER" "$RESET" "${OS_VERSION:+ $OS_VERSION}"
+    printf '%sRun eagle-info for system details.%s\n' "$CYAN" "$RESET"
+    printf '%sInstall to disk: sudo eagle-installer%s\n' "$MUTED" "$RESET"
     exit 0
 fi
 

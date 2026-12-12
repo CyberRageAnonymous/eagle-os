@@ -1,25 +1,25 @@
 #!/bin/bash
 # 0300-installer.hook.chroot
-# Installer runtime polish for 18 & 19 OS.
+# Installer runtime polish for Eagle OS.
 set -e
 
 log() { printf '[0300-installer] %s\n' "$*"; }
 
 # --- Make the helper scripts executable ------------------------------------
-for helper in /usr/local/bin/18-19-*; do
+for helper in /usr/local/bin/eagle-*; do
     [ -e "$helper" ] || continue
     chmod +x "$helper"
 done
 
 # --- Installer documentation ----------------------------------------------
-mkdir -p /usr/share/18-19/installer
-cat > /usr/share/18-19/installer/README.txt <<'EOF'
-18 & 19 OS installer
+mkdir -p /usr/share/eagle/installer
+cat > /usr/share/eagle/installer/README.txt <<'EOF'
+Eagle OS installer
 ====================
 
 How to install
  1. Start the live session.
- 2. Open "Install 18 & 19 OS" from the desktop, or run: sudo 18-19-installer
+ 2. Open "Install Eagle OS" from the desktop, or run: sudo eagle-installer
  3. Choose the target disk and read every warning carefully.
  4. Type the device path when the installer asks for the final confirmation.
  5. Wait for the system copy and the boot loader steps to finish.
@@ -31,26 +31,26 @@ Warnings
  - Installing next to another operating system is done at your own risk.
 EOF
 
-# --- Use the 18-19 installer, not Calamares --------------------------------
+# --- Use the eagle installer, not Calamares --------------------------------
 if [ -e /etc/calamares ]; then
     rm -rf /etc/calamares
     log "removed /etc/calamares"
 fi
 
 mkdir -p /usr/share/applications
-cat > /usr/share/applications/18-19-installer.desktop <<'EOF'
+cat > /usr/share/applications/eagle-installer.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Install 18 & 19 OS
-Comment=Install 18 & 19 OS to a disk
-Exec=/usr/local/bin/18-19-installer
+Name=Install Eagle OS
+Comment=Install Eagle OS to a disk
+Exec=/usr/local/bin/eagle-installer
 Icon=drive-harddisk
 Terminal=true
 Categories=System;
 Keywords=install;setup;disk;
 EOF
-chmod 0644 /usr/share/applications/18-19-installer.desktop
+chmod 0644 /usr/share/applications/eagle-installer.desktop
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q /usr/share/applications || true
@@ -60,14 +60,14 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 # --- Live boot greeting ----------------------------------------------------
-cat > /etc/systemd/system/18-19-live-info.service <<'EOF'
+cat > /etc/systemd/system/eagle-live-info.service <<'EOF'
 [Unit]
-Description=Show 18 & 19 OS live boot information
+Description=Show Eagle OS live boot information
 ConditionPathExists=/run/live/medium
 
 [Service]
 Type=oneshot
-ExecStart=-/usr/local/bin/18-19-info --boot-greeting
+ExecStart=-/usr/local/bin/eagle-info --boot-greeting
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/tty1
@@ -77,8 +77,8 @@ WantedBy=multi-user.target
 EOF
 
 mkdir -p /etc/systemd/system/multi-user.target.wants
-ln -sf ../18-19-live-info.service \
-    /etc/systemd/system/multi-user.target.wants/18-19-live-info.service
-log "installed 18-19-live-info.service"
+ln -sf ../eagle-live-info.service \
+    /etc/systemd/system/multi-user.target.wants/eagle-live-info.service
+log "installed eagle-live-info.service"
 
 log "installer hook finished"

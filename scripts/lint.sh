@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 18 & 19 OS - lint the repository without building anything.
+# Eagle OS - lint the repository without building anything.
 # Runs on every push in CI and locally via `make lint`.
 set -euo pipefail
 
@@ -32,7 +32,7 @@ done
 # ---------------------------------------------------------------------------
 mapfile -t scripts < <(find . -path ./.git -prune -o -type f \
     \( -name '*.sh' -o -name '*.hook.chroot' \
-       -o \( -name '18-19-*' ! -name '*.*' \) \) -print)
+       -o \( -name 'eagle-*' ! -name '*.*' \) \) -print)
 for f in "${scripts[@]}"; do
     if bash -n "$f" 2>/tmp/lint.err; then
         ok "bash -n: $f"
@@ -128,15 +128,15 @@ fi
 # ---------------------------------------------------------------------------
 # 7. Branding identity consistency
 # ---------------------------------------------------------------------------
-if grep -q '^NAME="18 & 19 OS"$' config/branding/os-release; then
-    ok 'os-release NAME="18 & 19 OS"'
+if grep -q '^NAME="Eagle OS"$' config/branding/os-release; then
+    ok 'os-release NAME="Eagle OS"'
 else
-    bad 'config/branding/os-release must contain: NAME="18 & 19 OS"'
+    bad 'config/branding/os-release must contain: NAME="Eagle OS"'
 fi
-if grep -q '^ID=eighteennineteen$' config/branding/os-release; then
-    ok "os-release ID=eighteennineteen"
+if grep -q '^ID=eagle$' config/branding/os-release; then
+    ok "os-release ID=eagle"
 else
-    bad "config/branding/os-release must contain: ID=eighteennineteen"
+    bad "config/branding/os-release must contain: ID=eagle"
 fi
 if find config/branding -name '*.svg' | grep -q .; then
     ok "branding SVG present"

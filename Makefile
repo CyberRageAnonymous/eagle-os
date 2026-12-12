@@ -1,16 +1,16 @@
-# 18 & 19 OS - development Makefile
+# Eagle OS - development Makefile
 #
 # Heavy work (kernel, ISO) is designed to run in CI or containers.
 # Local targets only orchestrate and validate.
 
 SHELL := /bin/bash
-PROJECT := 18 & 19 OS
+PROJECT := Eagle OS
 VERSION := 1.0
 
 .PHONY: help lint kernel iso docker-iso smoke clean distclean
 
 help:
-	@printf '18 & 19 OS - available targets\n\n'
+	@printf 'Eagle OS - available targets\n\n'
 	@printf '  make lint        Validate shell, XML, YAML and branding (fast, no build)\n'
 	@printf '  make kernel      Build the custom Linux kernel (host, needs build deps)\n'
 	@printf '  make docker-iso  Build the ISO in a Debian trixie container (needs docker)\n'

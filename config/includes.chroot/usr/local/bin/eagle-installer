@@ -1,10 +1,10 @@
 #!/bin/bash
-# 18-19-installer - interactive disk installer for 18 & 19 OS
+# eagle-installer - interactive disk installer for Eagle OS
 # Copies the running live system to a disk, then configures boot and users.
 
 set -euo pipefail
 
-LOG_FILE="/var/log/18-19-installer.log"
+LOG_FILE="/var/log/eagle-installer.log"
 TARGET="/target"
 MEDIUM="/run/live/medium"
 DISK=""
@@ -13,7 +13,7 @@ ESP_PART=""
 ROOT_FS="ext4"
 USE_UEFI=0
 FORMAT_ESP=0
-HOSTNAME_VALUE="18-19-os"
+HOSTNAME_VALUE="eagle-os"
 
 export NCURSES_NO_UTF8_ACS=1
 
@@ -142,7 +142,7 @@ confirm_erase() {
     msg "Warning" "All data on the selected disk will be destroyed.
 
 Selected disk: $DISK"
-    if ! yesno "Confirm" "Really use the whole disk $DISK for 18 & 19 OS?"; then
+    if ! yesno "Confirm" "Really use the whole disk $DISK for Eagle OS?"; then
         return 1
     fi
     typed=$(inputbox "Final confirmation" "Type the device path exactly to start:
@@ -192,7 +192,7 @@ partition_disk() {
         FORMAT_ESP=0
     fi
     sgdisk -n "${root_number}:0:0" -t "${root_number}:8300" \
-        -c "${root_number}:18-19 OS root" "$DISK" >> "$LOG_FILE" 2>&1
+        -c "${root_number}:Eagle OS root" "$DISK" >> "$LOG_FILE" 2>&1
     ROOT_PART=$(part_name "$DISK" "$root_number")
     partprobe "$DISK" >> "$LOG_FILE" 2>&1 || true
     udevadm settle >> "$LOG_FILE" 2>&1 || true
@@ -205,15 +205,15 @@ format_root() {
         if ! command -v mkfs.btrfs >/dev/null 2>&1; then
             fail "btrfs tools are not available."
         fi
-        mkfs.btrfs -f -L "18-19-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
+        mkfs.btrfs -f -L "eagle-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
     else
-        mkfs.ext4 -F -L "18-19-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
+        mkfs.ext4 -F -L "eagle-root" "$ROOT_PART" >> "$LOG_FILE" 2>&1
     fi
     if [ -n "$ESP_PART" ] && [ "$FORMAT_ESP" -eq 1 ]; then
         if ! command -v mkfs.vfat >/dev/null 2>&1; then
             fail "dosfstools (mkfs.vfat) is not available."
         fi
-        mkfs.vfat -F32 -n "18-19-ESP" "$ESP_PART" >> "$LOG_FILE" 2>&1
+        mkfs.vfat -F32 -n "eagle-ESP" "$ESP_PART" >> "$LOG_FILE" 2>&1
     fi
 }
 
@@ -233,7 +233,7 @@ copy_system() {
         --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
         --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
         --exclude=/var/cache/apt/archives --exclude=/live --exclude=/boot/efi \
-        --exclude=/var/log/18-19-installer.log \
+        --exclude=/var/log/eagle-installer.log \
         / "$TARGET/" >> "$LOG_FILE" 2>&1; then
         fail "Copying the system failed."
     fi
@@ -285,7 +285,7 @@ write_fstab() {
     pass=1
     [ "$root_type" = "btrfs" ] && pass=0
     {
-        printf '# /etc/fstab: static file system information for 18 & 19 OS\n'
+        printf '# /etc/fstab: static file system information for Eagle OS\n'
         printf '# <file system> <mount point> <type> <options> <dump> <pass>\n'
         printf 'UUID=%s / %s defaults,noatime 0 %s\n' "$root_uuid" "$root_type" "$pass"
         if [ -n "$ESP_PART" ]; then
@@ -299,7 +299,7 @@ write_fstab() {
 configure_hostname() {
     local value
     value=$(inputbox "Hostname" \
-        "Enter the hostname for the installed system:" "18-19-os") ||
+        "Enter the hostname for the installed system:" "eagle-os") ||
         fail "The installation was cancelled."
     if ! [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
         fail "Invalid hostname: $value"
@@ -373,7 +373,7 @@ configure_grub_defaults() {
     {
         printf 'GRUB_DEFAULT=0\n'
         printf 'GRUB_TIMEOUT=5\n'
-        printf 'GRUB_DISTRIBUTOR="18 & 19 OS"\n'
+        printf 'GRUB_DISTRIBUTOR="Eagle OS"\n'
         printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n'
         printf 'GRUB_CMDLINE_LINUX=""\n'
         if [ -n "$theme_line" ]; then
@@ -386,7 +386,7 @@ install_bootloader() {
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-            --bootloader-id="18 & 19 OS" --removable
+            --bootloader-id="Eagle OS" --removable
     else
         run_target grub-install --target=i386-pc "$DISK"
     fi
@@ -397,7 +397,7 @@ sanitize_live_artifacts() {
     # Files that live-config creates at runtime must not survive on the
     # installed system: passwordless sudo, autologin, live state and the
     # machine-id of the live session.
-    rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/18-19-live"
+    rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/eagle-live"
     rm -rf "$TARGET/var/lib/live"
     rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id"
     if [ -f "$TARGET/etc/lightdm/lightdm.conf" ]; then
@@ -415,8 +415,8 @@ finalize_target() {
     configure_hostname
     create_user
     configure_grub_defaults
-    rm -f "$TARGET/etc/skel/Desktop/18-19-installer.desktop"
-    rm -f "$TARGET/usr/share/applications/18-19-installer.desktop"
+    rm -f "$TARGET/etc/skel/Desktop/eagle-installer.desktop"
+    rm -f "$TARGET/usr/share/applications/eagle-installer.desktop"
     run_target_optional env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
         live-boot live-config live-boot-initramfs-tools
     run_target_optional update-initramfs -u -k all
@@ -443,8 +443,8 @@ Reboot now?"; then
 
 main() {
     local mode live_source parent typed
-    whiptail --title "18 & 19 OS installer" --msgbox \
-        "Welcome to the 18 & 19 OS installer.
+    whiptail --title "Eagle OS installer" --msgbox \
+        "Welcome to the Eagle OS installer.
 
 This tool writes the live system to a disk and sets up the boot loader.
 
@@ -474,7 +474,7 @@ Choose another disk."
 
     mode=$(whiptail --title "Installation mode" --menu \
         "How should the disk be used?" 20 90 4 \
-        "erase" "Erase the whole disk and install 18 & 19 OS" \
+        "erase" "Erase the whole disk and install Eagle OS" \
         "partition" "Use an existing partition as /" 3>&1 1>&2 2>&3) || exit 0
 
     if [ "$mode" = "partition" ]; then
