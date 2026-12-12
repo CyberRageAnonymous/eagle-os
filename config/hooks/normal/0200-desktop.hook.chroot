@@ -23,6 +23,14 @@ background=/usr/share/backgrounds/eagle/eagle-wallpaper.png
 theme-name=Arc-Dark
 icon-theme-name=Papirus-Dark
 EOF
+# Debian's greeter reads the main file; the drop-in directory is supported by
+# newer versions but writing both keeps the theme applied everywhere.
+cat > /etc/lightdm/lightdm-gtk-greeter.conf <<'EOF'
+[greeter]
+background=/usr/share/backgrounds/eagle/eagle-wallpaper.png
+theme-name=Arc-Dark
+icon-theme-name=Papirus-Dark
+EOF
 log "configured LightDM"
 
 # --- Installer launcher on the live desktop --------------------------------

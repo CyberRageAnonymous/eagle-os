@@ -10,46 +10,44 @@ The hybrid ISO shows a simple text menu. Two live entries are available:
 
 | Entry | When to use it |
 | --- | --- |
-| **Eagle OS Live** | Normal boot. Adds `quiet splash` for a clean plymouth splash. |
-| **Live (fail-safe)** | Graphics or boot problems. Adds `nomodeset`, `nosmp`, `nolapic`, `noapic`, `vga=normal` and related options. |
+| **Eagle OS Live** | Normal boot. Adds `quiet splash` for a clean Plymouth splash. |
+| **Eagle OS Live (fail-safe mode)** | Graphics or boot problems. Adds `nomodeset`, `nosmp`, `nolapic`, `noapic`, `vga=normal` and related options. |
 
-Both entries use the same live system. The fail-safe entry only changes the
-kernel command line. Boot parameters are set at image build time by
-`--bootappend-live` and `--bootappend-live-failsafe` (see
-[ARCHITECTURE.md](ARCHITECTURE.md)).
+Both entries use the same live system; only the kernel command line differs.
+The parameters are set at image build time by `--bootappend-live` and
+`--bootappend-live-failsafe` (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
-## Live session basics
+## Live session
 
-- The session logs in as user `user`; the password is `live`.
-- `sudo` for the live user needs no password (a `NOPASSWD` sudoers rule is
-  installed). Older documentation mentioned `live` as the sudo password.
-- The desktop is XFCE. The installer shortcut is on the desktop and in the
-  applications menu as **Install Eagle OS**.
+- The session uses the standard live-config defaults: user `user`, password
+  `live`. This account exists only for the live session.
+- `sudo` for the live user needs no password: the image installs
+  `/etc/sudoers.d/eagle-live` with `NOPASSWD: ALL`. This rule is removed when
+  you install to disk.
+- The desktop is XFCE. The **Install Eagle OS** shortcut is on the desktop and
+  in the applications menu.
 - Open a terminal and run `eagle-info` for a summary of the OS, kernel, uptime,
   CPU, memory, disk, session and network addresses.
-- The live system runs from the squashfs on the USB stick with an overlay;
-  changes made in the live session are not kept unless you install to disk.
-- Source code and documentation are at
-  `https://github.com/CyberRageAnonymous/eagle-os`.
+- The live system runs from the squashfs on the USB stick with an overlay.
+  Changes are discarded on reboot; there is no persistence layer.
 
-## Connecting Wi-Fi
+### Networking
 
-NetworkManager is enabled. In the live session or after installation:
+NetworkManager is enabled in the live session and on the installed system.
 
 1. Click the NetworkManager icon in the XFCE panel (top right).
 2. Turn Wi-Fi on if it is off, then select your network.
 3. Enter the passphrase and wait for the connected state.
 
-From a terminal you can use:
+From a terminal:
 
 ```bash
 nmcli dev wifi list
 nmcli dev wifi connect "YOUR-SSID" password "YOUR-PASSWORD"
 ```
 
-If no networks appear, check that firmware for your adapter is present; the
-image ships common `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`
-and `firmware-brcm80211` packages. See
+The image includes common firmware (`firmware-iwlwifi`, `firmware-realtek`,
+`firmware-atheros`, `firmware-brcm80211`). If no networks appear, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## Installing to disk
@@ -61,7 +59,7 @@ sudo eagle-installer
 ```
 
 The tool is a `whiptail` (terminal) installer. It is destructive: read every
-question. Back up your data first, and do not remove the USB stick or power off
+question, back up your data first, and do not remove the USB stick or power off
 while it runs. It refuses to install onto the disk that holds the running live
 medium.
 
@@ -69,12 +67,14 @@ medium.
 
 1. A welcome screen asks you to confirm that you backed up your data.
 2. Select the target disk from the list (`/dev/sda`, `/dev/nvme0n1`, ...).
-3. Choose an installation mode (erase whole disk, or use an existing partition).
-4. Choose a boot mode if running in UEFI: create a new EFI system partition
-   (erase mode) or reuse an existing one (partition mode). In BIOS mode the
-   installer uses a small BIOS boot partition.
+   Loop, zram, optical and RAM devices are hidden.
+3. Choose an installation mode: erase the whole disk, or use an existing
+   partition as `/`.
+4. Choose a boot mode when the machine booted in UEFI: create a new EFI system
+   partition (erase mode) or reuse an existing vfat one (partition mode). If
+   the machine booted in BIOS mode, the installed system uses BIOS boot.
 5. Choose the root filesystem: `ext4` (recommended) or `btrfs`.
-6. The installer formats the disk, copies the live system, writes `/etc/fstab`
+6. The installer formats the target, copies the live system, writes `/etc/fstab`
    by UUID, installs GRUB, sets the hostname, creates your user and offers to
    reboot.
 
@@ -84,110 +84,137 @@ medium.
 2. Read the warning. Confirm with Yes, then type the exact device path (for
    example `/dev/sda`) when asked for the final confirmation. A mismatch
    cancels safely.
-3. Answer the boot-mode question (UEFI creates a 512 MB EFI system partition;
-   BIOS creates a 1 MB BIOS boot partition).
-4. Pick `ext4` or `btrfs`. The installer creates a fresh GPT with `sgdisk`, a
-   boot partition and a root partition labeled `eagle-root`.
+3. Answer the boot-mode question: in UEFI mode the installer creates a 512 MB
+   EFI system partition; in BIOS mode it creates a 1 MB BIOS boot partition.
+4. Pick `ext4` or `btrfs`. The installer writes a fresh GPT with `sgdisk`,
+   creates the boot partition and a root partition labeled `eagle-root`, then
+   formats them.
 5. Wait while the system is copied with `rsync`, then let GRUB installation and
    the final configuration finish.
-6. Choose whether to reboot now. Remove the USB stick when prompted by your
-   firmware to do so.
+6. Choose whether to reboot now. Remove the USB stick when your firmware asks
+   you to.
 
 ### Existing-partition flow
 
 1. Pick **use an existing partition as /**.
 2. Select the partition to use for `/`. Its contents will be erased; confirm.
 3. If the machine booted in UEFI, choose whether to install UEFI boot and enter
-   an existing vfat EFI system partition (a candidate is pre-filled). If you
-   answer no, the installed system boots in BIOS mode.
+   an existing vfat EFI system partition (a candidate is pre-filled). Answering
+   no installs BIOS boot instead.
 4. Pick `ext4` or `btrfs`; the selected root partition is formatted. No new
    partition table is written and other partitions are left in place.
-5. The remaining steps (copy, fstab by UUID, user, GRUB, reboot) are the same
-   as in the erase flow.
+5. The remaining steps (copy, fstab by UUID, user, GRUB, reboot) are the same as
+   in the erase flow.
+
+**BIOS boot caveat:** on a GPT disk, `grub-install --target=i386-pc` needs a
+1 MB `ef02` BIOS boot partition. Erase mode creates one for you. If you use an
+existing GPT disk in partition mode without one, GRUB installation fails; add
+an `ef02` partition with `gdisk` first, or use erase mode.
 
 Installing next to another operating system is done at your own risk; the
 installer does not configure dual-boot menu entries for other systems.
 
-### Installer log
+### User creation and bootloader
 
-All installer output is written to `/var/log/eagle-installer.log`. On a failure
-the installer displays this log in a text box. You can also read it from a
-terminal in the live session.
+The installer asks for a hostname (default `eagle-os`), a username (default
+`user`) and a password twice. It removes the live account if it has the same
+name, creates the new user with a home directory in the `sudo` group, locks the
+root password, and removes any other leftover `user` account. It then writes
+`/etc/default/grub` and runs:
+
+- UEFI: `grub-install --target=x86_64-efi --efi-directory=/boot/efi
+  --bootloader-id="Eagle OS" --removable`
+- BIOS: `grub-install --target=i386-pc <disk>`
+
+followed by `update-grub` in both cases. All output is appended to
+`/var/log/eagle-installer.log`, which is displayed in a text box on failure.
 
 ## First boot after install
 
-- Remove the USB stick and let the machine boot from the disk you installed to.
-- The GRUB menu offers Eagle OS. The boot command line defaults to
-  `quiet splash`.
-- Log in with the username and password you chose in the installer. That user
-  is a member of the `sudo` group, so `sudo` works with that user's password.
-- Note: the live sudoers rule (`NOPASSWD` for user `user`) is copied with the
-  system. If you named the first user `user`, sudo will not prompt for a
-  password; edit `/etc/sudoers.d/eagle-live` if you want password prompts.
-- Live-boot packages are purged by the installer, so the installed system boots
+- Remove the USB stick and boot from the disk you installed to.
+- The GRUB menu offers Eagle OS with the default command line `quiet splash`.
+- Log in with the username and password you chose during installation. That
+  user is in the `sudo` group, so `sudo` prompts for that user's password.
+- The live-only `NOPASSWD` sudoers rule, live state and machine-id are removed
+  by the installer, so the installed system does not inherit passwordless
+  sudo or autologin.
+- Live-boot packages are purged (best effort), so the installed system boots
   from its own disk rather than the live medium.
 - Set your own locale, keyboard layout and timezone in Settings if the defaults
   do not match your region.
 
+## XFCE customization
+
+- Appearance: use **Settings -> Appearance** for themes and icons. The image
+  ships Arc Dark and Papirus Dark as defaults.
+- Desktop: right-click the desktop for **Desktop Settings**; the wallpaper
+  comes from `/usr/share/backgrounds/eagle/eagle-wallpaper.png`.
+- Panel and whisker menu: right-click the panel; XFCE's Whisker menu plugin is
+  installed.
+- Default applications are set in `mimeapps.list` (text editor Mousepad, image
+  viewer Ristretto, media player mpv, PDF viewer Evince). Change them under
+  **Settings -> Default Applications**.
+- Terminal: `xfce4-terminal` uses the shipped `terminalrc` defaults; edit its
+  preferences from the terminal menu.
+- Keyboard shortcuts, window manager and session settings live under
+  **Settings -> Window Manager** and **Settings -> Keyboard**.
+
+Settings you change while logged in are saved in your user's home directory;
+live-session changes are lost on reboot because there is no persistence.
+
+## Security tools
+
+Eagle OS ships a broad, Kali-style toolkit rather than a bare Debian desktop.
+It covers the main penetration-testing and forensics categories:
+
+| Category | Examples |
+| --- | --- |
+| Recon and scanning | `nmap`, `masscan`, `arp-scan`, `hping3`, `dnsrecon` |
+| Web testing | `nikto`, `sqlmap`, `gobuster`, `ffuf`, `whatweb` |
+| Sniffing and MITM | `tcpdump`, `tshark`, `dsniff`, `bettercap`, `ettercap-text-only` |
+| Wireless | `aircrack-ng`, `reaver`, `hcxdumptool`, `hcxtools`, `macchanger` |
+| Passwords | `hashcat`, `john`, `hydra`, `medusa`, `crunch` |
+| Exploitation | `metasploit-framework` |
+| Forensics and RE | `sleuthkit`, `testdisk`, `binwalk`, `rkhunter`, `lynis`, `gdb`, `apktool` |
+| Anonymity | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools` |
+
+Metasploit comes from a strictly pinned Kali source; the rest of the list is
+Debian trixie. The full table, repository policy and legal notes are in
+[SECURITY_TOOLS.md](SECURITY_TOOLS.md).
+
+You can add more packages on a running system:
+
+```bash
+sudo apt-get update
+sudo apt-get install <package>
+```
+
+For a permanent custom image, add a `packages-security.list.chroot` entry (or a
+new `packages-*.list.chroot` file) under `config/live-build/` with one package
+name per line and rebuild the ISO; `build.sh` automatically copies all
+`packages*.list.chroot` files into the build.
+
 ## Updating the system
 
-Updates are a manual task on the installed system:
+Updates are a manual task on the installed system (apt daily timers are disabled
+in the image, and there is no automatic-update service):
 
 ```bash
 sudo apt-get update
 sudo apt-get upgrade
 ```
 
-You can also use `apt full-upgrade` for dependency-changing upgrades. Kernel
-updates come from this repository's own build; Debian kernel packages in the
-archive are separate from the custom `-eagle` kernel.
+You can also use `sudo apt full-upgrade` for dependency-changing upgrades.
+Debian kernel packages from the archive are separate from this project's custom
+`-eagle` kernel; a new custom kernel requires a repository build (see
+[BUILD.md](BUILD.md)). Because the kernel is unsigned, keep Secure Boot
+disabled when installing third-party drivers such as NVIDIA's.
 
-## Installing NVIDIA drivers
+## Persistence
 
-Proprietary NVIDIA drivers are not preinstalled. On an installed system:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y firmware-linux-nonfree nvidia-driver
-sudo reboot
-```
-
-The exact package name may vary by Debian release; search with
-`apt search nvidia-driver` if needed. Because the custom kernel is unsigned,
-keep Secure Boot disabled. If the driver build needs kernel headers, install
-the matching `linux-headers-*` package from `out/kernel` or build them with the
-repository's kernel script.
-
-## Changing the default kernel command line
-
-For the installed system, edit `/etc/default/grub`:
-
-```bash
-sudo nano /etc/default/grub
-```
-
-Change `GRUB_CMDLINE_LINUX_DEFAULT` (for example remove `quiet splash` to see
-boot messages, or add `nomodeset`), then rebuild the menu:
-
-```bash
-sudo update-grub
-```
-
-For the live ISO, the command line is baked in at build time; change the
-`--bootappend-live` options in `config/live-build/build.sh` and rebuild the
-image (see [BUILD.md](BUILD.md)).
-
-## Creating a new user
-
-The installer already creates the first user. To add another one:
-
-```bash
-sudo adduser alice
-sudo usermod -aG sudo alice
-```
-
-Replace `alice` with your preferred name. The `sudo` group grants administrative
-rights. Remove a user with `sudo deluser --remove-home alice`.
+Persistence is **not implemented**. The live system boots from a read-only
+squashfs with an overlay; documents, package installs and settings made in the
+live session disappear on reboot. Install to disk to keep changes.
 
 ## Recovery with the live medium
 
@@ -206,9 +233,9 @@ sudo mount --rbind /sys /mnt/sys
 sudo chroot /mnt /bin/bash
 ```
 
-4. Inside the chroot you can run `apt`, reinstall GRUB
-   (`grub-install ...` followed by `update-grub`), edit `/etc/default/grub`, or
-   reset a password with `passwd <user>`.
+4. Inside the chroot you can run `apt`, reinstall GRUB (`grub-install ...`
+   followed by `update-grub`), edit `/etc/default/grub`, or reset a password
+   with `passwd <user>`.
 5. Exit the chroot, unmount with `sudo umount -R /mnt`, and reboot.
 
 Check `/var/log/eagle-installer.log` on the installed disk (mount it as above)
@@ -221,7 +248,7 @@ Live and installed systems default to:
 | Setting | Default |
 | --- | --- |
 | Locale | `en_US.UTF-8` |
-| Keyboard layout | `us` |
+| Keyboard layout | `us` (pc105) |
 | Timezone | `UTC` |
 | Hostname | `eagle-os` (change during installation) |
 

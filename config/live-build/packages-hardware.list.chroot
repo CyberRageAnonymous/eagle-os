@@ -1,0 +1,70 @@
+# Eagle OS - broad laptop hardware compatibility packages.
+# Debian 13 (trixie), one exact package name per line, no versions.
+# Every name below was verified with apt-cache show in debian:trixie
+# (main contrib non-free non-free-firmware) and with a combined
+# apt-get install -s --no-install-recommends dry-run.
+# power-profiles-daemon is deliberately NOT installed: it conflicts with TLP.
+
+# --- Xorg video and input drivers (as many laptops as possible) ---
+xserver-xorg-video-all
+xserver-xorg-input-all
+xserver-xorg-input-libinput
+xserver-xorg-input-synaptics
+libinput-tools
+xinput
+
+# --- Power management and thermals ---
+tlp
+tlp-rdw
+thermald
+acpi
+acpid
+irqbalance
+
+# --- Sensors and storage health/tools ---
+lm-sensors
+smartmontools
+nvme-cli
+hdparm
+udisks2
+udisks2-btrfs
+
+# --- Filesystems missing from the base list ---
+exfatprogs
+f2fs-tools
+xfsprogs
+
+# --- Mobile broadband (WWAN modems) ---
+modemmanager
+libmbim-utils
+libqmi-utils
+usb-modeswitch
+usb-modeswitch-data
+
+# --- Wireless/regulatory and wired Ethernet tools ---
+wireless-regdb
+iw
+rfkill
+ethtool
+
+# --- Logitech Unifying receivers ---
+solaar
+
+# --- Firmware (non-free-firmware) ---
+firmware-mediatek
+firmware-qcom-soc
+firmware-sof-signed
+firmware-intel-sound
+firmware-intel-graphics
+firmware-amd-graphics
+bluez-firmware
+alsa-ucm-conf
+
+# --- Hardware video acceleration ---
+# intel-media-va-driver-non-free conflicts with intel-media-va-driver,
+# so only the non-free driver is listed (it provides va-driver).
+intel-media-va-driver-non-free
+i965-va-driver
+va-driver-all
+vdpau-driver-all
+mesa-vulkan-drivers

@@ -1,0 +1,5 @@
+# Kali rolling is enabled ONLY as a source for metasploit-framework.
+# Every Kali package is pinned to priority 100 in kali.pref.chroot, so Debian
+# trixie remains the authoritative distribution; the only exceptions are the
+# explicitly pinned packages below (libaio1t64, needed by metasploit).
+deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware

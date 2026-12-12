@@ -1,0 +1,12 @@
+# Keep Debian trixie authoritative: Kali packages are never selected
+# automatically, even when a same-named package exists in Debian.
+Package: *
+Pin: release o=Kali
+Pin-Priority: 100
+
+# Known blocker: metasploit-framework requires a newer libaio1t64
+# (0.3.113-10+kali1) than the one in trixie (0.3.113-8+b1).
+# Raise only this package so the solver can satisfy that dependency.
+Package: libaio1t64
+Pin: release o=Kali
+Pin-Priority: 500

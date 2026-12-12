@@ -43,9 +43,16 @@ mkdir -p "$WORK" "$OUT"
 cp -a "$ROOT/config" "$WORK/config"
 
 # The kernel is shipped as local packages, not pulled from the archive.
+# The debug package is ~1 GB and must never be treated as the kernel image.
 shopt -s nullglob
-kernel_debs=("$KERNEL_DEBS"/linux-image-*.deb)
-[ "${#kernel_debs[@]}" -gt 0 ] || die "no linux-image-*.deb in $KERNEL_DEBS"
+kernel_debs=()
+for deb in "$KERNEL_DEBS"/linux-image-*.deb; do
+    case "$deb" in
+        *-dbg*) continue ;;
+    esac
+    kernel_debs+=("$deb")
+done
+[ "${#kernel_debs[@]}" -gt 0 ] || die "no usable linux-image-*.deb in $KERNEL_DEBS"
 
 # live-build installs and copies ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}; derive both
 # from the actual package filename so the custom kernel is picked up.

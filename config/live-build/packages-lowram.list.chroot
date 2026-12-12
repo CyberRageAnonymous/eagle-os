@@ -1,0 +1,29 @@
+# Eagle OS - low-RAM and desktop customization packages.
+# Debian 13 (trixie), one exact package name per line, no versions.
+# Every name below was verified with apt-cache show in debian:trixie
+# and with a combined apt-get install -s --no-install-recommends dry-run.
+# irqbalance lives in packages-hardware.list.chroot (not duplicated here).
+
+# --- Compressed swap and out-of-memory protection ---
+# zramswap.service is enabled by 0500-performance.hook.chroot.
+zram-tools
+earlyoom
+
+# --- Power/thermal diagnostics (used on demand, no service forced) ---
+powertop
+
+# --- Xfce panel plugins and customization helpers ---
+# xfce4-appfinder provides the Super+space launcher; the rest are small
+# panel plugins users can add (battery, clipboard, CPU/disk/net load).
+xfce4-appfinder
+xfce4-clipman-plugin
+xfce4-battery-plugin
+xfce4-cpugraph-plugin
+xfce4-diskperf-plugin
+xfce4-netload-plugin
+xfce4-systemload-plugin
+
+# --- Fonts for the terminal and desktop ---
+# JetBrains Mono is the terminal font (see terminalrc); do not duplicate
+# it in packages-hardware.list.chroot.
+fonts-jetbrains-mono

@@ -96,18 +96,19 @@ fi
 # ---------------------------------------------------------------------------
 # 5. Package list sanity
 # ---------------------------------------------------------------------------
-pkglist="config/live-build/packages.list.chroot"
-if [ -f "$pkglist" ]; then
+shopt -s nullglob
+pkglists=(config/live-build/packages*.list.chroot)
+[ "${#pkglists[@]}" -gt 0 ] || bad "no package lists in config/live-build"
+for pkglist in "${pkglists[@]}"; do
     if grep -nE '^[^#].*[A-Z ]' "$pkglist" >/dev/null 2>&1; then
         grep -nE '^[^#].*[A-Z ]' "$pkglist" | head -n5
         bad "package list contains uppercase letters or spaces: $pkglist"
     else
         ok "package list syntax: $pkglist"
     fi
-    if grep -cE '^[a-z0-9]' "$pkglist" >/dev/null; then
-        ok "package count: $(grep -cE '^[a-z0-9]' "$pkglist")"
-    fi
-fi
+    count=$(grep -cE '^[a-z0-9]' "$pkglist" || true)
+    ok "package count: $count ($pkglist)"
+done
 
 # ---------------------------------------------------------------------------
 # 6. ASCII-only policy (project language is English)
@@ -142,6 +143,15 @@ if find config/branding -name '*.svg' | grep -q .; then
     ok "branding SVG present"
 else
     bad "no branding SVG found"
+fi
+legacy=$(grep -rIlE '18 & 19|18 &amp; 19|18-19|18_19|Two versions|One system' \
+    --exclude-dir=.git --exclude-dir=out --exclude-dir=work \
+    --exclude='lint.sh' . || true)
+if [ -z "$legacy" ]; then
+    ok "no legacy product identity strings"
+else
+    printf '%s\n' "$legacy" | head -n10
+    bad "legacy product identity strings found"
 fi
 
 # ---------------------------------------------------------------------------

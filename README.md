@@ -2,160 +2,139 @@
 
 **Built to fly.**
 
-Eagle OS is a complete, installable Debian-based operating system built
-entirely from source configuration: its own Linux kernel, a live ISO, an XFCE
-desktop, and a consistent identity. Images are assembled with live-build inside
-a Debian trixie container and produced by GitHub Actions.
+Eagle OS 1.0 "Genesis" is an installable Debian 13 (trixie) XFCE live system
+with its own Linux 6.12.y LTS kernel, a guided terminal installer and a
+consistent identity. The image is assembled with live-build inside a Debian
+trixie container and produced by GitHub Actions.
 
-- Base: Debian 13 (trixie)
-- Kernel: custom Linux 6.12 LTS built from kernel.org sources
-- Desktop: XFCE 4 with a dark amber/cyan identity
-- Boot: hybrid ISO (BIOS via isolinux, UEFI via GRUB) in one image
-- Installer: guided terminal installer, `eagle-installer`
-- Language: English (system, code and documentation)
+[![Build Eagle OS](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml/badge.svg)](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml)
 
-Dive deeper: [Architecture](docs/ARCHITECTURE.md), [Build guide](docs/BUILD.md),
-[Usage](docs/USAGE.md), [Troubleshooting](docs/TROUBLESHOOTING.md).
-
-## Highlights
+## Key features
 
 | Area | What is included |
 | --- | --- |
-| Kernel | Linux 6.12.y with a Debian-derived config and a `-eagle` localversion |
-| Userland | Debian trixie (main, contrib, non-free, non-free-firmware) |
-| Desktop | XFCE 4, LightDM, Arc Dark, Papirus, PipeWire, Firefox ESR |
-| Boot | One hybrid ISO: isolinux for BIOS, GRUB for UEFI, plymouth splash |
-| Identity | Custom `/etc/os-release`, motd, GRUB theme, wallpapers, `eagle-info` |
+| Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware` |
+| Kernel | Custom Linux 6.12.y LTS from kernel.org, Debian-derived config plus a config fragment, `-eagle` localversion |
+| Desktop | XFCE 4, LightDM, Arc Dark / Papirus Dark, PipeWire, Firefox ESR |
+| Customization | Preconfigured panel, Whisker menu, shortcuts, terminal palette, JetBrains Mono, dark GTK/XFCE defaults |
+| Low-RAM | zram compressed swap (zstd, 50% of RAM), `earlyoom`, TLP power tuning, small volatile journal, trimmed background services |
+| Hardware | Full Xorg input/video drivers, firmware for Wi-Fi/GPU/MediaTek, WWAN modem tools, sensors, NVMe/SMART and extra filesystems |
+| Security | Curated Debian toolkit for recon, web, wireless, passwords, forensics, reverse engineering and anonymity |
+| Boot | One hybrid ISO: isolinux for BIOS, GRUB for UEFI, Plymouth splash |
+| Identity | Branded `/etc/os-release`, motd, wallpapers, GRUB theme, `eagle-info` |
 | Installer | `whiptail` guided copy-to-disk with GRUB setup for BIOS or UEFI |
-| Build | Fully automated lint -> kernel -> ISO -> QEMU smoke test -> release |
+| Build | Lint -> kernel -> ISO -> QEMU smoke test -> tagged release |
+
+No screenshots are bundled in this repository. The real branding sources are in
+`config/branding/` (wallpaper SVG, boot splash, Plymouth and GRUB themes, XFCE
+settings).
+
+## System requirements
+
+- amd64 (x86_64) PC; legacy BIOS and UEFI boot are both supported.
+- 2 GB RAM target (the QEMU smoke test boots the image with 2 GB). More RAM is
+  better for the desktop and for compiling packages after installation.
+- A USB stick for the live image, and several GB of free disk space for an
+  installed system.
+- Secure Boot must be disabled: the custom kernel is unsigned.
 
 ## Quick start
 
-### 1. Get the image
+1. Download `eagle-os-1.0-amd64.hybrid.iso` from
+   [Releases](https://github.com/CyberRageAnonymous/eagle-os/releases).
+   Releases over GitHub's 2 GB per-asset limit are attached as split parts;
+   join and verify them first:
 
-Download `eagle-os-1.0-amd64.hybrid.iso` from the Releases page. Releases over
-GitHub's 2 GB per-asset limit are attached as split parts; join them first:
+   ```bash
+   cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
+   sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
+   ```
 
-```bash
-cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
-sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
-```
+2. Write the ISO to a USB stick in DD/image mode:
 
-### 2. Write it to a USB stick
+   ```bash
+   sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M \
+       status=progress oflag=sync
+   ```
 
-```bash
-sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M \
-    status=progress oflag=sync
-```
+   Replace `/dev/sdX` with your device and confirm it with `lsblk`. Any image
+   writer works (balenaEtcher, Rufus in DD mode, GNOME Disks).
 
-Replace `/dev/sdX` with your USB device and double-check it with `lsblk`.
-Any image writer works too (balenaEtcher, Rufus in DD mode, GNOME Disks).
+3. Boot the stick and select **Eagle OS Live**. A fail-safe entry is available
+   for problematic graphics hardware. The live session uses the standard
+   live-config defaults: user `user`, password `live`. Run `eagle-info` in a
+   terminal for a system summary.
 
-### 3. Boot and try it
+4. Start **Install Eagle OS** from the desktop, or run:
 
-Choose **Eagle OS Live** in the boot menu. A fail-safe entry is also
-available for problematic graphics hardware.
+   ```bash
+   sudo eagle-installer
+   ```
 
-### 4. Install
+   See [USAGE.md](docs/USAGE.md) for the full installer walkthrough. The
+   installer is destructive and asks you to type the target device path before
+   it changes anything.
 
-Start **Install Eagle OS** from the desktop, or run:
+## Documentation
 
-```bash
-sudo eagle-installer
-```
+- [Architecture](docs/ARCHITECTURE.md) - boot flow, kernel packaging, live-build
+  stages, branding, installer and low-resource design
+- [Build guide](docs/BUILD.md) - prerequisites, CI dispatch, local builds,
+  kernel version resolution and troubleshooting
+- [Usage](docs/USAGE.md) - live session, networking, installation, first boot,
+  XFCE, updates and recovery
+- [Troubleshooting](docs/TROUBLESHOOTING.md) - boot, graphics, firmware,
+  installer, low-RAM tips and QEMU smoke test
+- [Security tools](docs/SECURITY_TOOLS.md) - what is present and how to add more
+- [Release notes](docs/RELEASE_NOTES.md) - 1.0 (Genesis) highlights
 
-The installer asks which disk to use, copies the live system, writes
-`/etc/fstab` by UUID, installs GRUB for BIOS or UEFI, and creates your user.
+## Build targets
 
-## Live session credentials
-
-| Item | Value |
-| --- | --- |
-| User | `user` |
-| Password | `live` |
-| sudo | The live user is granted `NOPASSWD: ALL` in `/etc/sudoers.d/eagle-live`, so no password is prompted (older docs mention `live` as the sudo password) |
-
-Run `eagle-info` for a system summary with the Eagle OS logo.
-
-## What is inside
-
-| Layer | Implementation |
-| --- | --- |
-| Kernel | Linux 6.12.y LTS, Debian-derived config plus `config/kernel/fragment.config`, `-eagle` localversion |
-| Userland | Debian trixie, `minbase` variant, with free firmware and microcode packages |
-| Desktop | XFCE 4, LightDM greeter, Arc Dark / Papirus Dark, PipeWire, Firefox ESR |
-| Boot | Hybrid ISO, isolinux + GRUB, plymouth theme, custom GRUB theme and splash |
-| Identity | `/etc/os-release`, issue, motd, hostname `eagle-os`, `eagle-info`, ASCII logo |
-
-The exact package set lives in `config/live-build/packages.list.chroot`.
-
-## Build from source
-
-The heavy work runs in CI or in a local container; nothing is compiled on a
-normal workstation. See [BUILD.md](docs/BUILD.md) for the full guide.
-
-### CI (recommended)
+The GitHub Actions workflow is triggered by `workflow_dispatch` with a `target`
+choice of `all` (default), `kernel` or `iso`, and by tags matching `v*`.
 
 ```bash
-gh workflow run build.yml -f target=all      # kernel + ISO
-gh run watch                                # follow progress
-gh run download <run-id> -n iso             # fetch the ISO artifact
+gh workflow run build.yml -f target=all
+gh workflow run build.yml -f target=kernel
+gh workflow run build.yml -f target=iso -f kernel_version=6.12.48
+gh run watch
+gh run download <run-id> -n iso
 ```
 
-Use `-f target=kernel` to rebuild only the kernel packages. A full build takes
-roughly 60-120 minutes; the kernel result is cached between runs.
-
-### Local container build
-
-```bash
-./scripts/build-kernel.sh      # build kernel debs (host build deps required)
-./scripts/docker-build.sh      # assemble the ISO in debian:trixie
-bash scripts/smoke-test.sh     # boot the ISO in QEMU
-```
-
-`make help` lists every target. `make lint` runs the fast, no-build checks.
+`target=kernel` builds and uploads only the kernel packages. The kernel job
+always runs, so `target=iso` still builds the kernel and then the ISO. An
+optional `kernel_version` pins an exact 6.12.y release; blank means latest of
+the series. Locally use `make lint`, `make kernel`, `make docker-iso`,
+`make iso` and `make smoke`; `make help` lists them all.
 
 ## Repository layout
 
 ```
 eagle-os/
 |-- config/
-|   |-- branding/                  identity, wallpaper, plymouth, GRUB, XFCE
-|   |-- hooks/normal/              chroot hooks: 0100-branding, 0200-desktop,
-|   |                              0300-installer
-|   |-- includes.chroot/           files baked into the image (usr/local/bin)
-|   |-- kernel/fragment.config     kernel configuration overrides
-|   `-- live-build/                build.sh and packages.list.chroot
+|   |-- branding/                 identity, wallpaper, Plymouth, GRUB, XFCE
+|   |-- bootloaders/              isolinux/syslinux menu templates
+|   |-- hooks/normal/             chroot hooks (branding, initramfs, desktop,
+|   |                             installer, locale)
+|   |-- includes.chroot/          files baked into the image (usr/local/bin)
+|   |-- kernel/fragment.config    kernel CONFIG_* overrides
+|   `-- live-build/
+|       |-- build.sh              live-build orchestration
+|       `-- packages.list.chroot  exact package names, one per line
 |-- scripts/
-|   |-- build-kernel.sh            fetch, configure and build kernel debs
-|   |-- docker-build.sh            containerized ISO build
-|   |-- smoke-test.sh              headless QEMU boot verification
-|   `-- lint.sh                    static checks (shell, XML, YAML, ASCII)
-|-- .github/workflows/build.yml    lint -> kernel -> ISO -> smoke -> release
-|-- docs/                          release notes and design guides
-|-- Makefile                       local orchestration targets
-`-- README.md                      this file
+|   |-- build-kernel.sh           kernel source -> Debian .deb packages
+|   |-- docker-build.sh           containerized ISO build
+|   |-- smoke-test.sh             headless QEMU boot verification
+|   `-- lint.sh                   static checks
+|-- .github/workflows/build.yml   lint -> kernel -> ISO -> smoke -> release
+|-- docs/                         user and design documentation
+|-- Makefile                      local orchestration targets
+|-- LICENSE                       MIT license
+`-- README.md                     this file
 ```
 
-## Versioning and releases
-
-Pushing a tag of the form `v1.0` triggers the workflow and publishes a GitHub
-release with the ISO attached. Large images are split into `<2 GB` parts
-(`*.part-01`, `*.part-02`, ...) plus a `.sha256` file. The kernel version and
-config origin are recorded in `out/kernel/kernel-build-info.txt` and shipped in
-the image.
-
-## Known limitations
-
-- The custom kernel is unsigned: disable Secure Boot to boot the image.
-- The installer is a guided shell (`whiptail`) installer, not a graphical one.
-- NVIDIA proprietary drivers are not preinstalled; install them from Debian's
-  repositories after installation.
-
-## License and credits
+## License
 
 Project code is MIT licensed (see [LICENSE](LICENSE)). The Linux kernel is
-GPL-2.0; Debian packages carry their own licenses, documented under
-`/usr/share/doc/<package>/copyright`. Kernel sources come from kernel.org and
-the userland from Debian. Full third-party notes are in
-[LICENSE](LICENSE).
+GPL-2.0; Debian packages carry their own licenses under
+`/usr/share/doc/<package>/copyright`.

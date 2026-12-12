@@ -1,0 +1,89 @@
+#!/bin/bash
+# 0700-customization.hook.chroot
+# Deep Xfce customization for Eagle OS: installs nothing, resolves no
+# dependencies and changes no services. XFCE defaults ship in
+# config/includes.chroot/etc/xdg/; this hook only makes sure the skeleton
+# user profile carries the same terminal/GTK settings, refreshes caches
+# when the tools exist, and always exits 0 (idempotent, best effort).
+
+log() { printf '[0700-customization] %s\n' "$*"; }
+
+XFCE_XML_DIR=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+mkdir -p "$XFCE_XML_DIR" /etc/xdg/xfce4/terminal /etc/gtk-3.0
+
+# --- Terminal defaults for new users (mirrors the system terminalrc) --------
+SKEL_TERMINAL_DIR=/etc/skel/.config/xfce4/terminal
+if [ -d /etc/skel ]; then
+    mkdir -p "$SKEL_TERMINAL_DIR"
+    cat > "$SKEL_TERMINAL_DIR/terminalrc" <<'EOF'
+[Configuration]
+FontName=JetBrains Mono 11
+MiscAlwaysShowTabs=FALSE
+MiscBell=FALSE
+MiscDefaultGeometry=110x30
+MiscCursorBlinks=FALSE
+MiscCursorShape=TERMINAL_CURSOR_SHAPE_BLOCK
+MiscShowScrollbar=FALSE
+MiscSlimTabs=FALSE
+ColorForeground=#E6EDF3
+ColorBackground=#0D1117
+ColorCursor=#FFB000
+ColorPalette=#0D1117;#FF6B6B;#3FB950;#FFB000;#58A6FF;#BC8CFF;#39C5CF;#E6EDF3;#484F58;#FF8A80;#56D364;#FFC94D;#79B8FF;#D2A8FF;#56D4DD;#FFFFFF
+ColorBold=#FFFFFF
+ColorBoldUseDefault=FALSE
+ScrollbackLines=10000
+ScrollingLines=10000
+EOF
+    chmod 0644 "$SKEL_TERMINAL_DIR/terminalrc" 2>/dev/null || true
+    log "wrote /etc/skel terminalrc"
+fi
+
+# --- GTK defaults for new users (mirrors /etc/gtk-3.0/settings.ini) ----------
+SKEL_GTK_DIR=/etc/skel/.config/gtk-3.0
+if [ -d /etc/skel ]; then
+    mkdir -p "$SKEL_GTK_DIR"
+    cat > "$SKEL_GTK_DIR/settings.ini" <<'EOF'
+[Settings]
+gtk-theme-name=Arc-Dark
+gtk-icon-theme-name=Papirus-Dark
+gtk-font-name=Noto Sans 10
+gtk-application-prefer-dark-theme=1
+gtk-cursor-theme-name=Adwaita
+gtk-cursor-theme-size=24
+EOF
+    chmod 0644 "$SKEL_GTK_DIR/settings.ini" 2>/dev/null || true
+    log "wrote /etc/skel gtk settings"
+fi
+
+# --- Validate the shipped XFCE XML (warn only, never fail the build) --------
+if command -v python3 >/dev/null 2>&1; then
+    for xml in "$XFCE_XML_DIR"/*.xml; do
+        [ -f "$xml" ] || continue
+        python3 -c 'import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])' "$xml" >/dev/null 2>&1 || \
+            log "warning: $xml does not parse"
+    done
+fi
+
+# --- Refresh caches if the tools are present ---------------------------------
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q /usr/share/icons/Papirus-Dark >/dev/null 2>&1 || true
+fi
+if command -v update-icon-caches >/dev/null 2>&1; then
+    update-icon-caches >/dev/null 2>&1 || true
+fi
+
+# --- Permissions for the shipped system defaults ------------------------------
+for xml in "$XFCE_XML_DIR"/*.xml; do
+    if [ -f "$xml" ]; then
+        chmod 0644 "$xml" 2>/dev/null || true
+    fi
+done
+if [ -f /etc/xdg/xfce4/terminal/terminalrc ]; then
+    chmod 0644 /etc/xdg/xfce4/terminal/terminalrc 2>/dev/null || true
+fi
+if [ -f /etc/gtk-3.0/settings.ini ]; then
+    chmod 0644 /etc/gtk-3.0/settings.ini 2>/dev/null || true
+fi
+
+log "customization hook finished"
+exit 0

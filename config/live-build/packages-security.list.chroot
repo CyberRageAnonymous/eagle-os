@@ -1,0 +1,120 @@
+# Eagle OS - security / hacking toolkit (CLI-focused)
+# Debian 13 (trixie). One exact package name per line, no versions.
+# Every name below was verified against the real trixie archive in a
+# debian:trixie container (apt-cache show), and the complete set passed
+# `apt-get install -s --no-install-recommends` with 0 removals.
+# metasploit-framework is the one exception: it comes from the strictly
+# pinned Kali repo defined in config/archives/.
+
+# --- Reconnaissance and scanning ---
+nmap
+masscan
+arp-scan
+fping
+hping3
+traceroute
+mtr-tiny
+bind9-dnsutils
+dnsrecon
+dnsenum
+whois
+nbtscan
+
+# --- SMB / LDAP / Active Directory ---
+smbclient
+smbmap
+ldap-utils
+krb5-user
+openssl
+sslscan
+
+# --- Web application testing ---
+nikto
+sqlmap
+dirb
+gobuster
+ffuf
+wfuzz
+whatweb
+python3-impacket
+python3-scapy
+
+# --- Packet sniffing ---
+tcpdump
+tshark
+wireshark-common
+dsniff
+bettercap
+ettercap-text-only
+
+# --- Wireless ---
+aircrack-ng
+reaver
+bully
+pixiewps
+hcxdumptool
+hcxtools
+macchanger
+hostapd
+dnsmasq
+rfkill
+iw
+wireless-tools
+wireless-regdb
+
+# --- Password attacks ---
+hashcat
+john
+john-data
+hydra
+medusa
+crunch
+
+# --- Exploitation ---
+metasploit-framework
+
+# --- Forensics and anti-malware ---
+binwalk
+foremost
+scalpel
+sleuthkit
+testdisk
+ewf-tools
+dcfldd
+dc3dd
+hashdeep
+chkrootkit
+rkhunter
+lynis
+clamav
+aide
+libimage-exiftool-perl
+
+# --- Reverse engineering ---
+gdb
+gdb-multiarch
+strace
+ltrace
+valgrind
+binutils
+upx-ucl
+patchelf
+apktool
+
+# --- Anonymity and tunnels ---
+tor
+torsocks
+proxychains4
+openvpn
+wireguard-tools
+
+# --- Hardware, RF and steganography ---
+flashrom
+openocd
+minicom
+picocom
+screen
+zbar-tools
+qrencode
+steghide
+outguess

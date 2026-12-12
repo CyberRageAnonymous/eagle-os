@@ -81,6 +81,7 @@ thunar
 thunar-volman
 gvfs
 gvfs-backends
+udisks2
 mousepad
 ristretto
 xfce4-screenshooter
@@ -128,6 +129,7 @@ acpi-support
 laptop-detect
 printer-driver-cups-pdf
 cups
+cups-filters
 system-config-printer
 gparted
 gnome-disk-utility

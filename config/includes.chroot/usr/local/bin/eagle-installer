@@ -14,6 +14,8 @@ ROOT_FS="ext4"
 USE_UEFI=0
 FORMAT_ESP=0
 HOSTNAME_VALUE="eagle-os"
+KERNEL_VER=""
+INSTALL_USER=""
 
 export NCURSES_NO_UTF8_ACS=1
 
@@ -99,6 +101,46 @@ part_name() {
     fi
 }
 
+check_not_mounted() {
+    local dev=$1 mounted
+    [ -n "$dev" ] || return 0
+    mounted=$(lsblk -no MOUNTPOINT "$dev" 2>/dev/null |
+        sed '/^[[:space:]]*$/d' || true)
+    if [ -n "$mounted" ]; then
+        fail "$dev is mounted at:
+$mounted
+Unmount it and run the installer again."
+    fi
+    mounted=$(findmnt -rn -S "$dev" 2>/dev/null || true)
+    if [ -n "$mounted" ]; then
+        fail "$dev is in use:
+$mounted
+Unmount it and run the installer again."
+    fi
+}
+
+check_target_not_mounted() {
+    local part
+    [ -n "$DISK" ] || return 0
+    check_not_mounted "$DISK"
+    while IFS= read -r part; do
+        [ -n "$part" ] || continue
+        check_not_mounted "$part"
+    done < <(lsblk -pnr -o NAME,TYPE "$DISK" 2>/dev/null |
+        awk '$2=="part"{print $1}')
+}
+
+check_bios_boot_partition() {
+    local ptype
+    [ "$USE_UEFI" -eq 0 ] || return 0
+    ptype=$(lsblk -dno PTTYPE "$DISK" 2>/dev/null || true)
+    [ "$ptype" = "gpt" ] || return 0
+    if ! sgdisk -p "$DISK" 2>/dev/null |
+        grep -Eqi '[[:space:]]ef02([[:space:]]|$)'; then
+        fail "BIOS boot on a GPT disk needs a 1 MiB BIOS boot partition (type ef02) on $DISK. Create one, or use whole-disk erase mode."
+    fi
+}
+
 devices_menu() {
     local line name desc
     local -a args=()
@@ -116,13 +158,18 @@ devices_menu() {
 }
 
 partition_menu() {
-    local disk=$1 name size fstype type
+    local disk=$1 part size fstype
     local -a args=()
-    while read -r name size fstype type; do
-        [ "$type" = "part" ] || continue
-        args+=("$name" "$size ${fstype:-unknown}")
-    done < <(lsblk -pno NAME,SIZE,FSTYPE,TYPE "$disk" 2>/dev/null)
+    while IFS= read -r part; do
+        [ -n "$part" ] || continue
+        size=$(lsblk -dnro SIZE "$part" 2>/dev/null || true)
+        fstype=$(blkid -s TYPE -o value "$part" 2>/dev/null || true)
+        args+=("$part" "${size:-?} ${fstype:-unformatted}")
+    done < <(lsblk -pnr -o NAME,TYPE "$disk" 2>/dev/null |
+        awk '$2=="part"{print $1}')
     if [ "${#args[@]}" -eq 0 ]; then
+        msg "No partitions" "No partitions were found on $disk.
+Create a partition first, or choose whole-disk erase mode."
         return 1
     fi
     whiptail --title "Select root partition" --menu \
@@ -156,10 +203,11 @@ $DISK") || return 1
 }
 
 choose_existing_esp() {
-    local name fstype esp default_esp=""
+    local name fstype esp esp_type parent default_esp=""
     local -a candidates=()
     while read -r name fstype; do
         [ "$fstype" = "vfat" ] || continue
+        [ "$name" != "$ROOT_PART" ] || continue
         candidates+=("$name")
     done < <(lsblk -rpno NAME,FSTYPE 2>/dev/null)
     if [ "${#candidates[@]}" -gt 0 ]; then
@@ -172,6 +220,20 @@ choose_existing_esp() {
         msg "Error" "Not a block device: $esp"
         return 1
     fi
+    esp_type=$(blkid -s TYPE -o value "$esp" 2>/dev/null || true)
+    if [ "$esp_type" != "vfat" ]; then
+        msg "Error" "$esp is not a vfat EFI system partition."
+        return 1
+    fi
+    parent=$(lsblk -no PKNAME "$esp" 2>/dev/null | head -n 1 || true)
+    if [ -z "$parent" ] || [ "/dev/$parent" != "$DISK" ]; then
+        msg "Error" "$esp is not on the selected disk $DISK."
+        return 1
+    fi
+    if [ "$esp" = "$ROOT_PART" ]; then
+        msg "Error" "The EFI system partition must differ from the root partition."
+        return 1
+    fi
     ESP_PART=$esp
     FORMAT_ESP=0
     return 0
@@ -179,6 +241,7 @@ choose_existing_esp() {
 
 partition_disk() {
     local root_number=2
+    check_target_not_mounted
     info "Partitioning" "Creating a new partition table on $DISK..."
     sgdisk -Z "$DISK" >> "$LOG_FILE" 2>&1
     sgdisk -o "$DISK" >> "$LOG_FILE" 2>&1
@@ -200,6 +263,7 @@ partition_disk() {
 }
 
 format_root() {
+    check_target_not_mounted
     info "Formatting" "Formatting $ROOT_PART as $ROOT_FS..."
     if [ "$ROOT_FS" = "btrfs" ]; then
         if ! command -v mkfs.btrfs >/dev/null 2>&1; then
@@ -218,6 +282,7 @@ format_root() {
 }
 
 mount_target() {
+    check_target_not_mounted
     mkdir -p "$TARGET"
     mount "$ROOT_PART" "$TARGET"
     if [ -n "$ESP_PART" ]; then
@@ -228,31 +293,77 @@ mount_target() {
 }
 
 copy_system() {
+    local rc=0
     info "Copying" "Copying the live system to $TARGET. This can take several minutes..."
-    if ! rsync -aHAX --info=progress2 \
+    rsync -aHAX --info=progress2 \
         --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
         --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
         --exclude=/var/cache/apt/archives --exclude=/live --exclude=/boot/efi \
+        --exclude=/home/user --exclude=/etc/sudoers.d/live \
+        --exclude=/root/.bash_history \
         --exclude=/var/log/eagle-installer.log \
-        / "$TARGET/" >> "$LOG_FILE" 2>&1; then
-        fail "Copying the system failed."
+        / "$TARGET/" >> "$LOG_FILE" 2>&1 || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 24 ]; then
+        fail "Copying the system failed (rsync exit $rc)."
+    fi
+    if [ "$rc" -eq 24 ]; then
+        log "rsync reported vanished source files (exit 24); continuing"
     fi
 }
 
 ensure_kernel() {
-    local file
-    if ls "$TARGET"/boot/vmlinuz* >/dev/null 2>&1; then
-        return 0
+    local file source_kernel="" source_initrd=""
+    local -a modules=()
+
+    for file in "$TARGET"/lib/modules/*; do
+        [ -d "$file" ] || continue
+        modules+=("$(basename "$file")")
+    done
+    if [ "${#modules[@]}" -gt 0 ]; then
+        KERNEL_VER=${modules[0]}
     fi
-    log "no kernel in the target /boot, copying from the live medium"
+    if [ -z "$KERNEL_VER" ]; then
+        for file in "$TARGET"/boot/vmlinuz-*; do
+            [ -e "$file" ] || continue
+            KERNEL_VER=${file##*/vmlinuz-}
+        done
+    fi
+    if [ -z "$KERNEL_VER" ]; then
+        KERNEL_VER=$(uname -r)
+    fi
+
     for file in "$MEDIUM"/live/vmlinuz*; do
         [ -e "$file" ] || continue
-        cp -a "$file" "$TARGET/boot/" || true
+        source_kernel=$file
     done
+    if [ -z "$source_kernel" ]; then
+        for file in "$TARGET"/boot/vmlinuz*; do
+            [ -e "$file" ] || continue
+            source_kernel=$file
+        done
+    fi
     for file in "$MEDIUM"/live/initrd*; do
         [ -e "$file" ] || continue
-        cp -a "$file" "$TARGET/boot/" || true
+        source_initrd=$file
     done
+
+    if [ ! -e "$TARGET/boot/vmlinuz-$KERNEL_VER" ]; then
+        if [ -z "$source_kernel" ]; then
+            fail "No kernel image was found in the target /boot or on the live medium."
+        fi
+        if ! cp -a "$source_kernel" "$TARGET/boot/vmlinuz-$KERNEL_VER"; then
+            fail "Could not install the kernel as /boot/vmlinuz-$KERNEL_VER."
+        fi
+        log "installed /boot/vmlinuz-$KERNEL_VER from $source_kernel"
+    fi
+
+    if [ ! -e "$TARGET/boot/initrd.img-$KERNEL_VER" ] && [ -n "$source_initrd" ]; then
+        if cp -a "$source_initrd" "$TARGET/boot/initrd.img-$KERNEL_VER"; then
+            log "installed /boot/initrd.img-$KERNEL_VER from $source_initrd"
+        else
+            log "Warning: could not copy the initramfs from $source_initrd"
+        fi
+    fi
 }
 
 mount_pseudo() {
@@ -261,8 +372,9 @@ mount_pseudo() {
         mkdir -p "$TARGET/$dir"
         mount --rbind "/$dir" "$TARGET/$dir"
     done
-    mount --make-rslave "$TARGET/dev" || true
-    mount --make-rslave "$TARGET/run" || true
+    for dir in dev proc sys run; do
+        mount --make-rslave "$TARGET/$dir" || true
+    done
     cp -f /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
 }
 
@@ -280,8 +392,17 @@ run_target_optional() {
 
 write_fstab() {
     local root_uuid root_type esp_uuid pass
-    root_uuid=$(blkid -s UUID -o value "$ROOT_PART")
-    root_type=$(blkid -s TYPE -o value "$ROOT_PART")
+    root_uuid=$(blkid -s UUID -o value "$ROOT_PART" 2>/dev/null || true)
+    root_type=$(blkid -s TYPE -o value "$ROOT_PART" 2>/dev/null || true)
+    if [ -z "$root_uuid" ] || [ -z "$root_type" ]; then
+        fail "Could not determine the UUID or filesystem type of the root partition $ROOT_PART."
+    fi
+    if [ -n "$ESP_PART" ]; then
+        esp_uuid=$(blkid -s UUID -o value "$ESP_PART" 2>/dev/null || true)
+        if [ -z "$esp_uuid" ]; then
+            fail "Could not determine the UUID of the EFI system partition $ESP_PART."
+        fi
+    fi
     pass=1
     [ "$root_type" = "btrfs" ] && pass=0
     {
@@ -289,7 +410,6 @@ write_fstab() {
         printf '# <file system> <mount point> <type> <options> <dump> <pass>\n'
         printf 'UUID=%s / %s defaults,noatime 0 %s\n' "$root_uuid" "$root_type" "$pass"
         if [ -n "$ESP_PART" ]; then
-            esp_uuid=$(blkid -s UUID -o value "$ESP_PART")
             printf 'UUID=%s /boot/efi vfat umask=0077 0 1\n' "$esp_uuid"
         fi
     } > "$TARGET/etc/fstab"
@@ -322,6 +442,7 @@ create_user() {
     if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
         fail "Invalid username: $username"
     fi
+    INSTALL_USER=$username
     password=$(passwordbox "User password" \
         "Enter the password for $username:") ||
         fail "The installation was cancelled."
@@ -376,6 +497,7 @@ configure_grub_defaults() {
         printf 'GRUB_DISTRIBUTOR="Eagle OS"\n'
         printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n'
         printf 'GRUB_CMDLINE_LINUX=""\n'
+        printf 'GRUB_DISABLE_OS_PROBER=false\n'
         if [ -n "$theme_line" ]; then
             printf '%s\n' "$theme_line"
         fi
@@ -386,7 +508,7 @@ install_bootloader() {
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-            --bootloader-id="Eagle OS" --removable
+            --bootloader-id=eagle-os --removable
     else
         run_target grub-install --target=i386-pc "$DISK"
     fi
@@ -411,15 +533,32 @@ sanitize_live_artifacts() {
 }
 
 finalize_target() {
+    local ver
     sanitize_live_artifacts
     configure_hostname
-    create_user
-    configure_grub_defaults
+    # Remove the installer launcher before the user is created, so that
+    # useradd -m does not copy it into the new home directory.
     rm -f "$TARGET/etc/skel/Desktop/eagle-installer.desktop"
     rm -f "$TARGET/usr/share/applications/eagle-installer.desktop"
+    create_user
+    if [ -n "$INSTALL_USER" ] &&
+        [ -e "$TARGET/home/$INSTALL_USER/Desktop/eagle-installer.desktop" ]; then
+        rm -f "$TARGET/home/$INSTALL_USER/Desktop/eagle-installer.desktop"
+    fi
+    configure_grub_defaults
     run_target_optional env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
         live-boot live-config live-boot-initramfs-tools
-    run_target_optional update-initramfs -u -k all
+    run_target_optional update-initramfs -c -k all
+    for ver in "$TARGET"/lib/modules/*; do
+        [ -d "$ver" ] || continue
+        ver=${ver##*/}
+        if [ ! -e "$TARGET/boot/initrd.img-$ver" ]; then
+            fail "The initramfs for kernel $ver was not created."
+        fi
+    done
+    if [ -n "$KERNEL_VER" ] && [ ! -e "$TARGET/boot/initrd.img-$KERNEL_VER" ]; then
+        fail "The initramfs for kernel $KERNEL_VER was not created."
+    fi
     install_bootloader
     run_target_optional systemctl enable NetworkManager
     log "target configuration finished"
@@ -483,6 +622,9 @@ Choose another disk."
         if [ "$typed" != "part" ]; then
             fail "$ROOT_PART is not a partition."
         fi
+        if [ "$(blkid -s TYPE -o value "$ROOT_PART" 2>/dev/null || true)" = "vfat" ]; then
+            fail "$ROOT_PART is a vfat partition, most likely an EFI system partition. Choose a Linux partition, or use whole-disk erase mode."
+        fi
         if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
             exit 0
         fi
@@ -512,6 +654,8 @@ Choose another disk."
 
     if [ "$mode" = "erase" ]; then
         partition_disk
+    else
+        check_bios_boot_partition
     fi
 
     format_root

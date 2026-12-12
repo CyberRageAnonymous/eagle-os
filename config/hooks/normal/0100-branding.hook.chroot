@@ -137,6 +137,7 @@ GRUB_DISTRIBUTOR="Eagle OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
 GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX_VALUE"
 GRUB_THEME="$GRUB_THEME_DIR/theme.txt"
+GRUB_DISABLE_OS_PROBER=false
 EOF
 log "wrote /etc/default/grub (update-grub is not run here)"
 

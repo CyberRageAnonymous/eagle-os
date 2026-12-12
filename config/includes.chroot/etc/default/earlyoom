@@ -1,0 +1,7 @@
+# Eagle OS - earlyoom defaults for a 2 GB machine (verified: earlyoom 1.8.2).
+# Act only when BOTH available memory and free swap are low:
+#   -m 8,4    SIGTERM below 8% mem available, SIGKILL below 4%
+#   -s 50,25  SIGTERM below 50% swap free, SIGKILL below 25%
+# Desktop session processes are never victims; browsers are preferred.
+# -r 3600 keeps the memory report hourly instead of spamming the journal.
+EARLYOOM_ARGS="-r 3600 -m 8,4 -s 50,25 --avoid (^|/)(Xorg|xfwm4|lightdm|systemd|xfce4-session)$ --prefer firefox"

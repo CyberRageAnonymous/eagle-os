@@ -156,11 +156,12 @@ print_logo() {
         return 0
     fi
     printf '%s\n' \
-        "$AMBER   __   ___      __   ___$RESET" \
-        "$AMBER  / /  / _ \\    / /  / _ \\$RESET" \
-        "$AMBER / /_ | (_) |  / /_ | (_) |$RESET" \
-        "$AMBER \\____|\\___/   \\____|\\___/$RESET" \
-        "$AMBER       Eagle OS$RESET"
+        "$AMBER  _____    _    ____ _     _____   ___  ____  $RESET" \
+        "$AMBER | ____|  / \\  / ___| |   | ____| / _ \\/ ___| $RESET" \
+        "$AMBER |  _|   / _ \\| |  _| |   |  _|  | | | \\___ \\ $RESET" \
+        "$AMBER | |___ / ___ \\ |_| | |___| |___ | |_| |___) |$RESET" \
+        "$AMBER |_____/_/   \\_\\____|_____|_____| \\___/|____/ $RESET" \
+        "$AMBER            Eagle OS 1.0 (Genesis)$RESET"
 }
 
 row() {

@@ -7,7 +7,7 @@ This guide covers local builds and CI. An overview of the pipeline is in
 
 | Requirement | Needed for | Notes |
 | --- | --- | --- |
-| Debian trixie host or container | everything | CI uses `ubuntu-latest` for the kernel and `debian:trixie` for the ISO |
+| Debian trixie host or container | ISO | CI builds the ISO in `debian:trixie`; the kernel is built on `ubuntu-latest` |
 | Docker | ISO | Host user must be in the `docker` group; the container runs with `--privileged` |
 | Kernel build deps | kernel | `build-essential bc bison flex libelf-dev libssl-dev dpkg-dev fakeroot rsync kmod cpio zstd xz-utils python3 debhelper` |
 | QEMU | smoke test | package `qemu-system-x86` |
@@ -23,7 +23,30 @@ sudo apt-get install -y --no-install-recommends \
 ```
 
 No build step requires root on the host: the kernel script builds as a normal
-user, and the ISO script isolates root work inside the container.
+user, and the ISO script isolates root work inside the container. Running the
+ISO build directly on a trixie host with `make iso` does require root because
+`debootstrap` needs it.
+
+## Kernel version resolution
+
+`scripts/build-kernel.sh` tracks the `6.12.y` series by default:
+
+- `KERNEL_SERIES` (default `6.12`) selects the upstream directory
+  `https://cdn.kernel.org/pub/linux/kernel/v6.x/`.
+- If `KERNEL_VERSION` is empty, the script lists that directory, picks the
+  highest `linux-6.12.<n>.tar.xz` with `sort -V`, and downloads it with retries.
+  The tarball SHA-256 is recorded in `$OUT/<tarball>.sha256`.
+- If `KERNEL_VERSION` is set (for example `6.12.48`), that exact release is
+  used and no listing/resolution step is needed.
+
+The base configuration comes from the newest `linux-config-6.12_*_amd64.deb`
+in the Debian pool when available; otherwise the script falls back to
+`x86_64 defconfig`, which reduces hardware coverage. On top of that,
+`config/kernel/fragment.config` is applied line by line with `scripts/config`,
+followed by `make olddefconfig` and a hard safety net (module signing disabled,
+no trusted keys, debug info off, `WERROR` off). The final config is saved as
+`out/kernel/config-<VERSION>-eagle` and a manifest as
+`out/kernel/kernel-build-info.txt`.
 
 ## Build the kernel locally
 
@@ -31,11 +54,9 @@ user, and the ISO script isolates root work inside the container.
 ./scripts/build-kernel.sh
 ```
 
-The script writes Debian packages to `out/kernel/` and a manifest to
-`out/kernel/kernel-build-info.txt`. It resolves the latest release of the
-configured series from kernel.org, bases the config on Debian's
-`linux-config-6.12` package, applies `config/kernel/fragment.config`, and builds
-with `make bindeb-pkg`.
+The script produces Debian packages in `out/kernel/` using `make bindeb-pkg`.
+Only the image package is later staged into the ISO; the debug, headers and
+`linux-libc-dev` packages stay in `out/kernel/`.
 
 Environment variables:
 
@@ -71,7 +92,9 @@ With kernel packages in `out/kernel/`:
 The script checks for `out/kernel/linux-image-*.deb`, starts a privileged
 `debian:trixie` container with the repository mounted at `/build`, installs the
 live-build toolchain, runs `config/live-build/build.sh`, and fixes file
-ownership back on the host. The result is:
+ownership back on the host. `build.sh` copies all `packages*.list.chroot` files,
+stages the branding and the custom kernel image package, then runs
+`lb config` and `lb build`. The result is:
 
 ```
 out/eagle-os-1.0-amd64.hybrid.iso
@@ -79,8 +102,10 @@ out/eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 The version string comes from `VERSION_ID` in `config/branding/os-release`
-(falling back to `1.0`). To build directly on a Debian trixie host instead of
-using Docker, run `sudo make iso` (root is required by `debootstrap`).
+(falling back to `1.0`), so the output name follows
+`eagle-os-<VERSION>-amd64.hybrid.iso`. To build directly on a Debian trixie host
+instead of using Docker, install the live-build toolchain and run
+`sudo make iso`.
 
 ## Full local sequence
 
@@ -95,26 +120,32 @@ bash scripts/smoke-test.sh       # boots the ISO in QEMU
 ```
 
 `make help` prints all available targets: `lint`, `kernel`, `docker-iso`,
-`iso`, `smoke`, `clean`. `make clean` removes `out`, `work` and `work-kernel`.
+`iso`, `smoke`, `clean` and `distclean`. `make clean` removes `out`, `work` and
+`work-kernel`.
 
 The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2 -nographic`
 and waits up to `BOOT_TIMEOUT` seconds (default 420) for the `eagle-os login:`
 prompt. A kernel panic fails immediately; a timeout on success is expected
 because QEMU is left running. Logs go to `out/smoke-test.log`.
 
-## CI usage
+## GitHub Actions dispatch
 
 Trigger a build from a checkout of the repository:
 
 ```bash
 gh workflow run build.yml -f target=all
 gh workflow run build.yml -f target=kernel
-gh workflow run build.yml -f target=all -f kernel_version=6.12.48
+gh workflow run build.yml -f target=iso -f kernel_version=6.12.48
 ```
 
-`target=all` (the default) builds the kernel and then the ISO;
-`target=kernel` builds and uploads only the kernel packages. Leaving
-`kernel_version` blank resolves the latest release of the 6.12 series.
+The `target` input accepts `all` (the default), `kernel` and `iso`:
+
+- `all` builds the kernel and then the ISO.
+- `kernel` builds and uploads only the kernel packages; the ISO job is skipped.
+- `iso` still builds the kernel first: the kernel job has no target filter and
+  the ISO job depends on it.
+
+An empty `kernel_version` resolves the latest release of the 6.12 series.
 
 Watch and download:
 
@@ -125,14 +156,31 @@ gh run download <run-id> -n iso    # ISO and .sha256
 gh run download <run-id> -n kernel-debs
 ```
 
-Artifacts are retained for 30 days. The ISO artifact is uploaded even when
-the smoke test fails.
+Artifacts are named `iso` and `kernel-debs` and are retained for 30 days. The
+ISO artifact is uploaded with `if: always()`, so it is available even when the
+smoke test fails.
 
 Cache behavior: the `kernel` job restores `out/kernel` from `actions/cache@v4`.
 The key is `kernel-6.12-<version>-<hash of fragment.config and build-kernel.sh>`.
 An exact hit skips the kernel compile; changing the fragment, the build script,
-the series or the pinned version produces a fresh build. Cache entries are
-shared across runs of the branch.
+the series or the pinned version produces a fresh build.
+
+## Release tagging and split parts
+
+Release builds are triggered by pushing a tag matching `v*`:
+
+```bash
+git tag v1.0
+git push origin v1.0
+```
+
+The workflow then publishes a GitHub release titled `Eagle OS 1.0` (the `v`
+prefix is stripped). The ISO is split into 1900 MB numbered parts
+(`<name>.part-00`, `.part-01`, ...) and a `.sha256` file for the full ISO is
+added. Release notes come from `docs/RELEASE_NOTES.md`. Update that file and
+the version fields in `config/branding/os-release` before tagging so the image
+identity and the release match. The split parts and checksum are attached to
+the release; join them before verifying and writing the image.
 
 ## How to bump the kernel series
 
@@ -155,8 +203,12 @@ and uppercase letters on non-comment lines. Packages from `non-free` and
 `non-free-firmware` are allowed by the `lb config` archive areas. Rebuild the
 ISO afterwards; the kernel does not need to be rebuilt.
 
-Installer dependencies (`whiptail`, `sgdisk` via `gdisk`, `rsync`, `grub*`,
-`parted`, `dosfstools`, `e2fsprogs`) are already present and should be kept.
+The build script copies every `packages*.list.chroot` file, so a separate list
+(for example `packages-security.list.chroot`) can be added without editing
+`build.sh`. Installer dependencies (`whiptail`, `sgdisk` via `gdisk`, `rsync`,
+`grub*`, `parted`, `dosfstools`, `e2fsprogs`) are already present and should be
+kept. Third-party archives live in `config/archives/`; the current Kali source
+is pinned in `kali.pref.chroot` and is used only for `metasploit-framework`.
 
 ## How to change branding
 
@@ -172,8 +224,15 @@ Edit files under `config/branding/`:
   `config/hooks/normal/0200-desktop.hook.chroot`.
 - Text: `ascii-logo.txt`, shown by `eagle-info`.
 
-Then rebuild the ISO. The hooks treat every source as optional, so a missing
-file degrades gracefully instead of failing the build.
+Keep all identity text as "Eagle OS" with the tagline "Built to fly.".
+`scripts/lint.sh` rejects legacy product names, the old numbered identity and
+the old two-version tagline anywhere in the repository, including the
+HTML-encoded ampersand form inside SVG comments and titles. In an SVG, update
+the rendered text nodes too: passing lint does not guarantee the rendered
+wallpaper or boot splash no longer shows the old numerals.
+
+Then rebuild the ISO. The hooks treat every branding source as optional, so a
+missing file degrades gracefully instead of failing the build.
 
 ## Troubleshooting build failures
 
@@ -183,22 +242,15 @@ file degrades gracefully instead of failing the build.
 | Kernel config mismatch, many new/unset options after `olddefconfig` | Fragment symbol removed or renamed upstream | Check `scripts/config` warnings, update `config/kernel/fragment.config`, delete `$WORK/config-base` to re-extract the Debian config |
 | ISO build fails with permission or mount errors | Docker not privileged or user not in `docker` group | Use the provided `scripts/docker-build.sh` (it passes `--privileged`) and add your user to the `docker` group |
 | `No kernel packages found` from the ISO script | Kernel built to a custom `OUT`, or not built at all | Run `./scripts/build-kernel.sh` first, or pass `KERNEL_DEBS` pointing at the directory with `linux-image-*.deb` |
+| `no linux-image-*.deb` / `unexpected kernel release` from `build.sh` | Kernel package name lacks the `-eagle` suffix, or only `*-dbg` was staged | Rebuild with the repository fragment so `LOCALVERSION="-eagle"` is set; point `KERNEL_DEBS` at the directory with the matching image package |
 | `no SVG renderer` | Neither `rsvg-convert` nor `convert` is installed | Install `librsvg2-bin` or `imagemagick` inside the container image |
 | Build stops with "No space left on device" | Kernel source, chroot and squashfs need several GB | Run `make clean`, free space (CI removes large preinstalled toolchains), and set `WORK`/`OUT` to a larger disk |
 | Lint reports non-ASCII bytes | A non-English or smart-quote character slipped into a source file | Replace it with plain ASCII; documentation must be English and ASCII only |
+| Lint reports legacy product identity strings | Old branding text remains in a doc or SVG (comments, titles, `<desc>`, visible text nodes or taglines) | Replace with "Eagle OS" / "Built to fly."; the grep also matches HTML-encoded ampersand text, and rendered SVG numerals must be redesigned so the image itself is correct |
 | Smoke test fails with a kernel panic | Broken kernel/config | Inspect `out/smoke-test.log`, fix the fragment and rebuild the kernel |
+| Smoke test never sees `eagle-os login:` | Boot hangs before login or serial console is silent | Check `out/smoke-test.log` tail, confirm the kernel and initrd are in the ISO, raise `BOOT_TIMEOUT` and retry |
 
-## Reproduce a release
-
-Release builds are triggered by tags:
-
-```bash
-git tag v1.0
-git push origin v1.0
-```
-
-The workflow then publishes a release named `Eagle OS 1.0`, splitting the ISO
-into 1900 MB numbered parts and adding a `.sha256` file. The release notes come
-from `docs/RELEASE_NOTES.md`. Update that file and the version fields in
-`config/branding/os-release` before tagging so the image identity and the
-release match.
+Build logs in CI are in the Actions run page; locally the kernel script logs to
+stdout, the ISO script logs to stdout, and the QEMU boot log is
+`out/smoke-test.log`. The installer writes its own log at runtime, not at build
+time; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

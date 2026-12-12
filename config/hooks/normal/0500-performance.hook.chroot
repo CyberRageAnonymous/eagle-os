@@ -1,0 +1,130 @@
+#!/bin/bash
+# 0500-performance.hook.chroot
+# Low-RAM tuning and laptop power/hardware services for Eagle OS.
+# Best effort only: every step is guarded and the hook always exits 0 so
+# a missing optional unit or tool can never fail the ISO build.
+# Config files themselves ship in config/includes.chroot/etc/; the
+# fallbacks below only install a file when it is absent (idempotent).
+
+log() { printf '[0500-performance] %s\n' "$*"; }
+
+unit_present() {
+    local unit="$1"
+    [ -e "/lib/systemd/system/$unit" ] || \
+        [ -e "/etc/systemd/system/$unit" ] || \
+        [ -e "/usr/lib/systemd/system/$unit" ]
+}
+
+enable_if_present() {
+    local unit="$1"
+    command -v systemctl >/dev/null 2>&1 || return 0
+    if unit_present "$unit"; then
+        systemctl enable "$unit" >/dev/null 2>&1 || true
+        log "enabled $unit"
+    fi
+}
+
+disable_if_present() {
+    local unit="$1"
+    command -v systemctl >/dev/null 2>&1 || return 0
+    if unit_present "$unit"; then
+        systemctl disable "$unit" >/dev/null 2>&1 || true
+        log "disabled $unit"
+    fi
+}
+
+mask_if_present() {
+    local unit="$1"
+    command -v systemctl >/dev/null 2>&1 || return 0
+    if unit_present "$unit"; then
+        systemctl mask "$unit" >/dev/null 2>&1 || true
+        log "masked $unit"
+    fi
+}
+
+# --- zram compressed swap (fallback if includes.chroot copy is missing) ---
+if [ ! -f /etc/default/zramswap ]; then
+    mkdir -p /etc/default
+    cat > /etc/default/zramswap <<'EOF'
+ALGO=zstd
+PERCENT=50
+PRIORITY=100
+EOF
+    log "wrote /etc/default/zramswap fallback"
+fi
+chmod 0644 /etc/default/zramswap 2>/dev/null || true
+
+# --- sysctl low-RAM tuning (fallback) ---------------------------------------
+if [ ! -f /etc/sysctl.d/90-eagle-lowram.conf ]; then
+    mkdir -p /etc/sysctl.d
+    cat > /etc/sysctl.d/90-eagle-lowram.conf <<'EOF'
+vm.swappiness=100
+vm.vfs_cache_pressure=50
+vm.page-cluster=0
+vm.dirty_ratio=10
+vm.dirty_background_ratio=5
+kernel.nmi_watchdog=0
+EOF
+    log "wrote /etc/sysctl.d/90-eagle-lowram.conf fallback"
+fi
+
+# --- journald kept small and volatile (fallback) ----------------------------
+if [ ! -f /etc/systemd/journald.conf.d/90-eagle.conf ]; then
+    mkdir -p /etc/systemd/journald.conf.d
+    cat > /etc/systemd/journald.conf.d/90-eagle.conf <<'EOF'
+[Journal]
+Storage=volatile
+RuntimeMaxUse=32M
+SystemMaxUse=64M
+Compress=yes
+EOF
+    log "wrote journald drop-in fallback"
+fi
+
+# --- earlyoom fallback (only the service is enabled below) ------------------
+if [ ! -f /etc/default/earlyoom ] && command -v earlyoom >/dev/null 2>&1; then
+    mkdir -p /etc/default
+    cat > /etc/default/earlyoom <<'EOF'
+EARLYOOM_ARGS="-r 3600 -m 8,4 -s 50,25 --avoid (^|/)(Xorg|xfwm4|lightdm|systemd|xfce4-session)$ --prefer firefox"
+EOF
+    log "wrote /etc/default/earlyoom fallback"
+fi
+
+# --- TLP drop-in fallback -----------------------------------------------------
+if [ ! -f /etc/tlp.d/50-eagle.conf ]; then
+    mkdir -p /etc/tlp.d
+    cat > /etc/tlp.d/50-eagle.conf <<'EOF'
+TLP_ENABLE=1
+CPU_SCALING_GOVERNOR_ON_AC=performance
+CPU_SCALING_GOVERNOR_ON_BAT=powersave
+CPU_ENERGY_PERF_POLICY_ON_AC=balance_performance
+CPU_ENERGY_PERF_POLICY_ON_BAT=balance_power
+EOF
+    log "wrote /etc/tlp.d/50-eagle.conf fallback"
+fi
+
+# --- Services to enable (only when the unit is installed) --------------------
+enable_if_present zramswap.service
+enable_if_present earlyoom.service
+enable_if_present tlp.service
+enable_if_present thermald.service
+enable_if_present irqbalance.service
+enable_if_present acpid.service
+
+# --- Services/timers that waste RAM or boot time on a live ISO ---------------
+disable_if_present apt-daily.timer
+disable_if_present apt-daily.service
+disable_if_present apt-daily-upgrade.timer
+disable_if_present apt-daily-upgrade.service
+disable_if_present man-db.timer
+disable_if_present e2scrub_all.timer
+disable_if_present NetworkManager-wait-online.service
+disable_if_present cups-browsed.service
+# Metasploit pulls in PostgreSQL; keep it off at boot on the live image.
+# Start it on demand for msfdb with: systemctl start postgresql
+disable_if_present postgresql.service
+mask_if_present avahi-daemon.service
+mask_if_present avahi-daemon.socket
+
+log "performance hook finished"
+exit 0
