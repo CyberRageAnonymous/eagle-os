@@ -333,6 +333,13 @@ create_user() {
     if [ "$password" != "$password2" ]; then
         fail "The passwords do not match."
     fi
+    # The copied live filesystem already contains the account that live-config
+    # created at boot, so remove it first and create a clean one.
+    if chroot "$TARGET" id -u "$username" >/dev/null 2>&1; then
+        chroot "$TARGET" userdel -r "$username" >> "$LOG_FILE" 2>&1 || true
+        rm -rf "$TARGET/home/$username"
+        log "removed the pre-existing live account $username"
+    fi
     if ! chroot "$TARGET" useradd -m -s /bin/bash -G sudo "$username" \
         >> "$LOG_FILE" 2>&1; then
         fail "Could not create the user $username."
@@ -342,8 +349,10 @@ create_user() {
         fail "Could not set the user password."
     fi
     run_target_optional passwd -l root
-    if [ "$username" != "user" ]; then
-        run_target_optional passwd -l user
+    if [ "$username" != "user" ] &&
+        chroot "$TARGET" id -u user >/dev/null 2>&1; then
+        chroot "$TARGET" userdel -r user >> "$LOG_FILE" 2>&1 || true
+        log "removed the leftover live account user"
     fi
     log "created the user $username"
 }
@@ -384,11 +393,28 @@ install_bootloader() {
     run_target update-grub
 }
 
+sanitize_live_artifacts() {
+    # Files that live-config creates at runtime must not survive on the
+    # installed system: passwordless sudo, autologin, live state and the
+    # machine-id of the live session.
+    rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/18-19-live"
+    rm -rf "$TARGET/var/lib/live"
+    rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id"
+    if [ -f "$TARGET/etc/lightdm/lightdm.conf" ]; then
+        sed -i -e 's/^ *autologin-user=/#autologin-user=/' \
+               -e 's/^ *autologin-user-timeout=/#autologin-user-timeout=/' \
+               "$TARGET/etc/lightdm/lightdm.conf"
+        log "disabled live autologin in lightdm.conf"
+    fi
+    run_target_optional systemd-machine-id-setup
+    log "removed live-only accounts, sudo rules and machine-id"
+}
+
 finalize_target() {
+    sanitize_live_artifacts
     configure_hostname
     create_user
     configure_grub_defaults
-    rm -f "$TARGET/etc/sudoers.d/18-19-live"
     rm -f "$TARGET/etc/skel/Desktop/18-19-installer.desktop"
     rm -f "$TARGET/usr/share/applications/18-19-installer.desktop"
     run_target_optional env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
