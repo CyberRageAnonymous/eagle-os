@@ -50,6 +50,19 @@ mkdir -p "$WORK/config/packages.chroot"
 cp -f "$KERNEL_DEBS"/*.deb "$WORK/config/packages.chroot/"
 log "Staged ${#kernel_debs[@]} kernel package(s)"
 
+# live-build installs and copies ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}; derive both
+# from the actual package filename so the custom kernel is picked up.
+mapfile -t sorted_debs < <(printf '%s\n' "${kernel_debs[@]}" | sort -V)
+KERNEL_DEB="$(basename "${sorted_debs[${#sorted_debs[@]}-1]}")"
+KREL="${KERNEL_DEB#linux-image-}"
+KREL="${KREL%%_*}"
+case "$KREL" in
+    *-18-19) KERNEL_FLAVOUR="18-19" ;;
+    *) die "unexpected kernel release '$KREL' (expected a -18-19 suffix)" ;;
+esac
+KERNEL_PACKAGE="linux-image-${KREL%-"$KERNEL_FLAVOUR"}"
+log "Kernel package: ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} (${KERNEL_DEB})"
+
 # Package list -> live-build package-lists format.
 if [ -f "$ROOT/config/live-build/packages.list.chroot" ]; then
     mkdir -p "$WORK/config/package-lists"
@@ -90,12 +103,18 @@ if [ -f "$WALL_SVG" ]; then
     if [ -f "$ROOT/config/branding/grub/theme.txt" ]; then
         cp -f "$ROOT/config/branding/grub/theme.txt" "$GRUB_THEME/theme.txt"
     fi
-    if [ -f "$ROOT/config/branding/syslinux/splash.svg" ]; then
-        render "$ROOT/config/branding/syslinux/splash.svg" 640 480 \
-            "$WORK/syslinux-splash.png"
-    fi
 else
     warn "wallpaper SVG missing; skipping raster rendering"
+fi
+
+# Bootloader splash: live-build renders config/bootloaders/splash.svg itself
+# (640x480 isolinux, 800x600 GRUB) using rsvg-convert inside the chroot.
+mkdir -p "$WORK/config/bootloaders"
+if [ -f "$ROOT/config/branding/syslinux/splash.svg" ]; then
+    cp -f "$ROOT/config/branding/syslinux/splash.svg" \
+        "$WORK/config/bootloaders/splash.svg"
+else
+    warn "splash SVG missing; live-build will use its default splash"
 fi
 
 # ---------------------------------------------------------------------------
@@ -118,8 +137,9 @@ ARGS=(
     --iso-application "18 & 19 OS"
     --iso-publisher "18 & 19 OS Project - https://github.com/CyberRageAnonymous/18-19-os"
     --iso-volume "18_19_OS"
-    --linux-packages none
-    --linux-flavours none
+    --linux-packages "$KERNEL_PACKAGE"
+    --linux-flavours "$KERNEL_FLAVOUR"
+    --debian-installer none
     --bootappend-live "boot=live components quiet splash console=tty0 console=ttyS0,115200n8"
     --bootappend-live-failsafe "boot=live components noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
     --hostname "18-19-os"
@@ -137,9 +157,6 @@ ARGS=(
 
 if has_opt "--apt-recommends"; then
     ARGS+=(--apt-recommends false)
-fi
-if [ -f "$WORK/syslinux-splash.png" ] && has_opt "--syslinux-splash"; then
-    ARGS+=(--syslinux-splash "$WORK/syslinux-splash.png" --syslinux-timeout 50)
 fi
 if has_opt "--uefi-secure-boot"; then
     log "Enabling UEFI Secure Boot support (shim + signed grub)"

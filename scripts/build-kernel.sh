@@ -84,10 +84,14 @@ if [ ! -s "$BASE" ]; then
             rm -rf "$WORK/debconfig"
             mkdir -p "$WORK/debconfig"
             dpkg-deb -x "$WORK/linux-config.deb" "$WORK/debconfig"
-            cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config-*' \
-                | sort -V | tail -n1 || true)"
+            cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
+                | grep -E 'amd64' | sort -V | tail -n1 || true)"
             if [ -n "$cfg" ]; then
-                cp "$cfg" "$BASE"
+                case "$cfg" in
+                    *.xz) xz -dc "$cfg" > "$WORK/config-base" ;;
+                    *.gz) gzip -dc "$cfg" > "$WORK/config-base" ;;
+                    *)    cp "$cfg" "$WORK/config-base" ;;
+                esac
                 log "Using Debian config: ${cfg#"$WORK/debconfig/"}"
             fi
         else
