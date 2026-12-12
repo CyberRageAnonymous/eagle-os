@@ -43,7 +43,7 @@ jobs:
         run: bash scripts/lint.sh
 
   kernel:
-    name: Linux kernel ${{ env.KERNEL_SERIES }}.y
+    name: Linux kernel 6.12.y
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
