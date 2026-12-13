@@ -145,8 +145,8 @@
   <circle cx="960" cy="702" r="4" fill="#00E5FF"/>
 
   <!-- Wordmark -->
-  <text x="1190" y="845" text-anchor="end" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#E6EDF3" xml:space="preserve">E  A  G  L  E</text>
-  <text x="1250" y="845" text-anchor="start" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#FF8A00">O  S</text>
+  <text x="1155" y="845" text-anchor="end" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#E6EDF3" xml:space="preserve">E  A  G  L  E</text>
+  <text x="1280" y="845" text-anchor="start" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="132" font-weight="800" fill="#FF8A00">O  S</text>
 
   <!-- Tagline -->
   <text x="960" y="918" text-anchor="middle" font-family="'DejaVu Sans', 'Liberation Sans', Arial, sans-serif" font-size="38" font-weight="400" fill="#E6EDF3" opacity="0.85">Built to fly.</text>
