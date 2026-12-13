@@ -9,9 +9,9 @@
           <property name="color-style" type="int" value="0"/>
           <property name="show-image" type="bool" value="true"/>
           <property name="rgba" type="array">
+            <value type="double" value="0.0156862745"/>
+            <value type="double" value="0.0235294118"/>
             <value type="double" value="0.0431372549"/>
-            <value type="double" value="0.0549019608"/>
-            <value type="double" value="0.0784313725"/>
             <value type="double" value="1.0"/>
           </property>
         </property>
@@ -23,9 +23,9 @@
           <property name="color-style" type="int" value="0"/>
           <property name="show-image" type="bool" value="true"/>
           <property name="rgba" type="array">
+            <value type="double" value="0.0156862745"/>
+            <value type="double" value="0.0235294118"/>
             <value type="double" value="0.0431372549"/>
-            <value type="double" value="0.0549019608"/>
-            <value type="double" value="0.0784313725"/>
             <value type="double" value="1.0"/>
           </property>
         </property>
@@ -37,9 +37,9 @@
           <property name="color-style" type="int" value="0"/>
           <property name="show-image" type="bool" value="true"/>
           <property name="rgba" type="array">
+            <value type="double" value="0.0156862745"/>
+            <value type="double" value="0.0235294118"/>
             <value type="double" value="0.0431372549"/>
-            <value type="double" value="0.0549019608"/>
-            <value type="double" value="0.0784313725"/>
             <value type="double" value="1.0"/>
           </property>
         </property>
@@ -51,9 +51,9 @@
           <property name="color-style" type="int" value="0"/>
           <property name="show-image" type="bool" value="true"/>
           <property name="rgba" type="array">
+            <value type="double" value="0.0156862745"/>
+            <value type="double" value="0.0235294118"/>
             <value type="double" value="0.0431372549"/>
-            <value type="double" value="0.0549019608"/>
-            <value type="double" value="0.0784313725"/>
             <value type="double" value="1.0"/>
           </property>
         </property>

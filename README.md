@@ -26,7 +26,7 @@ trixie container and produced by GitHub Actions.
 | Build | Lint -> kernel -> ISO -> QEMU smoke test -> tagged release |
 
 No screenshots are bundled in this repository. The real branding sources are in
-`config/branding/` (wallpaper SVG, boot splash, Plymouth and GRUB themes, XFCE
+`config/branding/` (metallic logo, wallpapers, boot splash, Plymouth and GRUB themes, XFCE
 settings).
 
 ## System requirements

@@ -4,17 +4,17 @@
 # No PNG assets are required: all elements are rendered with Image.Text.
 #
 # Colors:
-#   Background  #0B0E14  (set_bg_color equivalent: Window.SetBackgroundTopColor /
-#                         Window.SetBackgroundBottomColor below, RGB 11, 14, 20)
-#   Amber       #FF8A00  (title)
-#   Cyan        #00E5FF  (progress indicator)
-#   Muted       #8B949E  (subtitle)
+#   Background  #04060B  (set_bg_color equivalent: Window.SetBackgroundTopColor /
+#                         Window.SetBackgroundBottomColor below, RGB 4, 6, 11)
+#   Cobalt      #2FA8FF  (logo glow and progress indicator)
+#   Silver      #C6D3E2  (accents)
+#   Muted       #8FA6BF  (subtitle)
 
 # ---------------------------------------------------------------------------
 # Screen setup
 # ---------------------------------------------------------------------------
-Window.SetBackgroundTopColor(0.0431, 0.0549, 0.0784);
-Window.SetBackgroundBottomColor(0.0431, 0.0549, 0.0784);
+Window.SetBackgroundTopColor(0.0157, 0.0235, 0.0431);
+Window.SetBackgroundBottomColor(0.0157, 0.0235, 0.0431);
 
 screen_x = Window.GetX();
 screen_y = Window.GetY();
@@ -27,27 +27,27 @@ boot_time = 0;
 boot_progress = 0;
 
 # ---------------------------------------------------------------------------
-# Title: "Eagle OS" in amber #FF8A00
+# Logo: the metallic Eagle OS crest shipped next to this script.
 # ---------------------------------------------------------------------------
-title_image = Image.Text("Eagle OS", 1.0, 0.5412, 0.0);
-title_scale = Math.Min((screen_width * 0.70) / title_image.GetWidth(),
-                       (screen_height * 0.16) / title_image.GetHeight());
-if (title_scale > 0) {
-    title_image = title_image.Scale(title_image.GetWidth() * title_scale,
-                                    title_image.GetHeight() * title_scale);
+logo_image = Image("eagle-os-logo-480.png");
+logo_scale = Math.Min((screen_width * 0.30) / logo_image.GetWidth(),
+                      (screen_height * 0.34) / logo_image.GetHeight());
+if (logo_scale > 0) {
+    logo_image = logo_image.Scale(logo_image.GetWidth() * logo_scale,
+                                  logo_image.GetHeight() * logo_scale);
 }
-title_x = screen_x + (screen_width - title_image.GetWidth()) / 2;
-title_y = screen_y + (screen_height - title_image.GetHeight()) / 2 - screen_height * 0.10;
-title_sprite = Sprite(title_image);
-title_sprite.SetX(title_x);
-title_sprite.SetY(title_y);
-title_sprite.SetZ(10);
-title_sprite.SetOpacity(1);
+logo_x = screen_x + (screen_width - logo_image.GetWidth()) / 2;
+logo_y = screen_y + (screen_height - logo_image.GetHeight()) / 2 - screen_height * 0.12;
+logo_sprite = Sprite(logo_image);
+logo_sprite.SetX(logo_x);
+logo_sprite.SetY(logo_y);
+logo_sprite.SetZ(10);
+logo_sprite.SetOpacity(1);
 
 # ---------------------------------------------------------------------------
-# Subtitle: "Built to fly." in muted #8B949E
+# Subtitle: "Built to fly." in muted #8FA6BF
 # ---------------------------------------------------------------------------
-subtitle_image = Image.Text("Built to fly.", 0.5451, 0.5804, 0.6196);
+subtitle_image = Image.Text("Built to fly.", 0.5608, 0.6510, 0.7490);
 subtitle_scale = Math.Min((screen_width * 0.55) / subtitle_image.GetWidth(),
                           (screen_height * 0.07) / subtitle_image.GetHeight());
 if (subtitle_scale > 0) {
@@ -55,7 +55,7 @@ if (subtitle_scale > 0) {
                                           subtitle_image.GetHeight() * subtitle_scale);
 }
 subtitle_x = screen_x + (screen_width - subtitle_image.GetWidth()) / 2;
-subtitle_y = title_y + title_image.GetHeight() + screen_height * 0.03;
+subtitle_y = logo_y + logo_image.GetHeight() + screen_height * 0.02;
 subtitle_sprite = Sprite(subtitle_image);
 subtitle_sprite.SetX(subtitle_x);
 subtitle_sprite.SetY(subtitle_y);
@@ -63,7 +63,7 @@ subtitle_sprite.SetZ(10);
 subtitle_sprite.SetOpacity(1);
 
 # ---------------------------------------------------------------------------
-# Progress indicator: a cyan segment sweeping along a muted track.
+# Progress indicator: a cobalt segment sweeping along a muted track.
 # Both are text images scaled into thin bars, so no image assets are needed.
 # ---------------------------------------------------------------------------
 track_width = Math.Min(screen_width * 0.36, 520);
@@ -72,7 +72,7 @@ bar_height = Math.Max(4, screen_height * 0.008);
 track_x = screen_x + (screen_width - track_width) / 2;
 track_y = subtitle_y + subtitle_image.GetHeight() + screen_height * 0.06;
 
-track_image = Image.Text("==============", 0.20, 0.24, 0.30);
+track_image = Image.Text("==============", 0.102, 0.133, 0.188);
 track_image = track_image.Scale(track_width, bar_height);
 track_sprite = Sprite(track_image);
 track_sprite.SetX(track_x);
@@ -80,7 +80,7 @@ track_sprite.SetY(track_y);
 track_sprite.SetZ(9);
 track_sprite.SetOpacity(1);
 
-bar_image = Image.Text("==============", 0.0, 0.8980, 1.0);
+bar_image = Image.Text("==============", 0.184, 0.659, 1.0);
 bar_image = bar_image.Scale(bar_width, bar_height);
 bar_sprite = Sprite(bar_image);
 bar_sprite.SetX(track_x);
@@ -99,7 +99,7 @@ fun boot_progress_callback(time, progress) {
 Plymouth.SetBootProgressFunction(boot_progress_callback);
 
 # ---------------------------------------------------------------------------
-# Refresh callback: sweep the cyan segment back and forth along the track.
+# Refresh callback: sweep the cobalt segment back and forth along the track.
 # Plymouth calls this up to 50 times per second; one step per call gives a
 # smooth sweep of roughly one full cycle per two seconds (~20 fps motion
 # when combined with the 80-step cycle below).

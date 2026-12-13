@@ -6,7 +6,7 @@
 
 title-text: "Eagle OS"
 title-font: "DejaVu Sans Bold 48"
-title-color: "#FF8A00"
+title-color: "#2FA8FF"
 desktop-image: "background.png"
 desktop-color: "#0B0E14"
 terminal-font: "DejaVu Sans Regular 14"
@@ -30,7 +30,7 @@ terminal-font: "DejaVu Sans Regular 14"
     item_font = "DejaVu Sans Regular 18"
     item_color = "#E6EDF3"
     selected_item_font = "DejaVu Sans Bold 18"
-    selected_item_color = "#FF8A00"
+    selected_item_color = "#2FA8FF"
     item_spacing = 1
     icon_width = 0
     icon_height = 0
@@ -41,7 +41,7 @@ terminal-font: "DejaVu Sans Regular 14"
     width = 50%
     top = 86%
     height = 10
-    fg_color = "#00E5FF"
+    fg_color = "#7CD0FF"
     bg_color = "#232B38"
     border_color = "#0B0E14"
     text = ""

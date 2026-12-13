@@ -159,8 +159,10 @@ isolinux/syslinux, GRUB/BIOS and EFI packages, `shim-signed`, `mtools`,
    `packages.list.chroot`; the glob allows extra lists (for example a security
    list) to be added without changing the build script.
 4. Copy `config/branding/` into a staging area at
-   `usr/share/eagle/branding-staging`, render the wallpaper SVG to 1920x1080,
-   2560x1440 and 3840x2160 PNGs, render the GRUB theme background, and copy
+   `usr/share/eagle/branding-staging`, install every wallpaper PNG under
+   `usr/share/backgrounds/eagle`, centre-crop
+   `wallpapers/source/cobalt-halo.png` to the default 1920x1080
+   `eagle-wallpaper.png`, reuse it as the GRUB theme background, and copy
    `grub/theme.txt`. Place `syslinux/splash.svg` in `config/bootloaders/`;
    live-build renders it for isolinux (640x480) and GRUB (800x600).
 5. Call `lb config` with the options below and then `lb build`.
@@ -231,8 +233,9 @@ degrades gracefully instead of failing a build.
 | `branding/lsb-release` | `/etc/lsb-release` |
 | `branding/issue`, `issue.net`, `motd` | login banners |
 | `branding/ascii-logo.txt` | `/usr/share/eagle/ascii-logo.txt`, printed by `eagle-info` |
-| `branding/wallpapers/eagle-wallpaper.svg` | desktop PNGs and GRUB/Plymouth backgrounds |
-| `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default Plymouth theme |
+| `branding/logo/` | metallic Eagle OS lockup, installed to `/usr/share/eagle` and `/usr/share/pixmaps` |
+| `branding/wallpapers/` | source artwork, generated wallpapers and the default desktop/GRUB background |
+| `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default Plymouth theme (crest + progress bar) |
 | `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` |
 | `branding/syslinux/splash.svg` | isolinux/GRUB boot splash via `config/bootloaders/` |
 | `branding/xfce4/xfce4-desktop.xml` | XFCE desktop channel settings |

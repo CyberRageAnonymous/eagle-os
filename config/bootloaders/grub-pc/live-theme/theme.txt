@@ -4,7 +4,7 @@
 
 desktop-image: "../splash.png"
 title-text: ""
-title-color: "#FF8A00"
+title-color: "#2FA8FF"
 message-font: "Unifont Regular 16"
 terminal-font: "Unifont Regular 16"
 
@@ -26,7 +26,7 @@ terminal-font: "Unifont Regular 16"
     height = 34%
     item_color = "#E6EDF3"
     item_font = "Unifont Regular 16"
-    selected_item_color = "#FF8A00"
+    selected_item_color = "#2FA8FF"
     selected_item_font = "Unifont Regular 16"
     item_height = 20
     item_padding = 2
@@ -44,7 +44,7 @@ terminal-font: "Unifont Regular 16"
     width = 60%
     font = "Unifont Regular 16"
     text_color = "#0B0E14"
-    fg_color = "#00E5FF"
+    fg_color = "#7CD0FF"
     bg_color = "#232B38"
     border_color = "#0B0E14"
     text = ""

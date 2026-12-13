@@ -78,6 +78,16 @@ else
     log "warning: no wallpaper PNG available, skipping"
 fi
 
+# --- Logo assets ---------------------------------------------------------------
+for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png; do
+    if src=$(find_brand "logo/$logo_name" "$logo_name"); then
+        mkdir -p "$SHARE"
+        install -m 0644 "$src" "$SHARE/$logo_name"
+        install -D -m 0644 "$src" "/usr/share/pixmaps/$logo_name" || true
+        log "installed logo: $logo_name"
+    fi
+done
+
 # --- ASCII logo ---------------------------------------------------------------
 if src=$(find_brand ascii-logo.txt); then
     mkdir -p "$SHARE"

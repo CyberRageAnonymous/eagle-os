@@ -224,9 +224,14 @@ Edit files under `config/branding/`:
 - Identity: `os-release`, `lsb-release`, `issue`, `issue.net`, `motd`.
   Keep `NAME="Eagle OS"` and `ID=eagle` because the lint and
   squashfs verification steps check them.
-- Artwork: `wallpapers/eagle-wallpaper.svg` is rendered to several PNG sizes,
-  the GRUB background and the bootloader splash (`syslinux/splash.svg`).
-- Boot themes: `plymouth/eagle/` and `grub/theme.txt`.
+- Artwork: the metallic lockup lives in `logo/`; the vector wallpapers
+  (`wallpapers/cobalt-circuit.svg`, `crimson-horizon.svg`, `silver-ring.svg`)
+  render to PNG sizes through `wallpapers/render.sh`. Wallpapers supplied as
+  final PNGs live in `wallpapers/` and `wallpapers/source/`; every PNG is
+  shipped under `/usr/share/backgrounds/eagle/`. `build.sh` centre-crops
+  `wallpapers/source/cobalt-halo.png` to `eagle-wallpaper.png`, which is also
+  the GRUB background.
+- Boot themes: `plymouth/eagle/` (uses the crest image) and `grub/theme.txt`.
 - Desktop: `xfce4/xfce4-desktop.xml`; greeter and XFCE settings are applied by
   `config/hooks/normal/0200-desktop.hook.chroot`.
 - Text: `ascii-logo.txt`, shown by `eagle-info`.

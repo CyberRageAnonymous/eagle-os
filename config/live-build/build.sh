@@ -112,20 +112,51 @@ render() { # render <svg> <width> <height> <out.png>
     fi
 }
 
-WALL_SVG="$ROOT/config/branding/wallpapers/eagle-wallpaper.svg"
-if [ -f "$WALL_SVG" ]; then
-    log "Rendering wallpapers and boot art"
-    BG="$WORK/config/includes.chroot/usr/share/backgrounds/eagle"
-    render "$WALL_SVG" 1920 1080 "$BG/eagle-wallpaper.png"
-    render "$WALL_SVG" 2560 1440 "$BG/eagle-wallpaper-1440p.png"
-    render "$WALL_SVG" 3840 2160 "$BG/eagle-wallpaper-4k.png"
-    GRUB_THEME="$WORK/config/includes.chroot/boot/grub/themes/eagle"
-    render "$WALL_SVG" 1920 1080 "$GRUB_THEME/background.png"
+WALL_DIR="$ROOT/config/branding/wallpapers"
+BG="$WORK/config/includes.chroot/usr/share/backgrounds/eagle"
+GRUB_THEME="$WORK/config/includes.chroot/boot/grub/themes/eagle"
+mkdir -p "$BG" "$GRUB_THEME"
+if [ -d "$WALL_DIR" ]; then
+    log "Installing wallpapers and boot art"
+    # Ship every wallpaper PNG. The source/ artwork keeps its own name; the
+    # default alias is generated below and must not be copied over itself.
+    while IFS= read -r -d '' png; do
+        name="$(basename "$png")"
+        case "$name" in
+            eagle-wallpaper.png|eagle-wallpaper-1440p.png|eagle-wallpaper-4k.png)
+                continue
+                ;;
+        esac
+        cp -f "$png" "$BG/$name"
+    done < <(find "$WALL_DIR" -maxdepth 2 -type f -name '*.png' -print0)
+
+    # Default wallpaper: the cobalt crest artwork, centre-cropped to 16:9.
+    DEFAULT_SRC=""
+    for candidate in \
+        "$WALL_DIR/source/cobalt-halo.png" \
+        "$WALL_DIR/eagle-wallpaper.png" \
+        "$WALL_DIR/cobalt-waves.png"; do
+        if [ -f "$candidate" ]; then
+            DEFAULT_SRC="$candidate"
+            break
+        fi
+    done
+    if [ -n "$DEFAULT_SRC" ]; then
+        convert "$DEFAULT_SRC" -resize '1920x1080^' -gravity center \
+            -extent 1920x1080 "$BG/eagle-wallpaper.png"
+        cp -f "$BG/eagle-wallpaper.png" "$GRUB_THEME/background.png"
+        log "installed default wallpaper and GRUB background"
+    else
+        warn "no default wallpaper source found"
+    fi
     if [ -f "$ROOT/config/branding/grub/theme.txt" ]; then
         cp -f "$ROOT/config/branding/grub/theme.txt" "$GRUB_THEME/theme.txt"
     fi
+    # The staging copy is only used by hooks; source art is already shipped as
+    # final PNGs, so keep it out of the image to save space.
+    rm -rf "$STAGE/wallpapers/source"
 else
-    warn "wallpaper SVG missing; skipping raster rendering"
+    warn "branding wallpapers directory missing"
 fi
 
 # Bootloader splash: live-build renders config/bootloaders/splash.svg itself
