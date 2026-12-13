@@ -105,8 +105,9 @@ target filter and the ISO job depends on it.
    `linux-6.12.<n>.tar.xz`; download it with retries and record its SHA-256.
 3. Extract the tarball into `$WORK`.
 4. Try the newest `linux-config-6.12_*_amd64.deb` from the Debian pool; unpack
-   its amd64 config from `/usr/src` (handling `.xz` and `.gz`). If none is
-   found, fall back to `x86_64 defconfig` with reduced hardware coverage.
+   its standard amd64 config from `/usr/src` (handling `.xz` and `.gz`) and
+   skip the `_rt_` real-time variant. If none is found, fall back to
+   `x86_64 defconfig` with reduced hardware coverage.
 5. Apply `config/kernel/fragment.config` line by line with `scripts/config`.
    Values `y`, `n`, `m`, quoted strings and numeric values are supported.
 6. Run `make olddefconfig`, then apply a hard safety net (disable module
@@ -122,6 +123,12 @@ versioning, sets the default hostname to `eagle-os`, enables IKCONFIG, and
 builds in squashfs/overlayfs, EFI, virtio, storage, USB, graphics, sound and
 networking options. The `-eagle` suffix in the image package name is what the
 ISO builder later looks for.
+
+The build forces `-march=x86-64 -mtune=generic` for the main kernel and the
+compressed boot stub. `CONFIG_GENERIC_CPU` only supplies `-mtune=generic`, so
+on distributions whose GCC defaults to x86-64-v3 (for example Ubuntu 25.10)
+the decompressor would otherwise contain BMI1/BMI2 instructions and triple
+fault on baseline x86-64 laptops.
 
 Staging into the ISO is selective: `config/live-build/build.sh` copies only
 `linux-image-<version>-eagle_*.deb` into `config/packages.chroot`. The debug,

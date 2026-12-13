@@ -82,6 +82,32 @@ jobs:
           ls -lh out/kernel
           cat out/kernel/kernel-build-info.txt || true
 
+      - name: Boot-test kernel in QEMU (baseline CPU)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86
+          deb="$(ls out/kernel/linux-image-*.deb | head -n1)"
+          rm -rf /tmp/kernel-boot
+          mkdir -p /tmp/kernel-boot
+          dpkg-deb -x "$deb" /tmp/kernel-boot
+          kernel="$(ls /tmp/kernel-boot/boot/vmlinuz-* | head -n1)"
+          set +e
+          timeout 25 qemu-system-x86_64 -m 1024 -cpu qemu64 \
+            -kernel "$kernel" \
+            -append "console=ttyS0 earlyprintk=serial panic=1" \
+            -display none -monitor none \
+            -serial file:/tmp/kernel-boot/serial.log \
+            -no-reboot
+          status=$?
+          set -e
+          echo "QEMU status: $status"
+          if ! grep -q "Linux version" /tmp/kernel-boot/serial.log; then
+            echo "FAIL: kernel did not reach the decompressed Linux banner on a baseline CPU" >&2
+            tail -n 30 /tmp/kernel-boot/serial.log >&2 || true
+            exit 1
+          fi
+          echo "PASS: kernel boots on a baseline x86-64 CPU"
+
       - name: Upload kernel packages
         uses: actions/upload-artifact@v4
         with:

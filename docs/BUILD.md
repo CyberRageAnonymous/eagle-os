@@ -40,13 +40,20 @@ ISO build directly on a trixie host with `make iso` does require root because
   used and no listing/resolution step is needed.
 
 The base configuration comes from the newest `linux-config-6.12_*_amd64.deb`
-in the Debian pool when available; otherwise the script falls back to
+in the Debian pool when available; the standard amd64 config is preferred and
+the `_rt_` real-time variant is skipped. Otherwise the script falls back to
 `x86_64 defconfig`, which reduces hardware coverage. On top of that,
 `config/kernel/fragment.config` is applied line by line with `scripts/config`,
 followed by `make olddefconfig` and a hard safety net (module signing disabled,
 no trusted keys, debug info off, `WERROR` off). The final config is saved as
 `out/kernel/config-<VERSION>-eagle` and a manifest as
 `out/kernel/kernel-build-info.txt`.
+
+The script also forces `-march=x86-64 -mtune=generic` for both the main kernel
+and the compressed boot stub. This keeps the image bootable on baseline
+x86-64 CPUs even when the build host's GCC defaults to x86-64-v3 (as Ubuntu
+25.10's GCC 15 does); without it the decompressor can use BMI1/BMI2 and
+triple-fault on older laptops.
 
 ## Build the kernel locally
 

@@ -67,6 +67,20 @@ fi
 [ -d "$SRC" ] || die "source tree missing after extraction: $SRC"
 cd "$SRC"
 
+# Ubuntu 25.10's GCC 15 defaults to x86-64-v3.  CONFIG_GENERIC_CPU only adds
+# -mtune=generic, and the compressed boot stub resets KBUILD_CFLAGS without
+# inheriting the architecture choice, so the stub used BMI1 and triple-faulted
+# on baseline x86-64 CPUs (and on QEMU's qemu64).  Force the portable ISA for
+# both the main kernel and the decompressor.
+if ! grep -q -- '-march=x86-64' arch/x86/boot/compressed/Makefile; then
+    sed -i '/^KBUILD_CFLAGS := -m/a KBUILD_CFLAGS += -march=x86-64 -mtune=generic' \
+        arch/x86/boot/compressed/Makefile
+fi
+grep -q -- '-march=x86-64' arch/x86/boot/compressed/Makefile \
+    || die "could not force the baseline ISA in the compressed boot stub"
+export KCFLAGS="${KCFLAGS:-} -march=x86-64 -mtune=generic"
+log "Forcing x86-64 baseline code generation for portable boot"
+
 # ---------------------------------------------------------------------------
 # 2. Prepare the base configuration (Debian's config when available)
 # ---------------------------------------------------------------------------
@@ -85,7 +99,11 @@ if [ ! -s "$BASE" ]; then
             mkdir -p "$WORK/debconfig"
             dpkg-deb -x "$WORK/linux-config.deb" "$WORK/debconfig"
             cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
-                | grep -E 'amd64' | sort -V | tail -n1 || true)"
+                | grep -E 'amd64' | grep -vE '_rt_' | sort -V | tail -n1 || true)"
+            if [ -z "$cfg" ]; then
+                cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
+                    | grep -E 'amd64' | sort -V | tail -n1 || true)"
+            fi
             if [ -n "$cfg" ]; then
                 case "$cfg" in
                     *.xz) xz -dc "$cfg" > "$WORK/config-base" ;;
