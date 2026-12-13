@@ -86,7 +86,20 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86
-          deb="$(ls out/kernel/linux-image-*.deb | head -n1)"
+          deb=""
+          for candidate in out/kernel/linux-image-*.deb; do
+            case "$candidate" in
+              *-dbg*) continue ;;
+            esac
+            deb="$candidate"
+            break
+          done
+          if [ -z "$deb" ]; then
+            echo "FAIL: no bootable kernel image package found" >&2
+            ls -lh out/kernel >&2
+            exit 1
+          fi
+          echo "Testing $deb"
           rm -rf /tmp/kernel-boot
           mkdir -p /tmp/kernel-boot
           dpkg-deb -x "$deb" /tmp/kernel-boot

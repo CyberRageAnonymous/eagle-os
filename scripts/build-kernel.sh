@@ -167,12 +167,19 @@ make -s ARCH=x86_64 olddefconfig
 
 # Hard safety net: settings that make a from-scratch Debian-config build fail
 # or bloat the image even if the fragment was skipped.
+#
+# DEBUG_INFO is a hidden symbol in 6.12: it is selected by the "Debug
+# information" choice, so disabling it alone leaves the choice (and the ~1 GB
+# -dbg package) enabled.  Select DEBUG_INFO_NONE explicitly and clear every
+# DWARF option.
 scripts/config --file .config \
     --disable MODULE_SIG \
     --disable MODULE_SIG_ALL \
     --set-str SYSTEM_TRUSTED_KEYS "" \
     --set-str SYSTEM_REVOCATION_KEYS "" \
-    --disable DEBUG_INFO \
+    --enable DEBUG_INFO_NONE \
+    --disable DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT \
+    --disable DEBUG_INFO_DWARF4 \
     --disable DEBUG_INFO_DWARF5 \
     --disable DEBUG_INFO_BTF \
     --disable DEBUG_INFO_BTF_MODULES \
@@ -180,6 +187,10 @@ scripts/config --file .config \
     --disable GCC_PLUGINS \
     --disable WERROR
 make -s ARCH=x86_64 olddefconfig
+
+if grep -q '^CONFIG_DEBUG_INFO=y' .config; then
+    die "debug info is still enabled after the safety net"
+fi
 
 cp .config "$OUT/config-${VERSION}-eagle"
 log "Configuration origin: $CONFIG_ORIGIN"
@@ -195,6 +206,14 @@ log "Collecting packages"
 found=0
 for deb in "$WORK"/*.deb; do
     [ -e "$deb" ] || continue
+    case "$deb" in
+        *-dbg*)
+            # Never ship or upload the debug package; it is ~1 GB and has no
+            # bootable kernel image.
+            log "skipping debug package: $(basename "$deb")"
+            continue
+            ;;
+    esac
     cp -f "$deb" "$OUT/"
     found=1
 done
