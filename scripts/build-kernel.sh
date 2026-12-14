@@ -287,9 +287,9 @@ make -j"$JOBS" ARCH=x86_64 bindeb-pkg KDEB_PKGVERSION="$PKGVER"
 log "Checking early-boot objects for unsupported x86-64-v3 instructions"
 early_objects=()
 for dir in arch/x86/boot/compressed drivers/firmware/efi/libstub; do
-    mapfile -d '' -t found < <(find "$dir" -maxdepth 1 -name '*.o' ! -name 'piggy.o' -print0 2>/dev/null)
-    [ "${#found[@]}" -gt 0 ] || die "no compiled objects found in $dir; cannot verify the baseline ISA"
-    early_objects+=("${found[@]}")
+    mapfile -d '' -t dir_objects < <(find "$dir" -maxdepth 1 -name '*.o' ! -name 'piggy.o' -print0 2>/dev/null)
+    [ "${#dir_objects[@]}" -gt 0 ] || die "no compiled objects found in $dir; cannot verify the baseline ISA"
+    early_objects+=("${dir_objects[@]}")
 done
 disasm="$WORK/early-boot-disassembly.txt"
 objdump -d "${early_objects[@]}" >"$disasm" 2>/dev/null \
