@@ -155,7 +155,41 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 8. Result
+# 8. Xfce wallpaper wiring
+# ---------------------------------------------------------------------------
+XFCE_XDG=config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+if [ -x config/includes.chroot/usr/local/bin/eagle-xfdesktop ] &&
+    [ -x config/includes.chroot/usr/local/bin/eagle-wallpaper-init ]; then
+    ok "wallpaper wrapper and seeder are executable"
+else
+    bad "wallpaper wrapper or seeder is missing its executable bit"
+fi
+if grep -q 'last-settings-migration-version' "$XFCE_XDG/xfce4-desktop.xml" 2>/dev/null &&
+    ! grep -q 'monitor0\|/workspace' "$XFCE_XDG/xfce4-desktop.xml"; then
+    ok "xfce4-desktop.xml pre-completes the broken legacy migration"
+else
+    bad "xfce4-desktop.xml still relies on the legacy monitorN migration"
+fi
+if grep -q '/usr/local/bin/eagle-xfdesktop' "$XFCE_XDG/xfce4-session.xml" 2>/dev/null; then
+    ok "xfce4-session.xml launches xfdesktop through the wrapper"
+else
+    bad "xfce4-session.xml does not use the xfdesktop wrapper"
+fi
+if grep -q '^Exec=/usr/local/bin/eagle-wallpaper-init$' \
+    config/includes.chroot/etc/xdg/autostart/eagle-wallpaper.desktop 2>/dev/null; then
+    ok "wallpaper autostart safety net is present"
+else
+    bad "wallpaper autostart safety net is missing"
+fi
+if bash scripts/test-wallpaper-init.sh >/tmp/lint-wallpaper.log 2>&1; then
+    ok "wallpaper seeder regression tests"
+else
+    bad "wallpaper seeder regression tests failed"
+    tail -n 20 /tmp/lint-wallpaper.log || true
+fi
+
+# ---------------------------------------------------------------------------
+# 9. Result
 # ---------------------------------------------------------------------------
 if [ "$fail" -ne 0 ]; then
     printf '\033[1;31m[FAILED]\033[0m lint found problems\n'

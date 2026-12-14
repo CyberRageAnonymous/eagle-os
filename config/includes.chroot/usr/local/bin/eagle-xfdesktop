@@ -1,0 +1,7 @@
+#!/bin/bash
+# Seed the wallpaper before xfdesktop opens the desktop, then hand over the
+# process so xfce4-session continues to manage xfdesktop normally.
+if [ -x /usr/local/bin/eagle-wallpaper-init ]; then
+    /usr/local/bin/eagle-wallpaper-init || true
+fi
+exec /usr/bin/xfdesktop "$@"

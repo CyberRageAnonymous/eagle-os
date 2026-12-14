@@ -26,9 +26,9 @@
       <property name="&lt;Primary&gt;&lt;Alt&gt;f" type="string" value="thunar"/>
       <property name="&lt;Primary&gt;&lt;Alt&gt;Escape" type="string" value="xkill"/>
       <property name="&lt;Primary&gt;&lt;Shift&gt;Escape" type="string" value="xfce4-taskmanager"/>
-      <property name="&lt;Super&gt;Return" type="string" value="xfce4-terminal" editable="true"/>
-      <property name="&lt;Super&gt;space" type="string" value="xfce4-appfinder" editable="true"/>
-      <property name="&lt;Super&gt;l" type="string" value="xflock4" editable="true"/>
+      <property name="&lt;Super&gt;Return" type="string" value="xfce4-terminal"/>
+      <property name="&lt;Super&gt;space" type="string" value="xfce4-appfinder"/>
+      <property name="&lt;Super&gt;l" type="string" value="xflock4"/>
       <property name="&lt;Super&gt;r" type="string" value="xfce4-appfinder -c">
         <property name="startup-notify" type="bool" value="true"/>
       </property>

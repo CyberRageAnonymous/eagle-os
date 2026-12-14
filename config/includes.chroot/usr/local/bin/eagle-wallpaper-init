@@ -1,0 +1,67 @@
+#!/bin/bash
+# eagle-wallpaper-init - seed Eagle OS wallpaper settings for the current
+# X11 outputs and workspaces.  Safe to run repeatedly: existing properties
+# (including a user's own wallpaper choice) are never overwritten.
+set -u
+
+WALLPAPER=/usr/share/backgrounds/eagle/eagle-wallpaper.png
+CHANNEL=xfce4-desktop
+log() { printf '[eagle-wallpaper] %s\n' "$*" >&2; }
+
+[ -r "$WALLPAPER" ] || { log "missing $WALLPAPER"; exit 0; }
+# This seeder drives X11 outputs with xrandr; under Wayland leave the
+# connector-specific keys to xfdesktop instead of guessing "screen".
+[ "${XDG_SESSION_TYPE:-}" = "wayland" ] && exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+command -v xrandr >/dev/null 2>&1 || exit 0
+
+# xfconfd is normally already running by the time the desktop client starts.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if xfconf-query -c "$CHANNEL" -l >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.1
+done
+props=$(xfconf-query -c "$CHANNEL" -l 2>/dev/null) || exit 0
+
+workspaces=$(xfconf-query -c xfwm4 -p /general/workspace_count -v 2>/dev/null || true)
+case "$workspaces" in
+    ''|*[!0-9]*) workspaces=4 ;;
+esac
+[ "$workspaces" -ge 1 ] || workspaces=1
+[ "$workspaces" -le 12 ] || workspaces=12
+
+outputs=$(xrandr --query 2>/dev/null | awk '$2 == "connected" { print $1 }')
+if [ -z "$outputs" ]; then
+    outputs=screen
+fi
+
+nlprops="
+$props
+"
+for output in $outputs; do
+    case "$output" in
+        *[!A-Za-z0-9_.-]*|'') continue ;;
+    esac
+    prefix="/backdrop/screen0/monitor${output}"
+    ws=0
+    while [ "$ws" -lt "$workspaces" ]; do
+        base="$prefix/workspace$ws"
+        case "$nlprops" in
+            *"$base/last-image"*|*"$base/image-style"*) ;;
+            *)
+                if xfconf-query -c "$CHANNEL" -p "$base/last-image" -n -t string -s "$WALLPAPER" >/dev/null 2>&1; then
+                    log "seeded $base"
+                fi
+                ;;
+        esac
+        ws=$((ws + 1))
+    done
+done
+
+# Do not let a future xfdesktop migration reset the seeded values.
+case "$nlprops" in
+    *"/last-settings-migration-version"*) ;;
+    *) xfconf-query -c "$CHANNEL" -p /last-settings-migration-version -n -t uint -s 1 >/dev/null 2>&1 || true ;;
+esac
+exit 0

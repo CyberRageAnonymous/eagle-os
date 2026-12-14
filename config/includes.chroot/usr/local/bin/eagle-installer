@@ -432,16 +432,22 @@ ensure_kernel() {
 
 mount_pseudo() {
     local dir
-    for dir in dev proc sys run; do
+    for dir in dev proc sys; do
         mkdir -p "$TARGET/$dir"
         mount --rbind "/$dir" "$TARGET/$dir"
     done
-    for dir in dev proc sys run; do
+    for dir in dev proc sys; do
         mount --make-rslave "$TARGET/$dir" || true
     done
+    # Give the target a private, empty /run.  Bind-mounting the live /run
+    # would expose the live session's systemd, D-Bus and machine-id to chroot
+    # package scripts, and writes from inside the chroot would corrupt the
+    # running live system.
+    mkdir -p "$TARGET/run"
+    mount -t tmpfs -o mode=0755,size=64m tmpfs "$TARGET/run"
     # /etc/resolv.conf is often a symlink into /run on NetworkManager
-    # systems.  Copying through it would write into the running live system
-    # because /run is bind-mounted, so replace the link with a real file.
+    # systems.  Replace the link with a real file so DNS works inside the
+    # chroot and the target keeps a usable configuration.
     rm -f "$TARGET/etc/resolv.conf"
     cp -f /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
 }
@@ -713,18 +719,31 @@ configure_grub_defaults() {
 install_bootloader() {
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
-        if [ -e "$TARGET/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
-            if ! yesno "Boot loader" "An existing fallback boot loader (EFI/BOOT/BOOTX64.EFI) will be replaced.
-This can affect another operating system that relies on it. Continue?"; then
-                fail "Installation stopped before the boot loader was changed."
-            fi
-        fi
+        # Partition mode asks for this confirmation before anything is
+        # formatted; whole-disk mode creates a fresh ESP.  Never prompt after
+        # the user's disk has already been overwritten.
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
             --bootloader-id=eagle-os --removable
     else
         run_target grub-install --target=i386-pc "$DISK"
     fi
     run_target update-grub
+}
+
+install_policy_rc_d() {
+    # Package maintainer scripts must not talk to the running live system's
+    # systemd through the bind-mounted /run during the chroot cleanup.
+    cat > "$TARGET/usr/sbin/policy-rc.d" <<'EOF'
+#!/bin/sh
+exit 101
+EOF
+    chmod 0755 "$TARGET/usr/sbin/policy-rc.d"
+    log "installed temporary policy-rc.d for chroot package operations"
+}
+
+remove_policy_rc_d() {
+    rm -f "$TARGET/usr/sbin/policy-rc.d"
+    log "removed temporary policy-rc.d"
 }
 
 sanitize_live_artifacts() {
@@ -734,7 +753,12 @@ sanitize_live_artifacts() {
     rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/eagle-live"
     rm -rf "$TARGET/var/lib/live" "$TARGET/etc/live" "$TARGET/lib/live" \
         "$TARGET/usr/lib/live"
+    # Leave an empty machine-id; systemd generates a fresh one on the first
+    # real boot.  Running systemd-machine-id-setup here would copy the live
+    # session's /run/machine-id through the bind-mounted /run.
     rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id"
+    : > "$TARGET/etc/machine-id"
+    chmod 0444 "$TARGET/etc/machine-id"
 
     # Boot-menu installer and welcome helpers are live-only.
     rm -f "$TARGET/usr/local/bin/eagle-installer" \
@@ -768,8 +792,7 @@ sanitize_live_artifacts() {
     rm -f "$TARGET"/etc/apt/sources.list.d/kali*
     rm -f "$TARGET"/etc/apt/preferences.d/kali*
 
-    run_target_optional systemd-machine-id-setup
-    log "removed live-only launchers, sudo rules, autologin and machine-id"
+    log "removed live-only launchers, sudo rules and autologin; reset machine-id"
 }
 
 purge_live_packages() {
@@ -826,6 +849,7 @@ regenerate_initramfs() {
 }
 
 finalize_target() {
+    install_policy_rc_d
     sanitize_live_artifacts
     apply_hostname
     # Remove the installer launcher before the user is created, so that
@@ -838,6 +862,7 @@ finalize_target() {
     regenerate_initramfs
     install_bootloader
     run_target_optional systemctl enable NetworkManager
+    remove_policy_rc_d
     log "target configuration finished"
 }
 
@@ -956,6 +981,14 @@ This machine booted in UEFI mode, so this is the recommended choice." || rc=$?
                             exit 0
                         fi
                     done
+                    # This ESP is preserved, so explain the fallback loader
+                    # replacement before anything is formatted or copied.
+                    if ! yesno "Boot loader" "Eagle OS will install its fallback boot loader at
+EFI/BOOT/BOOTX64.EFI on $ESP_PART.  An existing loader with that
+name will be replaced, which can affect another operating system.
+Continue?"; then
+                        exit 0
+                    fi
                 fi
                 ;;
             1)

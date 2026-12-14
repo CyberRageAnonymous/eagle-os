@@ -50,6 +50,13 @@ ethtool
 # --- Logitech Unifying receivers ---
 solaar
 
+# --- Virtual machine integration (input, clipboard, resize, host agent) ---
+# Both are inert on bare metal.  spice-vdagent gives SPICE/VNC guests
+# automatic resolution changes and clipboard sharing; qemu-guest-agent lets
+# the host query and shut down the guest cleanly.
+spice-vdagent
+qemu-guest-agent
+
 # --- Firmware (non-free-firmware) ---
 firmware-mediatek
 firmware-qcom-soc

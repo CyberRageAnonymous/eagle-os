@@ -304,4 +304,19 @@ if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
     fi
 fi
 
+# xfdesktop 4.20 runs its legacy wallpaper migration before the window manager
+# has published workspaces, which loses the defaults.  The session wrapper
+# seeds the real connector/workspace keys first; fail the build if that wiring
+# is ever dropped or a legacy monitorN default sneaks back in.
+SESSION_XML="$WORK/config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml"
+DESKTOP_XML="$WORK/config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+if [ -x "$WORK/config/includes.chroot/usr/local/bin/eagle-xfdesktop" ] &&
+    grep -q 'last-settings-migration-version' "$DESKTOP_XML" 2>/dev/null &&
+    ! grep -q 'monitor0' "$DESKTOP_XML" 2>/dev/null &&
+    grep -q '/usr/local/bin/eagle-xfdesktop' "$SESSION_XML" 2>/dev/null; then
+    log "OK: Xfce wallpaper is seeded before xfdesktop starts"
+else
+    die "Xfce wallpaper seeding is not wired up correctly"
+fi
+
 log "Done."

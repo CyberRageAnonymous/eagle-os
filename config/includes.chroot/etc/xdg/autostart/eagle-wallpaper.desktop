@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Eagle OS wallpaper
+Comment=Apply the default wallpaper to outputs added after login
+Exec=/usr/local/bin/eagle-wallpaper-init
+Terminal=false
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

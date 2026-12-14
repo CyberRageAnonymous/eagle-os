@@ -31,6 +31,6 @@
     <property name="cycle_workspaces" type="bool" value="false"/>
     <property name="cycle_to_all" type="bool" value="true"/>
     <property name="cycle_hidden" type="bool" value="true"/>
-    <property name="placement_mode" type="int" value="0"/>
+    <property name="placement_mode" type="string" value="center"/>
   </property>
 </channel>

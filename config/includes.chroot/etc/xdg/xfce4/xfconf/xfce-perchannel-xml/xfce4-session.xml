@@ -32,8 +32,11 @@
       </property>
       <property name="Client3_Priority" type="int" value="30"/>
       <property name="Client3_PerScreen" type="bool" value="false"/>
+      <!-- Run xfdesktop through a wrapper that seeds the per-output wallpaper
+           keys first.  xfdesktop's own 4.20 migration runs too early to see
+           workspaces and leaves the desktop blank. -->
       <property name="Client4_Command" type="array">
-        <value type="string" value="xfdesktop"/>
+        <value type="string" value="/usr/local/bin/eagle-xfdesktop"/>
       </property>
       <property name="Client4_Priority" type="int" value="35"/>
       <property name="Client4_PerScreen" type="bool" value="false"/>
@@ -58,7 +61,7 @@
       <property name="Client2_Priority" type="int" value="15"/>
       <property name="Client2_PerScreen" type="bool" value="false"/>
       <property name="Client3_Command" type="array">
-        <value type="string" value="xfdesktop"/>
+        <value type="string" value="/usr/local/bin/eagle-xfdesktop"/>
       </property>
       <property name="Client3_Priority" type="int" value="15"/>
       <property name="Client3_PerScreen" type="bool" value="false"/>
