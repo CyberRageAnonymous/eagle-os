@@ -20,12 +20,14 @@ with as little as 2 GB of RAM (4 GB recommended).
 - **Custom kernel with input/USB fix.** Linux 6.12.121-eagle, built from
   kernel.org sources with a Debian-derived configuration plus
   `config/kernel/fragment.config`. The build enforces the x86-64
-  baseline instruction set (`-march=x86-64 -mtune=generic`) for both the
-  kernel and its compressed boot stub, selects `DEBUG_INFO_NONE`, and
-  verifies at build time that USB host controllers, USB HID, PS/2
-  mouse and touchpad drivers, and I2C HID are built in - a kernel that
-  cannot see a keyboard, mouse, touchpad, or the live USB stick itself
-  must fail the build rather than ship.
+  baseline instruction set (`-march=x86-64 -mtune=generic`) for the
+  kernel, its compressed boot stub and the UEFI EFI stub, selects
+  `DEBUG_INFO_NONE`, and disassembles the compiled early-boot objects,
+  failing if any BMI/ADX instruction remains. It also verifies at build
+  time that USB host controllers, USB HID, PS/2 mouse and touchpad
+  drivers, and I2C HID are built in - a kernel that cannot see a
+  keyboard, mouse, touchpad, or the live USB stick itself must fail the
+  build rather than ship.
 - **XFCE polish.** XFCE 4 with LightDM, Arc Dark / Papirus Dark,
   PipeWire, Firefox ESR, a preconfigured panel with the Whisker menu,
   Super-key shortcuts, a configured terminal palette, and JetBrains

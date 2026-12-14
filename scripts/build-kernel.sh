@@ -26,7 +26,7 @@ log()  { printf '\033[1;33m[kernel]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;35m[kernel:warn]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[kernel:error]\033[0m %s\n' "$*" >&2; exit 1; }
 
-for tool in curl tar xz sha256sum make dpkg-deb; do
+for tool in curl tar xz sha256sum make dpkg-deb objdump; do
     command -v "$tool" >/dev/null 2>&1 || die "required tool missing: $tool"
 done
 
@@ -68,16 +68,23 @@ fi
 cd "$SRC"
 
 # Ubuntu 25.10's GCC 15 defaults to x86-64-v3.  CONFIG_GENERIC_CPU only adds
-# -mtune=generic, and the compressed boot stub resets KBUILD_CFLAGS without
-# inheriting the architecture choice, so the stub used BMI1 and triple-faulted
-# on baseline x86-64 CPUs (and on QEMU's qemu64).  Force the portable ISA for
-# both the main kernel and the decompressor.
+# -mtune=generic, and both early-boot makefiles reset or discard KBUILD_CFLAGS
+# without inheriting KCFLAGS, so the compressed boot stub and the EFI stub used
+# BMI1/BMI2 and crashed on baseline x86-64 CPUs (and on QEMU's qemu64).
+# Force the portable ISA for the main kernel (KCFLAGS), the decompressor, and
+# the UEFI EFI stub (whose x86 Makefile deliberately ignores KCFLAGS).
 if ! grep -q -- '-march=x86-64' arch/x86/boot/compressed/Makefile; then
     sed -i '/^KBUILD_CFLAGS := -m/a KBUILD_CFLAGS += -march=x86-64 -mtune=generic' \
         arch/x86/boot/compressed/Makefile
 fi
 grep -q -- '-march=x86-64' arch/x86/boot/compressed/Makefile \
     || die "could not force the baseline ISA in the compressed boot stub"
+if ! grep -q -- '-march=x86-64' drivers/firmware/efi/libstub/Makefile; then
+    sed -i '/^cflags-\$(CONFIG_X86_64)[[:space:]]*:= -mcmodel=small/a cflags-$(CONFIG_X86_64)\t+= -march=x86-64 -mtune=generic' \
+        drivers/firmware/efi/libstub/Makefile
+fi
+grep -q -- '-march=x86-64' drivers/firmware/efi/libstub/Makefile \
+    || die "could not force the baseline ISA in the EFI stub"
 export KCFLAGS="${KCFLAGS:-} -march=x86-64 -mtune=generic"
 log "Forcing x86-64 baseline code generation for portable boot"
 
@@ -270,6 +277,30 @@ grep -E '^(CONFIG_LOCALVERSION|CONFIG_LOCALVERSION_AUTO|CONFIG_MODULE_SIG|CONFIG
 # ---------------------------------------------------------------------------
 log "Building kernel with $JOBS parallel jobs"
 make -j"$JOBS" ARCH=x86_64 bindeb-pkg KDEB_PKGVERSION="$PKGVER"
+
+# The compiler can still be configured with an x86-64-v3 default (Ubuntu 25.10
+# GCC 15 is), and both early-boot makefiles drop KBUILD_CFLAGS/KCFLAGS.  Fail
+# loudly rather than shipping a UEFI image that faults before the kernel banner
+# on baseline x86-64 CPUs.  Only the decompressor and EFI stub are checked
+# here: runtime-dispatched kernel code (for example zstd's *_bmi2 functions)
+# is allowed to contain BMI instructions.
+log "Checking early-boot objects for unsupported x86-64-v3 instructions"
+early_objects=()
+for dir in arch/x86/boot/compressed drivers/firmware/efi/libstub; do
+    mapfile -d '' -t found < <(find "$dir" -maxdepth 1 -name '*.o' ! -name 'piggy.o' -print0 2>/dev/null)
+    [ "${#found[@]}" -gt 0 ] || die "no compiled objects found in $dir; cannot verify the baseline ISA"
+    early_objects+=("${found[@]}")
+done
+disasm="$WORK/early-boot-disassembly.txt"
+objdump -d "${early_objects[@]}" >"$disasm" 2>/dev/null \
+    || die "objdump failed on the early-boot objects; cannot verify the baseline ISA"
+bmi_hits="$(grep -E '[[:space:]](shrx|shlx|sarx|rorx|andn|bzhi|mulx|pdep|pext)[[:space:]]' "$disasm" || true)"
+rm -f "$disasm"
+if [ -n "$bmi_hits" ]; then
+    printf '%s\n' "$bmi_hits" | head -n 20 >&2
+    die "early-boot code contains BMI/ADX instructions; baseline x86-64 boot would fail"
+fi
+log "OK: early-boot code targets baseline x86-64"
 
 log "Collecting packages"
 found=0

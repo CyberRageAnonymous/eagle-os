@@ -54,13 +54,18 @@ enforcement off, no trusted keys, debug info off, `WERROR` off). The final
 config is saved as `out/kernel/config-<VERSION>-eagle` and a manifest as
 `out/kernel/kernel-build-info.txt`.
 
-The script also forces `-march=x86-64 -mtune=generic` for both the main kernel
-and the compressed boot stub. This keeps the image bootable on baseline
-x86-64 CPUs even when the build host's GCC defaults to x86-64-v3 (as Ubuntu
-25.10's GCC 15 does); without it the decompressor can use BMI1/BMI2 and
-triple-fault on older laptops. The baseline ISA is enforced, not merely
-requested: the script patches the compressed stub Makefile, exports the
-flags for the main build, and fails if the patch did not take.
+The script also forces `-march=x86-64 -mtune=generic` for the main kernel,
+the compressed boot stub and the UEFI EFI stub. This keeps the image bootable
+on baseline x86-64 CPUs even when the build host's GCC defaults to x86-64-v3
+(as Ubuntu 25.10's GCC 15 does); without it the decompressor or EFI stub can
+use BMI1/BMI2 and fault on older laptops, before the kernel banner appears.
+The baseline ISA is enforced, not merely requested: the script patches both
+early-boot Makefiles (the x86 EFI-stub Makefile deliberately discards
+`KBUILD_CFLAGS`, so it needs its own `cflags-y` line), exports the flags for
+the main build, and fails if either patch did not take. After the packages
+are built it disassembles the compiled decompressor and EFI-stub objects and
+fails if any BMI/ADX instruction is present; runtime-dispatched main-kernel
+functions such as zstd's `*_bmi2` are not part of that check.
 
 After `olddefconfig` the script applies a hard safety net and runs
 `olddefconfig` again: module signature enforcement is disabled (the lockdown

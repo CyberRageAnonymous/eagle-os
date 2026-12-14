@@ -143,11 +143,14 @@ builds in squashfs/overlayfs, EFI, virtio, storage, USB, graphics, sound and
 networking options. The `-eagle` suffix in the image package name is what the
 ISO builder later looks for.
 
-The build forces `-march=x86-64 -mtune=generic` for the main kernel and the
-compressed boot stub. `CONFIG_GENERIC_CPU` only supplies `-mtune=generic`, so
+The build forces `-march=x86-64 -mtune=generic` for the main kernel, the
+compressed boot stub and the UEFI EFI stub. `CONFIG_GENERIC_CPU` only supplies
+`-mtune=generic`, and the x86 early-boot Makefiles replace `KBUILD_CFLAGS`, so
 on distributions whose GCC defaults to x86-64-v3 (for example Ubuntu 25.10)
-the decompressor would otherwise contain BMI1/BMI2 instructions and triple
-fault on baseline x86-64 laptops.
+the decompressor or EFI stub would otherwise contain BMI1/BMI2 instructions
+and fault on baseline x86-64 laptops. The script patches both early-boot
+Makefiles and then disassembles the compiled decompressor and EFI-stub objects,
+failing the build if any BMI/ADX instruction remains.
 
 Staging into the ISO is selective: `config/live-build/build.sh` copies only
 `linux-image-<version>-eagle_*.deb` into `config/packages.chroot`. The debug,

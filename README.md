@@ -73,7 +73,7 @@ Full instructions: [Usage guide](docs/USAGE.md),
 | Area | What is included |
 | --- | --- |
 | Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR |
-| Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA and built-in USB/HID/PS/2/I2C input enforced at build time |
+| Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
 | Installer | Guided terminal installer: whole-disk or existing-partition, UEFI or BIOS GRUB, `ext4`/`btrfs`, user creation, live-state cleanup |
 | Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source |
 | Low RAM | zram compressed swap, `earlyoom`, TLP, small volatile journal, trimmed background services; usable at 2 GB, better at 4 GB |
