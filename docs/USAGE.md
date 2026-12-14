@@ -23,7 +23,7 @@ recovering from common problems. Build instructions are in
 | Secure Boot | Must be **disabled** in firmware (see below) |
 | RAM | 2 GB minimum; 4 GB recommended |
 | USB stick | 8 GB or larger; a good USB 3 stick is strongly recommended |
-| Disk (for installation) | Several GB of free space on the target disk |
+| Disk (for installation) | At least 10 GiB for existing-partition mode; a whole disk for erase mode |
 | Network | Optional for the live session; needed for updates after installation |
 
 Live-media write speed matters on a 2 GB machine: the live system runs
@@ -266,12 +266,17 @@ the running live medium. The steps, in order, are:
 3. **Installation mode.** Choose either:
    - **Erase the whole disk and install Eagle OS**, or
    - **Use an existing partition as /**. Select the root partition when
-     asked; its contents will be erased.
+     asked; its contents will be erased. The partition must be at least
+     10 GiB and must not be an EFI, BIOS boot, Microsoft reserved or swap
+     partition.
 4. **Boot mode (UEFI machines).** The installer recommends UEFI boot.
    - Erase mode: a new 512 MB EFI system partition is created
      automatically on the selected disk.
    - Partition mode: enter an existing `vfat` EFI system partition on the
-     selected disk (a candidate is pre-filled).
+     selected disk (a candidate is pre-filled). Because that partition is
+     kept, the installer asks before replacing its fallback boot loader
+     (`EFI/BOOT/BOOTX64.EFI`) - that file may belong to another operating
+     system.
    Choosing BIOS boot instead is possible, but the installer warns that a
    UEFI-only machine may refuse to start the result.
 
@@ -301,11 +306,13 @@ the running live medium. The steps, in order, are:
    Leave the machine alone until it finishes.
 10. **Boot loader and cleanup.** The installer writes `/etc/fstab` by
     UUID, sets the hostname and creates your account, removes live-only
-    state (the passwordless sudo rule, live autologin, live machine-id,
+    state (the passwordless sudo rule, live autologin, the live machine-id
+    is reset to an empty file so the installed system generates its own,
     console autologin drop-ins, live-tools, live-boot and live-config; the
     live `user` account is always removed), regenerates the initramfs and
-    verifies that it contains no live-boot components, then installs GRUB
-    for BIOS or UEFI.
+    verifies that it contains no live-boot components, then installs GRUB.
+    On UEFI it writes the removable fallback loader and, when the firmware
+    permits it, adds an `Eagle OS` NVRAM boot entry.
 11. **Reboot.** The installer asks whether to reboot now. Remove the USB
     stick before or during the reboot so the firmware boots from the
     disk you installed to.
