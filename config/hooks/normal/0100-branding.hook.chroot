@@ -150,6 +150,26 @@ if [ ! -f "$GRUB_THEME_DIR/background.png" ] && [ -f "$WALLPAPER" ]; then
     cp -f "$WALLPAPER" "$GRUB_THEME_DIR/background.png" || true
 fi
 
+# Debian's grub-mkconfig loads every *.pf2 stored beside theme.txt.  Generate
+# the exact font names and sizes theme.txt references, so the installed menu
+# renders as designed instead of silently falling back to the default font.
+if command -v grub-mkfont >/dev/null 2>&1; then
+    while IFS=: read -r face fontname size file; do
+        ttf="/usr/share/fonts/truetype/dejavu/$face"
+        [ -f "$ttf" ] || continue
+        grub-mkfont --name="$fontname" --size="$size" \
+            -o "$GRUB_THEME_DIR/$file" "$ttf" >/dev/null 2>&1 ||
+            log "warning: could not generate GRUB font $file"
+    done <<'EOF'
+DejaVuSans.ttf:DejaVu Sans Regular 13:13:DejaVuSans13.pf2
+DejaVuSans.ttf:DejaVu Sans Regular 14:14:DejaVuSans14.pf2
+DejaVuSans.ttf:DejaVu Sans Regular 18:18:DejaVuSans18.pf2
+DejaVuSans-Bold.ttf:DejaVu Sans Bold 18:18:DejaVuSans-Bold18.pf2
+DejaVuSans-Bold.ttf:DejaVu Sans Bold 40:40:DejaVuSans-Bold40.pf2
+EOF
+    log "generated the GRUB theme fonts"
+fi
+
 GRUB_CMDLINE_LINUX_VALUE=""
 if [ -f /etc/default/grub ]; then
     GRUB_CMDLINE_LINUX_VALUE=$(sed -n 's/^GRUB_CMDLINE_LINUX="\(.*\)"$/\1/p' /etc/default/grub | head -n 1)

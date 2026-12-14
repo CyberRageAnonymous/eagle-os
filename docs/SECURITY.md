@@ -50,7 +50,7 @@ The authoritative package list is
 | root account | password locked, home `0700` | `sudo passwd -S root`, `ls -ld /root` |
 | SSH server | not installed | `ss -ltnp \| grep :22` |
 | auditd | enabled when installed | `systemctl status auditd` |
-| Password quality | `pwquality` minimum length 12 when the PAM module is installed | `sudo cat /etc/security/pwquality.conf` |
+| Password quality | `libpam-pwquality` enforces at least 12 characters, three character classes, and no run of four identical characters | `sudo cat /etc/security/pwquality.conf` |
 
 ### Kernel and network hardening
 

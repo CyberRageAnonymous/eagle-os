@@ -268,9 +268,10 @@ the running live medium. The steps, in order, are:
    - **Use an existing partition as /**. Select the root partition when
      asked; its contents will be erased.
 4. **Boot mode (UEFI machines).** The installer recommends UEFI boot.
-   - Erase mode: answer yes to create a new 512 MB EFI system partition.
-   - Partition mode: answer yes and enter an existing `vfat` EFI system
-     partition on the selected disk (a candidate is pre-filled).
+   - Erase mode: a new 512 MB EFI system partition is created
+     automatically on the selected disk.
+   - Partition mode: enter an existing `vfat` EFI system partition on the
+     selected disk (a candidate is pre-filled).
    Choosing BIOS boot instead is possible, but the installer warns that a
    UEFI-only machine may refuse to start the result.
 
