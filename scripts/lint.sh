@@ -189,7 +189,27 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 9. Result
+# 9. Kernel build guards
+# ---------------------------------------------------------------------------
+if [ -r scripts/early-boot-isa-check.awk ]; then
+    ok "early-boot ISA filter is present"
+else
+    bad "early-boot ISA filter is missing"
+fi
+if grep -q 'early-boot-isa-check.awk' scripts/build-kernel.sh; then
+    ok "kernel build uses the early-boot ISA filter"
+else
+    bad "kernel build does not use the early-boot ISA filter"
+fi
+if bash scripts/test-early-boot-isa.sh >/tmp/lint-early-isa.log 2>&1; then
+    ok "early-boot ISA filter regression tests"
+else
+    bad "early-boot ISA filter regression tests failed"
+    tail -n 20 /tmp/lint-early-isa.log || true
+fi
+
+# ---------------------------------------------------------------------------
+# 10. Result
 # ---------------------------------------------------------------------------
 if [ "$fail" -ne 0 ]; then
     printf '\033[1;31m[FAILED]\033[0m lint found problems\n'

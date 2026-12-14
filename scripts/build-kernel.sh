@@ -278,12 +278,15 @@ grep -E '^(CONFIG_LOCALVERSION|CONFIG_LOCALVERSION_AUTO|CONFIG_MODULE_SIG|CONFIG
 log "Building kernel with $JOBS parallel jobs"
 make -j"$JOBS" ARCH=x86_64 bindeb-pkg KDEB_PKGVERSION="$PKGVER"
 
-# The compiler can still be configured with an x86-64-v3 default (Ubuntu 25.10
-# GCC 15 is), and both early-boot makefiles drop KBUILD_CFLAGS/KCFLAGS.  Fail
+# A compiler can still be configured with an x86-64-v3 default (Ubuntu 25.10's
+# GCC 15 was), and both early-boot makefiles drop KBUILD_CFLAGS/KCFLAGS.  Fail
 # loudly rather than shipping a UEFI image that faults before the kernel banner
-# on baseline x86-64 CPUs.  Only the decompressor and EFI stub are checked
-# here: runtime-dispatched kernel code (for example zstd's *_bmi2 functions)
-# is allowed to contain BMI instructions.
+# on baseline x86-64 CPUs.  Only the decompressor and EFI stub are checked here.
+#
+# zstd ships runtime-dispatched *_bmi2 functions built with
+# __attribute__((target("bmi2"))) and selected through ZSTD_cpuSupportsBmi2(),
+# so BMI instructions inside those functions are safe and expected.  Every
+# other early-boot function must stay baseline.
 log "Checking early-boot objects for unsupported x86-64-v3 instructions"
 early_objects=()
 for dir in arch/x86/boot/compressed drivers/firmware/efi/libstub; do
@@ -294,7 +297,9 @@ done
 disasm="$WORK/early-boot-disassembly.txt"
 objdump -d "${early_objects[@]}" >"$disasm" 2>/dev/null \
     || die "objdump failed on the early-boot objects; cannot verify the baseline ISA"
-bmi_hits="$(grep -E '[[:space:]](shrx|shlx|sarx|rorx|andn|bzhi|mulx|pdep|pext)[[:space:]]' "$disasm" || true)"
+isa_filter="$ROOT/scripts/early-boot-isa-check.awk"
+[ -r "$isa_filter" ] || die "missing early-boot ISA filter: $isa_filter"
+bmi_hits="$(awk -f "$isa_filter" "$disasm")"
 rm -f "$disasm"
 if [ -n "$bmi_hits" ]; then
     printf '%s\n' "$bmi_hits" | head -n 20 >&2
