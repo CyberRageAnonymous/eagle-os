@@ -160,6 +160,8 @@ devices_menu() {
         [ "$type" = "disk" ] || continue
         case "$name" in
             /dev/loop*|/dev/zram*|/dev/sr*|/dev/ram*) continue ;;
+            # eMMC hardware boot and RPMB areas are not user data disks.
+            /dev/mmcblk*boot*|/dev/mmcblk*rpmb) continue ;;
         esac
         # A disk that backs an active LVM/RAID/crypt stack is not a safe
         # install target: erasing it would destroy the holder's data.
@@ -757,7 +759,7 @@ sanitize_live_artifacts() {
     # the main LightDM file or in a drop-in.
     if [ -d "$TARGET/etc/lightdm" ]; then
         grep -rlZ 'autologin' "$TARGET/etc/lightdm" 2>/dev/null |
-            xargs -0 -r sed -i -E 's/^[[:space:]]*autologin/#autologin/'
+            xargs -0 -r sed -i -E 's/^[[:space:]]*autologin/#autologin/' || true
         log "disabled live autologin in /etc/lightdm"
     fi
 
@@ -809,8 +811,11 @@ regenerate_initramfs() {
         fi
         if listing=$(chroot "$TARGET" lsinitramfs \
             "/boot/initrd.img-$ver" 2>> "$LOG_FILE"); then
-            if printf '%s\n' "$listing" |
-                grep -qE '(^|/)(scripts/live|lib/live|usr/lib/live)(/|$)'; then
+            # Use a here-string, not a pipe: grep -q exits at the first match,
+            # and with pipefail a large pre-match listing can turn the pipeline
+            # into SIGPIPE (141), silently skipping this safety check.
+            if grep -qE '(^|/)(scripts/live|lib/live|usr/lib/live)(/|$)' \
+                <<< "$listing"; then
                 fail "The initramfs for kernel $ver still contains live-boot components."
             fi
         else
