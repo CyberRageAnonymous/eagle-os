@@ -1,0 +1,14 @@
+#!/bin/bash
+# eagle-welcome - short, non-blocking welcome message for the live session.
+set -u
+
+[ -d /run/live/medium ] || exit 0
+
+# Give the panel, notification daemon and network applet time to settle.
+sleep 4
+
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -i eagle-menu -a "Eagle OS" -t 12000 \
+        "Eagle OS 1.0 (Genesis) - live session" \
+        "Welcome. Open the eagle menu at the top-left. Install Eagle OS from the desktop icon when you are ready."
+fi

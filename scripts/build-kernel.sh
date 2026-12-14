@@ -98,8 +98,16 @@ if [ ! -s "$BASE" ]; then
             rm -rf "$WORK/debconfig"
             mkdir -p "$WORK/debconfig"
             dpkg-deb -x "$WORK/linux-config.deb" "$WORK/debconfig"
-            cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
-                | grep -E 'amd64' | grep -vE '_rt_' | sort -V | tail -n1 || true)"
+            # Prefer the generic amd64 config.  The linux-config package also
+            # ships cloud-amd64 (no USB/input stack) and RT configs; a naive
+            # sort picks cloud-amd64 because "cloud" sorts after "amd64".
+            cfg="$(find "$WORK/debconfig/usr/src" -type f \
+                -name 'config.amd64_none_amd64*' | sort -V | tail -n1 || true)"
+            if [ -z "$cfg" ]; then
+                cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
+                    | grep -E 'amd64' | grep -vE 'cloud|_rt_|debug' \
+                    | sort -V | tail -n1 || true)"
+            fi
             if [ -z "$cfg" ]; then
                 cfg="$(find "$WORK/debconfig/usr/src" -type f -name 'config*' \
                     | grep -E 'amd64' | sort -V | tail -n1 || true)"
@@ -173,7 +181,8 @@ make -s ARCH=x86_64 olddefconfig
 # -dbg package) enabled.  Select DEBUG_INFO_NONE explicitly and clear every
 # DWARF option.
 scripts/config --file .config \
-    --disable MODULE_SIG \
+    --enable MODULE_SIG \
+    --disable MODULE_SIG_FORCE \
     --disable MODULE_SIG_ALL \
     --set-str SYSTEM_TRUSTED_KEYS "" \
     --set-str SYSTEM_REVOCATION_KEYS "" \
@@ -191,6 +200,66 @@ make -s ARCH=x86_64 olddefconfig
 if grep -q '^CONFIG_DEBUG_INFO=y' .config; then
     die "debug info is still enabled after the safety net"
 fi
+
+# Hard safety net for input/USB.  A kernel that cannot see a USB mouse, a
+# PS/2 touchpad or a USB stick is not shippable.  USB_SUPPORT in particular
+# is a hidden gate: if it is missing, every CONFIG_USB_* line below it is
+# silently discarded by olddefconfig.
+input_required=(
+    USB_SUPPORT USB USB_XHCI_HCD USB_EHCI_HCD USB_OHCI_HCD USB_UHCI_HCD
+    USB_STORAGE USB_HID HID HID_GENERIC INPUT_EVDEV INPUT_MOUSE MOUSE_PS2
+    MOUSE_PS2_SYNAPTICS MOUSE_PS2_ELANTECH MOUSE_PS2_VMMOUSE
+    I2C_HID I2C_HID_ACPI
+)
+for sym in "${input_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required input/USB symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+log "OK: USB, HID, PS/2 and I2C input drivers are built in"
+
+# UEFI firmware support and the live-image filesystems.  These can be absent
+# from a minimal/cloud config while the kernel still compiles, which produces
+# an ISO that cannot hand off under OVMF or mount its squashfs root.
+firmware_required=(
+    EFI EFI_STUB EFI_PARTITION EFIVAR_FS FB_EFI FRAMEBUFFER_CONSOLE VT
+)
+for sym in "${firmware_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required UEFI/framebuffer symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+live_required=(SQUASHFS SQUASHFS_XZ OVERLAY_FS BLK_DEV_LOOP ISO9660_FS)
+for sym in "${live_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required live-image symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+log "OK: UEFI handoff, framebuffer console and live-image filesystems are built in"
+
+# AppArmor and the hardening options must survive olddefconfig as well.
+security_required=(
+    SECURITY SECURITY_APPARMOR SECURITY_YAMA SECURITY_LANDLOCK
+    HARDENED_USERCOPY FORTIFY_SOURCE STACKPROTECTOR_STRONG RANDOMIZE_BASE
+    STRICT_KERNEL_RWX STRICT_MODULE_RWX SLAB_FREELIST_RANDOM
+    SLAB_FREELIST_HARDENED SECCOMP SECCOMP_FILTER
+)
+for sym in "${security_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required hardening symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+# SECURITY_APPARMOR_BOOTPARAM_VALUE was removed in 6.12: AppArmor defaults to
+# enabled (apparmor_enabled = 1) and only needs to be present in the LSM list.
+if ! grep -qiE '^CONFIG_LSM="[^"]*apparmor' .config; then
+    die "AppArmor is missing from the CONFIG_LSM order"
+fi
+# SECURITY_LOCKDOWN_LSM selects MODULE_SIG, so signature support is built in.
+# Enforcement is what would block unsigned DKMS/out-of-tree modules.
+if grep -q '^CONFIG_MODULE_SIG_FORCE=y$' .config; then
+    die "MODULE_SIG_FORCE is enabled; unsigned out-of-tree modules would not load"
+fi
+log "OK: AppArmor and kernel hardening options are built in (module signing not enforced)"
 
 cp .config "$OUT/config-${VERSION}-eagle"
 log "Configuration origin: $CONFIG_ORIGIN"

@@ -2,7 +2,7 @@
 # eagle-installer - interactive disk installer for Eagle OS
 # Copies the running live system to a disk, then configures boot and users.
 
-set -euo pipefail
+set -Eeuo pipefail
 
 LOG_FILE="/var/log/eagle-installer.log"
 TARGET="/target"
@@ -16,6 +16,14 @@ FORMAT_ESP=0
 HOSTNAME_VALUE="eagle-os"
 KERNEL_VER=""
 INSTALL_USER=""
+USER_PASSWORD=""
+LIVE_USER=$(getent passwd 1000 2>/dev/null | cut -d: -f1 || true)
+if [ -z "$LIVE_USER" ] || [ "$LIVE_USER" = "root" ]; then
+    LIVE_USER="${SUDO_USER:-}"
+fi
+if ! [[ "$LIVE_USER" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+    LIVE_USER="user"
+fi
 
 export NCURSES_NO_UTF8_ACS=1
 
@@ -50,7 +58,6 @@ info() { whiptail --title "$1" --infobox "$2" 10 70; }
 inputbox() { whiptail --title "$1" --inputbox "$2" 0 0 "${3:-}" 3>&1 1>&2 2>&3; }
 passwordbox() { whiptail --title "$1" --passwordbox "$2" 0 0 3>&1 1>&2 2>&3; }
 yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
-yesno_defaultno() { whiptail --title "$1" --defaultno --yesno "$2" 20 78; }
 
 fail() {
     log "ERROR: $*"
@@ -104,6 +111,11 @@ part_name() {
 check_not_mounted() {
     local dev=$1 mounted
     [ -n "$dev" ] || return 0
+    if lsblk -no TYPE "$dev" 2>/dev/null |
+        grep -qE '^(lvm|raid[0-9]*|crypt|dm|mpath)$'; then
+        fail "$dev is in use by an LVM, RAID or dm-crypt holder.
+Deactivate it and run the installer again."
+    fi
     mounted=$(lsblk -no MOUNTPOINT "$dev" 2>/dev/null |
         sed '/^[[:space:]]*$/d' || true)
     if [ -n "$mounted" ]; then
@@ -142,14 +154,22 @@ check_bios_boot_partition() {
 }
 
 devices_menu() {
-    local line name desc
+    local name type desc
     local -a args=()
-    while IFS= read -r line; do
-        name=${line%% *}
-        desc=${line#* }
+    while read -r name type; do
+        [ "$type" = "disk" ] || continue
+        case "$name" in
+            /dev/loop*|/dev/zram*|/dev/sr*|/dev/ram*) continue ;;
+        esac
+        # A disk that backs an active LVM/RAID/crypt stack is not a safe
+        # install target: erasing it would destroy the holder's data.
+        if lsblk -no TYPE "$name" 2>/dev/null |
+            grep -qE '^(lvm|raid[0-9]*|crypt|dm|mpath)$'; then
+            continue
+        fi
+        desc=$(lsblk -dnro SIZE,MODEL,TRAN "$name" 2>/dev/null | tr -s ' ')
         args+=("$name" "$desc")
-    done < <(lsblk -dpno NAME,SIZE,MODEL,TRAN 2>/dev/null |
-        grep -E '^/dev/' | grep -vE '^/dev/(loop|zram|sr|ram)')
+    done < <(lsblk -dpno NAME,TYPE 2>/dev/null)
     if [ "${#args[@]}" -eq 0 ]; then
         return 1
     fi
@@ -203,13 +223,16 @@ $DISK") || return 1
 }
 
 choose_existing_esp() {
-    local name fstype esp esp_type parent default_esp=""
+    local name fstype parttype esp esp_type parent default_esp=""
     local -a candidates=()
-    while read -r name fstype; do
+    while read -r name fstype parttype; do
         [ "$fstype" = "vfat" ] || continue
+        [ "$parttype" = "EFI System" ] || continue
         [ "$name" != "$ROOT_PART" ] || continue
+        parent=$(lsblk -no PKNAME "$name" 2>/dev/null | head -n 1 || true)
+        [ "/dev/$parent" = "$DISK" ] || continue
         candidates+=("$name")
-    done < <(lsblk -rpno NAME,FSTYPE 2>/dev/null)
+    done < <(lsblk -rpno NAME,FSTYPE,PARTTYPENAME 2>/dev/null)
     if [ "${#candidates[@]}" -gt 0 ]; then
         default_esp=${candidates[0]}
     fi
@@ -223,6 +246,10 @@ choose_existing_esp() {
     esp_type=$(blkid -s TYPE -o value "$esp" 2>/dev/null || true)
     if [ "$esp_type" != "vfat" ]; then
         msg "Error" "$esp is not a vfat EFI system partition."
+        return 1
+    fi
+    if [ "$(lsblk -no PARTTYPENAME "$esp" 2>/dev/null | head -n 1 || true)" != "EFI System" ]; then
+        msg "Error" "$esp is not marked as an EFI System Partition (GPT type ef00)."
         return 1
     fi
     parent=$(lsblk -no PKNAME "$esp" 2>/dev/null | head -n 1 || true)
@@ -240,7 +267,7 @@ choose_existing_esp() {
 }
 
 partition_disk() {
-    local root_number=2
+    local root_number=2 i
     check_target_not_mounted
     info "Partitioning" "Creating a new partition table on $DISK..."
     sgdisk -Z "$DISK" >> "$LOG_FILE" 2>&1
@@ -259,12 +286,30 @@ partition_disk() {
     ROOT_PART=$(part_name "$DISK" "$root_number")
     partprobe "$DISK" >> "$LOG_FILE" 2>&1 || true
     udevadm settle >> "$LOG_FILE" 2>&1 || true
+    for i in {1..20}; do
+        if [ -b "$ROOT_PART" ] &&
+            { [ -z "$ESP_PART" ] || [ -b "$ESP_PART" ]; }; then
+            break
+        fi
+        sleep 0.5
+        udevadm settle >> "$LOG_FILE" 2>&1 || true
+    done
+    [ -b "$ROOT_PART" ] || fail "Partition $ROOT_PART did not appear after repartitioning."
+    if [ -n "$ESP_PART" ] && [ ! -b "$ESP_PART" ]; then
+        fail "Partition $ESP_PART did not appear after repartitioning."
+    fi
     log "created partitions: root=$ROOT_PART esp=${ESP_PART:-none}"
 }
 
 format_root() {
     check_target_not_mounted
     info "Formatting" "Formatting $ROOT_PART as $ROOT_FS..."
+    if command -v wipefs >/dev/null 2>&1; then
+        wipefs -a "$ROOT_PART" >> "$LOG_FILE" 2>&1 || true
+        if [ -n "$ESP_PART" ] && [ "$FORMAT_ESP" -eq 1 ]; then
+            wipefs -a "$ESP_PART" >> "$LOG_FILE" 2>&1 || true
+        fi
+    fi
     if [ "$ROOT_FS" = "btrfs" ]; then
         if ! command -v mkfs.btrfs >/dev/null 2>&1; then
             fail "btrfs tools are not available."
@@ -309,24 +354,37 @@ copy_system() {
     if [ "$rc" -eq 24 ]; then
         log "rsync reported vanished source files (exit 24); continuing"
     fi
+    # rsync excludes the directories themselves, so recreate the standard
+    # writable/scratch directories the chroot needs during configuration.
+    install -d -m 1777 "$TARGET/tmp"
+    install -d -m 0755 "$TARGET/mnt" "$TARGET/media" \
+        "$TARGET/var/cache/apt/archives/partial"
 }
 
 ensure_kernel() {
-    local file source_kernel="" source_initrd=""
-    local -a modules=()
+    local file ver source_kernel="" source_initrd=""
+    local -a versions=()
 
+    # Prefer a kernel that exists in both /boot and /lib/modules in the
+    # target.  The first /lib/modules entry is arbitrary glob order and can
+    # be a stale directory that does not match /boot.
+    for file in "$TARGET"/boot/vmlinuz-*; do
+        [ -e "$file" ] || continue
+        ver=${file##*/vmlinuz-}
+        if [ -d "$TARGET/lib/modules/$ver" ] && [ -z "$KERNEL_VER" ]; then
+            KERNEL_VER=$ver
+        fi
+    done
     for file in "$TARGET"/lib/modules/*; do
         [ -d "$file" ] || continue
-        modules+=("$(basename "$file")")
+        versions+=("$(basename "$file")")
     done
-    if [ "${#modules[@]}" -gt 0 ]; then
-        KERNEL_VER=${modules[0]}
-    fi
     if [ -z "$KERNEL_VER" ]; then
-        for file in "$TARGET"/boot/vmlinuz-*; do
-            [ -e "$file" ] || continue
-            KERNEL_VER=${file##*/vmlinuz-}
-        done
+        if [ "${#versions[@]}" -eq 1 ]; then
+            KERNEL_VER=${versions[0]}
+        elif [ "${#versions[@]}" -gt 1 ]; then
+            fail "Multiple kernel versions were found in the target and none matches /boot."
+        fi
     fi
     if [ -z "$KERNEL_VER" ]; then
         KERNEL_VER=$(uname -r)
@@ -357,13 +415,17 @@ ensure_kernel() {
         log "installed /boot/vmlinuz-$KERNEL_VER from $source_kernel"
     fi
 
+    # This is a temporary fallback: the live initramfs is always replaced by a
+    # freshly generated one in regenerate_initramfs before the boot loader is
+    # installed.
     if [ ! -e "$TARGET/boot/initrd.img-$KERNEL_VER" ] && [ -n "$source_initrd" ]; then
         if cp -a "$source_initrd" "$TARGET/boot/initrd.img-$KERNEL_VER"; then
-            log "installed /boot/initrd.img-$KERNEL_VER from $source_initrd"
+            log "staged /boot/initrd.img-$KERNEL_VER from $source_initrd"
         else
-            log "Warning: could not copy the initramfs from $source_initrd"
+            log "Warning: could not stage the initramfs from $source_initrd"
         fi
     fi
+    log "target kernel version: $KERNEL_VER"
 }
 
 mount_pseudo() {
@@ -375,6 +437,10 @@ mount_pseudo() {
     for dir in dev proc sys run; do
         mount --make-rslave "$TARGET/$dir" || true
     done
+    # /etc/resolv.conf is often a symlink into /run on NetworkManager
+    # systems.  Copying through it would write into the running live system
+    # because /run is bind-mounted, so replace the link with a real file.
+    rm -f "$TARGET/etc/resolv.conf"
     cp -f /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
 }
 
@@ -410,21 +476,32 @@ write_fstab() {
         printf '# <file system> <mount point> <type> <options> <dump> <pass>\n'
         printf 'UUID=%s / %s defaults,noatime 0 %s\n' "$root_uuid" "$root_type" "$pass"
         if [ -n "$ESP_PART" ]; then
-            printf 'UUID=%s /boot/efi vfat umask=0077 0 1\n' "$esp_uuid"
+            printf 'UUID=%s /boot/efi vfat umask=0077 0 2\n' "$esp_uuid"
         fi
     } > "$TARGET/etc/fstab"
     log "wrote /etc/fstab"
 }
 
-configure_hostname() {
+ask_hostname() {
     local value
-    value=$(inputbox "Hostname" \
-        "Enter the hostname for the installed system:" "eagle-os") ||
-        fail "The installation was cancelled."
-    if ! [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
-        fail "Invalid hostname: $value"
-    fi
-    HOSTNAME_VALUE=$value
+    while :; do
+        value=$(inputbox "Hostname" \
+            "Enter the hostname for the installed system:" "eagle-os") ||
+            fail "The installation was cancelled."
+        if [ -z "$value" ]; then
+            value=eagle-os
+        fi
+        if [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+            HOSTNAME_VALUE=$value
+            break
+        fi
+        msg "Invalid hostname" "$value is not a valid hostname.
+Use letters, digits and '-', starting and ending with a letter or digit."
+    done
+    log "hostname set to $HOSTNAME_VALUE"
+}
+
+apply_hostname() {
     printf '%s\n' "$HOSTNAME_VALUE" > "$TARGET/etc/hostname"
     {
         printf '127.0.0.1\tlocalhost\n'
@@ -434,55 +511,181 @@ configure_hostname() {
     log "set the target hostname to $HOSTNAME_VALUE"
 }
 
-create_user() {
+password_strength_ok() {
+    local pw=$1 user=$2 i ch prev="" run=0 classes=0
+    [ "${#pw}" -ge 12 ] || return 1
+    [ "${#pw}" -le 128 ] || return 1
+    [ -n "${pw//[[:space:]]/}" ] || return 1
+    if [ -n "$user" ] && [[ "${pw,,}" == *"${user,,}"* ]]; then
+        return 1
+    fi
+    if [[ "$pw" =~ [[:lower:]] ]]; then classes=$((classes + 1)); fi
+    if [[ "$pw" =~ [[:upper:]] ]]; then classes=$((classes + 1)); fi
+    if [[ "$pw" =~ [[:digit:]] ]]; then classes=$((classes + 1)); fi
+    if [[ "$pw" =~ [^[:alnum:]] ]]; then classes=$((classes + 1)); fi
+    [ "$classes" -ge 3 ] || return 1
+    # Match the maxrepeat=3 rule configured for libpam-pwquality.
+    for ((i = 0; i < ${#pw}; i++)); do
+        ch=${pw:i:1}
+        if [ "$ch" = "$prev" ]; then
+            run=$((run + 1))
+        else
+            run=1
+            prev=$ch
+        fi
+        [ "$run" -le 3 ] || return 1
+    done
+    return 0
+}
+
+ask_user() {
     local username password password2
-    username=$(inputbox "User account" \
-        "Enter the name of the first user:" "user") ||
-        fail "The installation was cancelled."
-    if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
-        fail "Invalid username: $username"
-    fi
+    while :; do
+        username=$(inputbox "User account" \
+            "Enter the name of the first user:" "user") ||
+            fail "The installation was cancelled."
+        if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+            msg "Invalid username" "$username is not a valid username.
+Use lowercase letters, digits, '-' and '_', starting with a letter."
+            continue
+        fi
+        if [ "${#username}" -gt 32 ]; then
+            msg "Invalid username" "Usernames are limited to 32 characters."
+            continue
+        fi
+        case "$username" in
+            root|daemon|bin|sys|sync|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|gnats|nobody|_apt|messagebus|polkitd|sshd|systemd-*)
+                msg "Invalid username" "$username is a reserved system account."
+                continue
+                ;;
+        esac
+        if [ "$username" != "$LIVE_USER" ] &&
+            getent passwd "$username" >/dev/null 2>&1; then
+            msg "Invalid username" "The account $username already exists. Choose another name."
+            continue
+        fi
+        break
+    done
     INSTALL_USER=$username
-    password=$(passwordbox "User password" \
-        "Enter the password for $username:") ||
-        fail "The installation was cancelled."
-    if [ -z "$password" ]; then
-        fail "The password must not be empty."
+    while :; do
+        password=$(passwordbox "User password" \
+            "Enter the password for $username (at least 12 characters, with three of: lowercase, uppercase, digits, symbols).") ||
+            fail "The installation was cancelled."
+        if ! password_strength_ok "$password" "$username"; then
+            msg "Weak password" "Use at least 12 characters with three of: lowercase, uppercase, digits, symbols.
+Avoid repeating one character more than three times."
+            continue
+        fi
+        password2=$(passwordbox "User password" "Repeat the password:") ||
+            fail "The installation was cancelled."
+        if [ "$password" != "$password2" ]; then
+            msg "Passwords do not match" "The two passwords differ. Try again."
+            continue
+        fi
+        break
+    done
+    USER_PASSWORD=$password
+    log "collected the account details for $INSTALL_USER"
+}
+
+create_user() {
+    local group_list="sudo" g pw_ok=0 live_uid=""
+    local -a group_args=()
+    if [ -z "$INSTALL_USER" ] || [ -z "$USER_PASSWORD" ]; then
+        fail "The user account details were not collected."
     fi
-    password2=$(passwordbox "User password" "Repeat the password:") ||
-        fail "The installation was cancelled."
-    if [ "$password" != "$password2" ]; then
-        fail "The passwords do not match."
+    # The copied live filesystem contains the account live-config created at
+    # boot, and its session is still running (visible through the bind-mounted
+    # /proc).  userdel refuses to remove an account with running processes
+    # unless -f is used, so a plain userdel fails and the later useradd aborts
+    # after the disk has been erased.  Only ever touch the live user account,
+    # never a system account, and never hide a real failure.
+    live_uid=$(chroot "$TARGET" id -u "$LIVE_USER" 2>/dev/null || true)
+    if [ -n "$live_uid" ]; then
+        if [ "$LIVE_USER" = "root" ] || [ "$live_uid" -lt 1000 ]; then
+            fail "Refusing to remove $LIVE_USER (UID $live_uid): it is not a regular user account."
+        fi
+        if ! chroot "$TARGET" userdel -f "$LIVE_USER" >> "$LOG_FILE" 2>&1; then
+            fail "Could not remove the live account $LIVE_USER from the target."
+        fi
+        rm -rf "${TARGET:?}/home/${LIVE_USER:?}"
+        log "removed the live account $LIVE_USER (UID $live_uid)"
     fi
-    # The copied live filesystem already contains the account that live-config
-    # created at boot, so remove it first and create a clean one.
-    if chroot "$TARGET" id -u "$username" >/dev/null 2>&1; then
-        chroot "$TARGET" userdel -r "$username" >> "$LOG_FILE" 2>&1 || true
-        rm -rf "${TARGET:?}/home/${username:?}"
-        log "removed the pre-existing live account $username"
+    if chroot "$TARGET" id -u "$INSTALL_USER" >/dev/null 2>&1; then
+        fail "The account $INSTALL_USER already exists in the target."
     fi
-    if ! chroot "$TARGET" useradd -m -s /bin/bash -G sudo "$username" \
-        >> "$LOG_FILE" 2>&1; then
-        fail "Could not create the user $username."
+    if ! chroot "$TARGET" getent group sudo >/dev/null 2>&1; then
+        group_list=""
     fi
-    if ! printf '%s:%s\n' "$username" "$password" |
-        chroot "$TARGET" chpasswd >> "$LOG_FILE" 2>&1; then
-        fail "Could not set the user password."
+    for g in audio video plugdev netdev bluetooth scanner lp; do
+        if chroot "$TARGET" getent group "$g" >/dev/null 2>&1; then
+            group_list="${group_list:+$group_list,}$g"
+        fi
+    done
+    if [ -n "$group_list" ]; then
+        group_args=(-G "$group_list")
     fi
+    if ! chroot "$TARGET" useradd -m -s /bin/bash "${group_args[@]}" \
+        "$INSTALL_USER" >> "$LOG_FILE" 2>&1; then
+        fail "Could not create the user $INSTALL_USER."
+    fi
+    while [ "$pw_ok" -eq 0 ]; do
+        if printf '%s:%s\n' "$INSTALL_USER" "$USER_PASSWORD" |
+            chroot "$TARGET" chpasswd >> "$LOG_FILE" 2>&1; then
+            pw_ok=1
+            break
+        fi
+        msg "Password rejected" "The system rejected that password. Choose another."
+        while :; do
+            USER_PASSWORD=$(passwordbox "User password" \
+                "Enter a new password for $INSTALL_USER (at least 12 characters):") ||
+                fail "The installation was cancelled."
+            if password_strength_ok "$USER_PASSWORD" "$INSTALL_USER"; then
+                break
+            fi
+            msg "Weak password" "Use at least 12 characters with three of: lowercase, uppercase, digits, symbols."
+        done
+    done
     run_target_optional passwd -l root
-    if [ "$username" != "user" ] &&
-        chroot "$TARGET" id -u user >/dev/null 2>&1; then
-        chroot "$TARGET" userdel -r user >> "$LOG_FILE" 2>&1 || true
-        log "removed the leftover live account user"
-    fi
-    log "created the user $username"
+    log "created the user $INSTALL_USER"
 }
 
 configure_grub_defaults() {
-    local theme_line="" snippet
+    local theme_line="" cmdline="" snippet
     if [ -f "$TARGET/etc/default/grub" ]; then
         theme_line=$(sed -n 's/^GRUB_THEME=.*/&/p' "$TARGET/etc/default/grub" | head -n 1)
+        cmdline=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/p' \
+            "$TARGET/etc/default/grub" | head -n 1)
     fi
+    # Keep the image's own arguments but drop live-session options: they are
+    # meaningless once installed and some of them confuse the boot.  Filter
+    # token by token: a regex with adjacent matches skips tokens next to one
+    # it already removed.
+    local -a tokens=() kept=()
+    local token
+    read -r -a tokens <<< "$cmdline" || true
+    for token in "${tokens[@]}"; do
+        case "$token" in
+            boot=live|components|components=*|findiso=*|live-*|union=*|persistence*|noload=*|toram|noeject|quickreboot|ignore_uuid)
+                continue
+                ;;
+        esac
+        kept+=("$token")
+    done
+    cmdline="${kept[*]}"
+    [ -n "$cmdline" ] || cmdline="quiet"
+    # Carry nomodeset from a safe-graphics live boot, otherwise the installed
+    # system can come back with the same black screen the user worked around.
+    if grep -qw nomodeset /proc/cmdline &&
+        [[ " $cmdline " != *" nomodeset "* ]]; then
+        cmdline="${cmdline:+$cmdline }nomodeset"
+    fi
+    # The live menu uses "quiet splash"; ensure the installed system keeps the
+    # branded Plymouth splash even if the base image only set "quiet".
+    if [[ " $cmdline " != *" splash "* ]]; then
+        cmdline="${cmdline:+$cmdline }splash"
+    fi
+    cmdline=${cmdline# }
     if [ -d "$TARGET/etc/default/grub.d" ]; then
         while IFS= read -r snippet; do
             if grep -qs 'boot=live' "$snippet"; then
@@ -495,18 +698,25 @@ configure_grub_defaults() {
         printf 'GRUB_DEFAULT=0\n'
         printf 'GRUB_TIMEOUT=5\n'
         printf 'GRUB_DISTRIBUTOR="Eagle OS"\n'
-        printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n'
+        printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "$cmdline"
         printf 'GRUB_CMDLINE_LINUX=""\n'
         printf 'GRUB_DISABLE_OS_PROBER=false\n'
         if [ -n "$theme_line" ]; then
             printf '%s\n' "$theme_line"
         fi
     } > "$TARGET/etc/default/grub"
+    log "wrote /etc/default/grub with kernel arguments: $cmdline"
 }
 
 install_bootloader() {
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
+        if [ -e "$TARGET/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
+            if ! yesno "Boot loader" "An existing fallback boot loader (EFI/BOOT/BOOTX64.EFI) will be replaced.
+This can affect another operating system that relies on it. Continue?"; then
+                fail "Installation stopped before the boot loader was changed."
+            fi
+        fi
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
             --bootloader-id=eagle-os --removable
     else
@@ -516,49 +726,111 @@ install_bootloader() {
 }
 
 sanitize_live_artifacts() {
-    # Files that live-config creates at runtime must not survive on the
-    # installed system: passwordless sudo, autologin, live state and the
-    # machine-id of the live session.
+    # Files that live-config or the live session create at runtime must not
+    # survive on the installed system: passwordless sudo, autologin, live
+    # state, the installer launchers and the live machine-id.
     rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/eagle-live"
-    rm -rf "$TARGET/var/lib/live"
+    rm -rf "$TARGET/var/lib/live" "$TARGET/etc/live" "$TARGET/lib/live" \
+        "$TARGET/usr/lib/live"
     rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id"
-    if [ -f "$TARGET/etc/lightdm/lightdm.conf" ]; then
-        sed -i -e 's/^ *autologin-user=/#autologin-user=/' \
-               -e 's/^ *autologin-user-timeout=/#autologin-user-timeout=/' \
-               "$TARGET/etc/lightdm/lightdm.conf"
-        log "disabled live autologin in lightdm.conf"
+
+    # Boot-menu installer and welcome helpers are live-only.
+    rm -f "$TARGET/usr/local/bin/eagle-installer" \
+          "$TARGET/usr/local/bin/eagle-installer-gui" \
+          "$TARGET/usr/local/bin/eagle-installer-autostart" \
+          "$TARGET/usr/local/bin/eagle-welcome"
+    rm -f "$TARGET/etc/xdg/autostart/eagle-installer.desktop" \
+          "$TARGET/etc/xdg/autostart/eagle-welcome.desktop"
+    rm -f "$TARGET/usr/share/applications/eagle-installer.desktop"
+    rm -f "$TARGET/etc/skel/Desktop/eagle-installer.desktop"
+    rm -f "$TARGET/etc/systemd/system/eagle-live-info.service"
+    rm -f "$TARGET/etc/systemd/system/multi-user.target.wants/eagle-live-info.service"
+
+    # live-config also writes console-getty autologin drop-ins and shell
+    # profile snippets.  Remove them explicitly rather than relying only on
+    # the package purge below.
+    find "$TARGET/etc/systemd/system" -type f -name '*autologin*' \
+        -delete 2>/dev/null || true
+    rm -f "$TARGET"/etc/profile.d/zz-live-config_*.sh 2>/dev/null || true
+
+    # Remove any autologin keys written by live-config, whether they are in
+    # the main LightDM file or in a drop-in.
+    if [ -d "$TARGET/etc/lightdm" ]; then
+        grep -rlZ 'autologin' "$TARGET/etc/lightdm" 2>/dev/null |
+            xargs -0 -r sed -i -E 's/^[[:space:]]*autologin/#autologin/'
+        log "disabled live autologin in /etc/lightdm"
     fi
+
+    # Kali is only a build-time source for Metasploit; the installed system
+    # stays on Debian.
+    rm -f "$TARGET"/etc/apt/sources.list.d/kali*
+    rm -f "$TARGET"/etc/apt/preferences.d/kali*
+
     run_target_optional systemd-machine-id-setup
-    log "removed live-only accounts, sudo rules and machine-id"
+    log "removed live-only launchers, sudo rules, autologin and machine-id"
+}
+
+purge_live_packages() {
+    info "Cleaning up" "Removing live-session packages from the target..."
+    run_target env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
+        live-tools live-boot live-boot-initramfs-tools live-config \
+        live-config-systemd
+    # live-tools diverts /usr/sbin/update-initramfs to its own wrapper.  dpkg
+    # restores the real program on removal, but verify instead of trusting it.
+    if [ -L "$TARGET/usr/sbin/update-initramfs" ] ||
+        [ ! -x "$TARGET/usr/sbin/update-initramfs" ]; then
+        run_target env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            --reinstall initramfs-tools
+    fi
+    if [ -L "$TARGET/usr/sbin/update-initramfs" ] ||
+        [ ! -x "$TARGET/usr/sbin/update-initramfs" ]; then
+        fail "update-initramfs is still not the real initramfs-tools program."
+    fi
+    log "removed live-boot, live-config and live-tools from the target"
+}
+
+regenerate_initramfs() {
+    local ver initrd listing
+    local -a versions=()
+    for ver in "$TARGET"/lib/modules/*; do
+        [ -d "$ver" ] || continue
+        versions+=("${ver##*/}")
+    done
+    [ "${#versions[@]}" -gt 0 ] ||
+        fail "No kernel modules were found in the target."
+    # Never ship the live initramfs; regenerate it from the installed system.
+    rm -f "$TARGET"/boot/initrd.img-*
+    info "Initramfs" "Generating the initramfs for the installed system..."
+    run_target update-initramfs -c -k all
+    for ver in "${versions[@]}"; do
+        initrd="$TARGET/boot/initrd.img-$ver"
+        if [ ! -s "$initrd" ]; then
+            fail "The initramfs for kernel $ver was not created."
+        fi
+        if listing=$(chroot "$TARGET" lsinitramfs \
+            "/boot/initrd.img-$ver" 2>> "$LOG_FILE"); then
+            if printf '%s\n' "$listing" |
+                grep -qE '(^|/)(scripts/live|lib/live|usr/lib/live)(/|$)'; then
+                fail "The initramfs for kernel $ver still contains live-boot components."
+            fi
+        else
+            log "Warning: could not inspect the initramfs for $ver"
+        fi
+        log "generated $initrd"
+    done
 }
 
 finalize_target() {
-    local ver
     sanitize_live_artifacts
-    configure_hostname
+    apply_hostname
     # Remove the installer launcher before the user is created, so that
     # useradd -m does not copy it into the new home directory.
     rm -f "$TARGET/etc/skel/Desktop/eagle-installer.desktop"
     rm -f "$TARGET/usr/share/applications/eagle-installer.desktop"
     create_user
-    if [ -n "$INSTALL_USER" ] &&
-        [ -e "$TARGET/home/$INSTALL_USER/Desktop/eagle-installer.desktop" ]; then
-        rm -f "$TARGET/home/$INSTALL_USER/Desktop/eagle-installer.desktop"
-    fi
     configure_grub_defaults
-    run_target_optional env DEBIAN_FRONTEND=noninteractive apt-get purge -y \
-        live-boot live-config live-boot-initramfs-tools
-    run_target_optional update-initramfs -c -k all
-    for ver in "$TARGET"/lib/modules/*; do
-        [ -d "$ver" ] || continue
-        ver=${ver##*/}
-        if [ ! -e "$TARGET/boot/initrd.img-$ver" ]; then
-            fail "The initramfs for kernel $ver was not created."
-        fi
-    done
-    if [ -n "$KERNEL_VER" ] && [ ! -e "$TARGET/boot/initrd.img-$KERNEL_VER" ]; then
-        fail "The initramfs for kernel $KERNEL_VER was not created."
-    fi
+    purge_live_packages
+    regenerate_initramfs
     install_bootloader
     run_target_optional systemctl enable NetworkManager
     log "target configuration finished"
@@ -566,6 +838,12 @@ finalize_target() {
 
 finish() {
     local reboot_now=0
+    # Keep a copy of the log on the installed system for recovery, as the
+    # documentation promises.
+    if mountpoint -q "$TARGET"; then
+        install -D -m 0640 "$LOG_FILE" "$TARGET/var/log/eagle-installer.log" \
+            2>/dev/null || true
+    fi
     sync
     if yesno "Finished" "The installation is complete.
 
@@ -580,8 +858,53 @@ Reboot now?"; then
     exit 0
 }
 
+select_disk() {
+    local live_source parent backing guard=0
+    while :; do
+        DISK=$(devices_menu) || return 1
+        if [ ! -b "$DISK" ]; then
+            msg "Not a block device" "Choose a disk device, not $DISK."
+            continue
+        fi
+        live_source=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null |
+            head -n 1 || true)
+        if [ -n "$live_source" ]; then
+            # A loop-backed live medium (Ventoy, or an ISO file on a
+            # partition) has no PKNAME of its own; resolve the loop device to
+            # the disk that holds its backing file so erase mode cannot wipe
+            # the live medium.
+            guard=0
+            while [[ "$live_source" == /dev/loop* ]] && [ "$guard" -lt 8 ]; do
+                guard=$((guard + 1))
+                backing=$(cat "/sys/class/block/${live_source#/dev/}/loop/backing_file" 2>/dev/null || true)
+                if [ -z "$backing" ]; then
+                    live_source=""
+                    break
+                fi
+                backing=${backing#/}
+                live_source=$(findmnt -no SOURCE --target "/$backing" 2>/dev/null |
+                    head -n 1 || true)
+            done
+            if [ -z "$live_source" ]; then
+                msg "Not allowed" "The live system is running from a loop-backed image whose disk cannot be identified safely.
+Choose another disk, or boot the Eagle OS USB directly and run the installer again."
+                continue
+            fi
+            parent=$(lsblk -no PKNAME "$live_source" 2>/dev/null |
+                head -n 1 || true)
+            if [ "$DISK" = "$live_source" ] ||
+                { [ -n "$parent" ] && [ "$DISK" = "/dev/$parent" ]; }; then
+                msg "Not allowed" "The selected disk contains the running live system.
+Choose another disk."
+                continue
+            fi
+        fi
+        return 0
+    done
+}
+
 main() {
-    local mode live_source parent typed
+    local mode typed rc=0
     whiptail --title "Eagle OS installer" --msgbox \
         "Welcome to the Eagle OS installer.
 
@@ -596,20 +919,7 @@ Continue?"; then
         exit 0
     fi
 
-    DISK=$(devices_menu) || exit 0
-    if [ ! -b "$DISK" ]; then
-        fail "Not a block device: $DISK"
-    fi
-
-    live_source=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null || true)
-    if [ -n "$live_source" ]; then
-        parent=$(lsblk -no PKNAME "$live_source" 2>/dev/null | head -n 1 || true)
-        if [ -n "$parent" ] && [ "$DISK" = "/dev/$parent" ]; then
-            msg "Not allowed" "The selected disk contains the running live system.
-Choose another disk."
-            exit 1
-        fi
-    fi
+    select_disk || exit 0
 
     mode=$(whiptail --title "Installation mode" --menu \
         "How should the disk be used?" 20 90 4 \
@@ -625,36 +935,51 @@ Choose another disk."
         if [ "$(blkid -s TYPE -o value "$ROOT_PART" 2>/dev/null || true)" = "vfat" ]; then
             fail "$ROOT_PART is a vfat partition, most likely an EFI system partition. Choose a Linux partition, or use whole-disk erase mode."
         fi
-        if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
-            exit 0
-        fi
-        if [ -d /sys/firmware/efi ]; then
-            if ! yesno_defaultno "Boot mode" "Use UEFI boot for the installed system?"; then
-                USE_UEFI=0
-            else
+    fi
+
+    if [ -d /sys/firmware/efi ]; then
+        rc=0
+        yesno "Boot mode" "Install for UEFI boot?
+This machine booted in UEFI mode, so this is the recommended choice." || rc=$?
+        case $rc in
+            0)
                 USE_UEFI=1
-                choose_existing_esp || exit 0
-            fi
-        fi
-    else
-        if ! confirm_erase; then
-            exit 0
-        fi
-        if [ -d /sys/firmware/efi ]; then
-            if ! yesno "Boot mode" \
-                "Create an EFI system partition and install for UEFI boot?"; then
+                if [ "$mode" = "partition" ]; then
+                    while ! choose_existing_esp; do
+                        if ! yesno "EFI partition" \
+                            "Try again with another EFI system partition?"; then
+                            exit 0
+                        fi
+                    done
+                fi
+                ;;
+            1)
                 USE_UEFI=0
-            else
-                USE_UEFI=1
-            fi
-        fi
+                if ! yesno "Warning" "A BIOS boot installation may not start on a UEFI-only machine.
+Install for BIOS boot anyway?"; then
+                    exit 0
+                fi
+                ;;
+            *)
+                exit 0
+                ;;
+        esac
     fi
 
     ROOT_FS=$(choose_fs) || exit 0
 
+    # Collect every answer before anything destructive happens: a typo or a
+    # cancelled prompt must not leave a half-installed disk.
+    ask_hostname
+    ask_user
+
     if [ "$mode" = "erase" ]; then
+        confirm_erase || exit 0
         partition_disk
     else
+        if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
+            exit 0
+        fi
         check_bios_boot_partition
     fi
 

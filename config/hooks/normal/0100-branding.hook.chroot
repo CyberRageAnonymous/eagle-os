@@ -78,6 +78,11 @@ else
     log "warning: no wallpaper PNG available, skipping"
 fi
 
+# Remove the stock Xfce background set; only the supplied Eagle OS artwork
+# should appear in the desktop's background chooser.
+rm -rf /usr/share/backgrounds/xfce
+log "removed the stock Xfce background set"
+
 # --- Logo assets ---------------------------------------------------------------
 for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png; do
     if src=$(find_brand "logo/$logo_name" "$logo_name"); then
@@ -87,6 +92,16 @@ for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png; do
         log "installed logo: $logo_name"
     fi
 done
+
+# Panel/menu icon used by the Whisker menu button.
+if [ -f "$SHARE/eagle-os-logo-transparent.png" ]; then
+    install -D -m 0644 "$SHARE/eagle-os-logo-transparent.png" \
+        /usr/share/icons/hicolor/128x128/apps/eagle-menu.png || true
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    log "installed eagle-menu icon"
+fi
 
 # --- ASCII logo ---------------------------------------------------------------
 if src=$(find_brand ascii-logo.txt); then

@@ -1,0 +1,128 @@
+#!/bin/bash
+# 0600-hardening.hook.chroot
+# Conservative security hardening for Eagle OS (Debian 13 trixie).
+# Every step is best effort: a missing optional package or unit must never
+# fail the ISO build. The hook always exits 0.
+#
+# Config files ship in config/includes.chroot/etc/; this hook fixes
+# permissions, validates sudoers, enables units and fills in fallbacks.
+# It never installs packages.
+
+set -e
+
+log() { printf '[0600-hardening] %s\n' "$*"; }
+
+unit_present() {
+    local unit="$1"
+    [ -e "/lib/systemd/system/$unit" ] || \
+        [ -e "/etc/systemd/system/$unit" ] || \
+        [ -e "/usr/lib/systemd/system/$unit" ]
+}
+
+enable_if_present() {
+    local unit="$1"
+    command -v systemctl >/dev/null 2>&1 || return 0
+    if unit_present "$unit"; then
+        systemctl enable "$unit" >/dev/null 2>&1 || true
+        log "enabled $unit"
+    fi
+}
+
+disable_if_present() {
+    local unit="$1"
+    command -v systemctl >/dev/null 2>&1 || return 0
+    if unit_present "$unit"; then
+        systemctl disable "$unit" >/dev/null 2>&1 || true
+        log "disabled $unit"
+    fi
+}
+
+# Set key=value in a config file, replacing an existing (possibly commented)
+# entry or appending it. Everything else in the file is left untouched.
+set_conf_kv() {
+    local file="$1" key="$2" value="$3"
+    mkdir -p "$(dirname "$file")" 2>/dev/null || true
+    [ -f "$file" ] || : > "$file"
+    if grep -qE "^[#[:space:]]*${key}[[:space:]]*=" "$file" 2>/dev/null; then
+        sed -i -E "s|^[#[:space:]]*${key}[[:space:]]*=.*|${key}=${value}|" "$file" || true
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file" || true
+    fi
+}
+
+pkg_present() {
+    command -v dpkg >/dev/null 2>&1 || return 1
+    dpkg -s "$1" >/dev/null 2>&1
+}
+
+# --- sudoers hardening: permissions and validation --------------------------
+if [ -f /etc/sudoers.d/00-eagle-hardening ]; then
+    chmod 0440 /etc/sudoers.d/00-eagle-hardening || true
+    log "set mode 0440 on /etc/sudoers.d/00-eagle-hardening"
+    if command -v visudo >/dev/null 2>&1; then
+        if visudo -cf /etc/sudoers.d/00-eagle-hardening >/dev/null 2>&1; then
+            log "visudo validated /etc/sudoers.d/00-eagle-hardening"
+        else
+            log "WARNING: visudo rejected /etc/sudoers.d/00-eagle-hardening (left in place)"
+        fi
+    fi
+fi
+# Keep the sudo log file private if it already exists.
+[ -e /var/log/sudo.log ] && chmod 0600 /var/log/sudo.log 2>/dev/null || true
+
+# --- firewall: ufw (rules are not applied in the chroot) --------------------
+if pkg_present ufw; then
+    set_conf_kv /etc/default/ufw DEFAULT_INPUT_POLICY '"DROP"'
+    set_conf_kv /etc/default/ufw DEFAULT_OUTPUT_POLICY '"ACCEPT"'
+    set_conf_kv /etc/default/ufw DEFAULT_FORWARD_POLICY '"DROP"'
+    # Enable at boot only; `ufw enable` cannot run in the build chroot.
+    set_conf_kv /etc/ufw/ufw.conf ENABLED yes
+    enable_if_present ufw.service
+    log "configured ufw defaults (input DROP, output ACCEPT, forward DROP)"
+else
+    log "ufw not installed, skipping firewall defaults"
+fi
+
+# --- AppArmor --------------------------------------------------------------
+mkdir -p /etc/apparmor.d 2>/dev/null || true
+enable_if_present apparmor.service
+
+# --- auditd (small log; do not overwrite the packaged config) ---------------
+if pkg_present auditd; then
+    if [ ! -f /etc/audit/auditd.conf ]; then
+        mkdir -p /etc/audit
+        cat > /etc/audit/auditd.conf <<'EOF'
+# Eagle OS - minimal auditd configuration
+log_file = /var/log/audit/audit.log
+log_format = RAW
+max_log_file = 8
+num_logs = 2
+space_left_action = syslog
+admin_space_left_action = syslog
+disk_full_action = syslog
+disk_error_action = syslog
+EOF
+        log "wrote /etc/audit/auditd.conf"
+    fi
+    enable_if_present auditd.service
+fi
+
+# --- root account and home permissions -------------------------------------
+chmod 0700 /root 2>/dev/null || true
+passwd -l root >>/var/log/eagle-hardening.log 2>&1 || true
+log "locked root password (if permitted) and set /root to 0700"
+
+# --- no SSH server on the image --------------------------------------------
+disable_if_present ssh.service
+disable_if_present ssh.socket
+
+# --- password quality (only if the PAM module is installed) ----------------
+if pkg_present libpam-pwquality; then
+    set_conf_kv /etc/security/pwquality.conf minlen 12
+    set_conf_kv /etc/security/pwquality.conf minclass 3
+    set_conf_kv /etc/security/pwquality.conf maxrepeat 3
+    log "configured pwquality (minlen=12, minclass=3, maxrepeat=3)"
+fi
+
+log "hardening hook finished"
+exit 0

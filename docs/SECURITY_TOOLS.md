@@ -13,21 +13,55 @@ client, `curl`, `wget` and `jq`.
 
 | Category | Tools |
 | --- | --- |
-| Reconnaissance and scanning | `nmap`, `masscan`, `arp-scan`, `fping`, `hping3`, `traceroute`, `mtr-tiny`, `dnsrecon`, `dnsenum`, `whois`, `nbtscan` |
-| SMB, LDAP and Active Directory | `smbclient`, `smbmap`, `ldap-utils`, `krb5-user`, `sslscan`, `openssl` |
-| Web application testing | `nikto`, `sqlmap`, `dirb`, `gobuster`, `ffuf`, `wfuzz`, `whatweb`, `python3-impacket`, `python3-scapy` |
-| Packet capture and MITM | `tcpdump`, `tshark`, `wireshark-common`, `dsniff`, `bettercap`, `ettercap-text-only` |
-| Wireless | `aircrack-ng`, `reaver`, `bully`, `pixiewps`, `hcxdumptool`, `hcxtools`, `macchanger`, `hostapd`, `dnsmasq`, `iw`, `wireless-tools`, `wireless-regdb` |
-| Password attacks | `hashcat`, `john`, `john-data`, `hydra`, `medusa`, `crunch` |
+| Reconnaissance and scanning | `nmap`, `masscan`, `arp-scan`, `fping`, `hping3`, `traceroute`, `mtr-tiny`, `bind9-dnsutils`, `dnsrecon`, `dnsenum`, `whois`, `nbtscan`, `onesixtyone`, `snmp`, `ssldump`, `netdiscover`, `ike-scan`, `sipcalc`, `net-tools`, `netcat-openbsd`, `socat`, `lftp`, `sshpass`, `httpie` |
+| SMB, LDAP and Active Directory | `smbclient`, `smbmap`, `ldap-utils`, `krb5-user`, `sslscan`, `openssl`, `chntpw` |
+| Web application testing | `nikto`, `sqlmap`, `dirb`, `gobuster`, `ffuf`, `wfuzz`, `whatweb`, `cewl`, `sipvicious`, `python3-impacket`, `python3-scapy`, `python3-requests` |
+| Packet capture and MITM | `tcpdump`, `tshark`, `wireshark-common`, `dsniff`, `bettercap`, `ettercap-text-only`, `tcpflow`, `ngrep`, `sslsplit` |
+| Wireless | `aircrack-ng`, `reaver`, `bully`, `pixiewps`, `hcxdumptool`, `hcxtools`, `macchanger`, `hostapd`, `dnsmasq`, `iw`, `wireless-tools`, `wireless-regdb`, `rfkill`, `mdk4`, `cowpatty` |
+| Password attacks | `hashcat`, `john`, `john-data`, `hydra`, `medusa`, `crunch`, `ncrack`, `fcrackzip`, `pdfcrack` |
 | Exploitation | `metasploit-framework` |
-| Forensics and anti-malware | `binwalk`, `foremost`, `scalpel`, `sleuthkit`, `testdisk`, `ewf-tools`, `dcfldd`, `dc3dd`, `hashdeep`, `chkrootkit`, `rkhunter`, `lynis`, `clamav`, `aide`, `libimage-exiftool-perl` |
-| Reverse engineering | `gdb`, `gdb-multiarch`, `strace`, `ltrace`, `valgrind`, `binutils`, `upx-ucl`, `patchelf`, `apktool` |
-| Anonymity and tunnels | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools` |
-| Hardware, RF and steganography | `flashrom`, `openocd`, `minicom`, `picocom`, `screen`, `zbar-tools`, `qrencode`, `steghide`, `outguess` |
+| Forensics and anti-malware | `binwalk`, `foremost`, `scalpel`, `sleuthkit`, `testdisk`, `ewf-tools`, `dcfldd`, `dc3dd`, `hashdeep`, `chkrootkit`, `rkhunter`, `lynis`, `clamav`, `aide`, `libimage-exiftool-perl`, `afflib-tools`, `pff-tools`, `ssdeep`, `regripper`, `yara` |
+| Reverse engineering | `gdb`, `gdb-multiarch`, `strace`, `ltrace`, `valgrind`, `binutils`, `upx-ucl`, `patchelf`, `apktool`, `python3-ropgadget`, `python3-capstone`, `python3-unicorn`, `python3-pwntools` |
+| Anonymity and tunnels | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools`, `iodine`, `ptunnel`, `knockd` |
+| Hardware, RF and steganography | `flashrom`, `openocd`, `minicom`, `picocom`, `screen`, `zbar-tools`, `qrencode`, `steghide`, `outguess`, `rtl-sdr`, `soapysdr-tools`, `bladerf`, `hackrf` |
+| Python tooling | `python3-pip`, `pipx` |
+| Host hardening | `apparmor`, `apparmor-profiles`, `apparmor-utils`, `ufw`, `auditd`, `debsums`, `libpam-pwquality` |
 
 This is a curated set, not a mirror of the full Kali archive. It covers the
 workflows most people need on a live image; additional tools can be installed
 from the Debian or Kali repositories as described below.
+
+## Hardening defaults
+
+The image ships conservative defaults; [SECURITY.md](SECURITY.md) documents the
+threat model and the deliberately permissive choices.
+
+- Firewall: `ufw` is enabled at boot with incoming `DROP`, outgoing `ACCEPT`
+  and forwarded `DROP`.
+- AppArmor: the `apparmor` service is enabled with Debian's profile set.
+- Kernel and network: `/etc/sysctl.d/99-eagle-hardening.conf`.
+- sudo: `use_pty`, `env_reset`, a 15-minute timestamp, logging to
+  `/var/log/sudo.log`; `/etc/sudoers.d/00-eagle-hardening` is mode `0440`.
+- The root account is locked and `/root` is mode `0700`.
+- No SSH server is installed.
+- `auditd` is enabled; `debsums` and `libpam-pwquality` are installed.
+
+Check the state with:
+
+```bash
+sudo ufw status verbose
+sudo aa-status
+sudo sysctl --system          # apply/reload; query one value with: sysctl <key>
+sudo passwd -S root
+ss -ltnp | grep :22           # expected: no output
+```
+
+To receive a reverse shell or run a listener, allow the port first:
+
+```bash
+sudo ufw allow 4444/tcp
+sudo ufw delete allow 4444/tcp   # when finished
+```
 
 ## Repository policy
 

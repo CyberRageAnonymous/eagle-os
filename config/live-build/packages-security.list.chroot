@@ -1,10 +1,11 @@
 # Eagle OS - security / hacking toolkit (CLI-focused)
 # Debian 13 (trixie). One exact package name per line, no versions.
 # Every name below was verified against the real trixie archive in a
-# debian:trixie container (apt-cache show), and the complete set passed
+# debian:trixie container (apt-cache policy) and the complete set passed
 # `apt-get install -s --no-install-recommends` with 0 removals.
 # metasploit-framework is the one exception: it comes from the strictly
 # pinned Kali repo defined in config/archives/.
+# Hardening packages at the bottom are documented in docs/SECURITY.md.
 
 # --- Reconnaissance and scanning ---
 nmap
@@ -19,6 +20,18 @@ dnsrecon
 dnsenum
 whois
 nbtscan
+onesixtyone
+snmp
+ssldump
+netdiscover
+ike-scan
+sipcalc
+net-tools
+netcat-openbsd
+socat
+lftp
+sshpass
+httpie
 
 # --- SMB / LDAP / Active Directory ---
 smbclient
@@ -27,6 +40,7 @@ ldap-utils
 krb5-user
 openssl
 sslscan
+chntpw
 
 # --- Web application testing ---
 nikto
@@ -36,8 +50,11 @@ gobuster
 ffuf
 wfuzz
 whatweb
+cewl
+sipvicious
 python3-impacket
 python3-scapy
+python3-requests
 
 # --- Packet sniffing ---
 tcpdump
@@ -46,6 +63,11 @@ wireshark-common
 dsniff
 bettercap
 ettercap-text-only
+tcpflow
+ngrep
+
+# --- TLS interception ---
+sslsplit
 
 # --- Wireless ---
 aircrack-ng
@@ -61,6 +83,8 @@ rfkill
 iw
 wireless-tools
 wireless-regdb
+mdk4
+cowpatty
 
 # --- Password attacks ---
 hashcat
@@ -69,6 +93,9 @@ john-data
 hydra
 medusa
 crunch
+ncrack
+fcrackzip
+pdfcrack
 
 # --- Exploitation ---
 metasploit-framework
@@ -89,6 +116,11 @@ lynis
 clamav
 aide
 libimage-exiftool-perl
+afflib-tools
+pff-tools
+ssdeep
+regripper
+yara
 
 # --- Reverse engineering ---
 gdb
@@ -100,6 +132,10 @@ binutils
 upx-ucl
 patchelf
 apktool
+python3-ropgadget
+python3-capstone
+python3-unicorn
+python3-pwntools
 
 # --- Anonymity and tunnels ---
 tor
@@ -107,6 +143,9 @@ torsocks
 proxychains4
 openvpn
 wireguard-tools
+iodine
+ptunnel
+knockd
 
 # --- Hardware, RF and steganography ---
 flashrom
@@ -118,3 +157,20 @@ zbar-tools
 qrencode
 steghide
 outguess
+rtl-sdr
+soapysdr-tools
+bladerf
+hackrf
+
+# --- Python tooling ---
+python3-pip
+pipx
+
+# --- Host hardening (configured by 0600-hardening.hook.chroot) ---
+apparmor
+apparmor-profiles
+apparmor-utils
+ufw
+auditd
+debsums
+libpam-pwquality

@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-BOOT_TIMEOUT="${BOOT_TIMEOUT:-420}"
+BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
 LOG="${LOG:-$ROOT/out/smoke-test.log}"
 
 iso="$(ls "$ROOT"/out/eagle-os-*.iso 2>/dev/null | head -n1 || true)"

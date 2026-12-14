@@ -81,14 +81,19 @@ thunar
 thunar-volman
 gvfs
 gvfs-backends
+gvfs-fuse
 udisks2
 mousepad
 ristretto
 xfce4-screenshooter
 xfce4-power-manager
+xfce4-power-manager-plugins
 xfce4-pulseaudio-plugin
 xfce4-notifyd
 xfce4-taskmanager
+light-locker
+lxpolkit
+rtkit
 lightdm
 lightdm-gtk-greeter
 xserver-xorg
@@ -103,6 +108,7 @@ wpasupplicant
 pipewire
 pipewire-pulse
 wireplumber
+libspa-0.2-bluetooth
 pavucontrol
 alsa-utils
 bluez
@@ -116,6 +122,7 @@ fonts-dejavu-core
 fonts-liberation2
 fonts-noto-color-emoji
 fonts-noto-core
+fonts-jetbrains-mono
 papirus-icon-theme
 arc-theme
 gtk2-engines-pixbuf
@@ -136,3 +143,4 @@ gnome-disk-utility
 evince
 mpv
 zenity
+libnotify-bin

@@ -1,12 +1,18 @@
 label live-@FLAVOUR@
-	menu label ^Eagle OS Live
+	menu label ^Try Eagle OS (live session)
 	menu default
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE@
 
+label live-@FLAVOUR@-install
+	menu label ^Install Eagle OS on this computer
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ eagle.installer=1
+
 label live-@FLAVOUR@-failsafe
-	menu label Eagle OS Live (fail-safe mode)
+	menu label Try Eagle OS (^safe graphics)
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE_FAILSAFE@

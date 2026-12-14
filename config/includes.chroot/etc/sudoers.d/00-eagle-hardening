@@ -1,0 +1,12 @@
+# Eagle OS - sudo hardening defaults.
+# Installed as /etc/sudoers.d/00-eagle-hardening with mode 0440.
+# Validate with: visudo -cf /etc/sudoers.d/00-eagle-hardening
+#
+# use_pty        : run commands on a pseudo-terminal (blocks some TIOCSTI tricks)
+# env_reset      : start each command with a clean environment
+# timestamp_timeout=15 : cache the sudo password for 15 minutes, not forever
+# logfile        : record every sudo invocation to /var/log/sudo.log
+Defaults use_pty
+Defaults env_reset
+Defaults timestamp_timeout=15
+Defaults logfile=/var/log/sudo.log

@@ -10,7 +10,7 @@ This guide covers local builds and CI. An overview of the pipeline is in
 | Debian trixie host or container | ISO | CI builds the ISO in `debian:trixie`; the kernel is built on `ubuntu-latest` |
 | Docker | ISO | Host user must be in the `docker` group; the container runs with `--privileged` |
 | Kernel build deps | kernel | `build-essential bc bison flex libelf-dev libssl-dev dpkg-dev fakeroot rsync kmod cpio zstd xz-utils python3 debhelper` |
-| QEMU | smoke test | package `qemu-system-x86` |
+| QEMU | smoke test | `qemu-system-x86` for BIOS; add `ovmf` for the UEFI boot test |
 | GitHub CLI (`gh`) | CI | authenticated with `gh auth login` |
 
 Install the kernel dependencies on a Debian/Ubuntu host with:
@@ -39,21 +39,48 @@ ISO build directly on a trixie host with `make iso` does require root because
 - If `KERNEL_VERSION` is set (for example `6.12.48`), that exact release is
   used and no listing/resolution step is needed.
 
+The GitHub Actions workflow pins `KERNEL_VERSION=6.12.121` for reproducible
+release images. Override it with the workflow's `kernel_version` input when
+you intentionally want a newer 6.12.y.
+
 The base configuration comes from the newest `linux-config-6.12_*_amd64.deb`
-in the Debian pool when available; the standard amd64 config is preferred and
-the `_rt_` real-time variant is skipped. Otherwise the script falls back to
+in the Debian pool when available; the generic `config.amd64_none_amd64` file
+is preferred, and the cloud, real-time and debug variants are skipped (the
+cloud config has no USB or input stack). Otherwise the script falls back to
 `x86_64 defconfig`, which reduces hardware coverage. On top of that,
 `config/kernel/fragment.config` is applied line by line with `scripts/config`,
-followed by `make olddefconfig` and a hard safety net (module signing disabled,
-no trusted keys, debug info off, `WERROR` off). The final config is saved as
-`out/kernel/config-<VERSION>-eagle` and a manifest as
+followed by `make olddefconfig` and a hard safety net (module signature
+enforcement off, no trusted keys, debug info off, `WERROR` off). The final
+config is saved as `out/kernel/config-<VERSION>-eagle` and a manifest as
 `out/kernel/kernel-build-info.txt`.
 
 The script also forces `-march=x86-64 -mtune=generic` for both the main kernel
 and the compressed boot stub. This keeps the image bootable on baseline
 x86-64 CPUs even when the build host's GCC defaults to x86-64-v3 (as Ubuntu
 25.10's GCC 15 does); without it the decompressor can use BMI1/BMI2 and
-triple-fault on older laptops.
+triple-fault on older laptops. The baseline ISA is enforced, not merely
+requested: the script patches the compressed stub Makefile, exports the
+flags for the main build, and fails if the patch did not take.
+
+After `olddefconfig` the script applies a hard safety net and runs
+`olddefconfig` again: module signature enforcement is disabled (the lockdown
+LSM selects `MODULE_SIG`, so signature support itself stays built in),
+trusted/revocation keys are cleared, and `DEBUG_INFO_NONE` is selected
+explicitly (in 6.12 `DEBUG_INFO` is a hidden choice symbol, so disabling it
+alone is not enough) with every DWARF/BTF option cleared. The script then fails the
+build if `CONFIG_DEBUG_INFO=y` is still set. A second safety net verifies
+that the USB and input drivers a desktop cannot boot without are built
+in - `USB_SUPPORT`, the xHCI/EHCI/OHCI/UHCI host controllers,
+`USB_STORAGE`, `USB_HID`, `HID`, `HID_GENERIC`, `INPUT_EVDEV`,
+`INPUT_MOUSE`, the PS/2 mouse/touchpad drivers, and I2C HID - and fails
+the build if any `CONFIG_*=y` symbol is missing from the final config.
+(`USB_SUPPORT` is a hidden gate symbol: without it, `olddefconfig`
+silently drops every `CONFIG_USB_*` line.) A third check covers the UEFI
+handoff and live-image plumbing - `EFI`, `EFI_STUB`, `EFIVAR_FS`,
+`FB_EFI`, `FRAMEBUFFER_CONSOLE`, `VT`, `SQUASHFS`, `SQUASHFS_XZ`,
+`OVERLAY_FS`, `BLK_DEV_LOOP` and `ISO9660_FS` - so a config that cannot
+boot under OVMF or mount its squashfs root fails at kernel-build time
+instead of at the UEFI smoke test.
 
 ## Build the kernel locally
 
@@ -123,17 +150,24 @@ cd eagle-os
 bash scripts/lint.sh             # fast, no-build checks
 ./scripts/build-kernel.sh        # kernel debs in out/kernel/
 ./scripts/docker-build.sh        # ISO in out/
-bash scripts/smoke-test.sh       # boots the ISO in QEMU
+bash scripts/smoke-test.sh       # boots the ISO in QEMU (BIOS)
+bash scripts/uefi-smoke-test.sh  # boots the ISO through OVMF (UEFI)
 ```
 
-`make help` prints all available targets: `lint`, `kernel`, `docker-iso`,
-`iso`, `smoke`, `clean` and `distclean`. `make clean` removes `out`, `work` and
+`make help` prints `lint`, `kernel`, `docker-iso`, `iso`, `smoke` and
+`clean` (`distclean` is a valid target but is not listed). `make clean` removes `out`, `work` and
 `work-kernel`.
 
-The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2 -nographic`
-and waits up to `BOOT_TIMEOUT` seconds (default 420) for the `eagle-os login:`
-prompt. A kernel panic fails immediately; a timeout on success is expected
-because QEMU is left running. Logs go to `out/smoke-test.log`.
+The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2` and a
+file-backed serial console, then waits up to `BOOT_TIMEOUT` seconds (default
+600) for the `eagle-os login:` prompt. A kernel panic fails immediately; a
+timeout on success is expected because QEMU is left running. Logs go to
+`out/smoke-test.log`.
+
+`uefi-smoke-test.sh` boots the same image through OVMF and waits for the
+`Linux version` banner on the serial console (default 300 s), failing on an
+OVMF exception or kernel panic. It needs the `ovmf` package and is the check
+that catches UEFI-only handoff regressions.
 
 ## GitHub Actions dispatch
 
@@ -152,7 +186,8 @@ The `target` input accepts `all` (the default), `kernel` and `iso`:
 - `iso` still builds the kernel first: the kernel job has no target filter and
   the ISO job depends on it.
 
-An empty `kernel_version` resolves the latest release of the 6.12 series.
+An empty `kernel_version` builds the pinned `6.12.121`; pass an explicit
+version (for example `6.12.130`) to build a different 6.12.y release.
 
 Watch and download:
 
@@ -182,12 +217,20 @@ git push origin v1.0
 ```
 
 The workflow then publishes a GitHub release titled `Eagle OS 1.0` (the `v`
-prefix is stripped). The ISO is split into 1900 MB numbered parts
-(`<name>.part-00`, `.part-01`, ...) and a `.sha256` file for the full ISO is
-added. Release notes come from `docs/RELEASE_NOTES.md`. Update that file and
-the version fields in `config/branding/os-release` before tagging so the image
-identity and the release match. The split parts and checksum are attached to
-the release; join them before verifying and writing the image.
+prefix is stripped). GitHub limits a single release asset to 2 GiB and the
+hybrid ISO is larger than that, so the ISO is attached as split parts
+(`eagle-os-1.0-amd64.hybrid.iso.part-00`, `.part-01`, ...), together with
+`eagle-os-1.0-amd64.hybrid.iso.sha256` (the checksum of the *joined* ISO),
+`READ-ME-FIRST.txt`, and the `join-eagle-os.sh` / `join-eagle-os.bat` helper
+scripts. Users join the parts (`cat eagle-os-1.0-amd64.hybrid.iso.part-* >
+eagle-os-1.0-amd64.hybrid.iso` on Linux/macOS, `copy /b` on Windows) and
+verify with `sha256sum -c` before writing the image; see
+[USAGE.md](USAGE.md). If a future image is under 2 GiB, the release step may
+attach the single ISO and its `.sha256` file instead - `READ-ME-FIRST.txt`
+must describe whichever form is actually attached. Release notes come from
+`docs/RELEASE_NOTES.md`. Update that file and the version fields in
+`config/branding/os-release` before tagging so the image identity and the
+release match.
 
 ## How to bump the kernel series
 
@@ -224,13 +267,20 @@ Edit files under `config/branding/`:
 - Identity: `os-release`, `lsb-release`, `issue`, `issue.net`, `motd`.
   Keep `NAME="Eagle OS"` and `ID=eagle` because the lint and
   squashfs verification steps check them.
-- Artwork: the metallic lockup lives in `logo/`; the vector wallpapers
-  (`wallpapers/cobalt-circuit.svg`, `crimson-horizon.svg`, `silver-ring.svg`)
-  render to PNG sizes through `wallpapers/render.sh`. Wallpapers supplied as
-  final PNGs live in `wallpapers/` and `wallpapers/source/`; every PNG is
-  shipped under `/usr/share/backgrounds/eagle/`. `build.sh` centre-crops
-  `wallpapers/source/cobalt-halo.png` to `eagle-wallpaper.png`, which is also
-  the GRUB background.
+- Artwork: the metallic lockup lives in `logo/`. Wallpapers are supplied
+  as final PNGs only - there is no vector source and no rendering step
+  for them in the repository. The six source images in
+  `wallpapers/source/` (`cobalt-halo.png`, `cobalt-waves.png`,
+  `crimson-forge.png`, `crimson-peaks.png`, `crimson-sentinel.png`, and
+  `crimson-tide.png`) are shipped under `/usr/share/backgrounds/eagle/`
+  with their own names. `config/live-build/build.sh` centre-crops
+  `wallpapers/source/cobalt-halo.png` to 1920x1080
+  (`-resize '1920x1080^' -gravity center -extent 1920x1080`) to create
+  the default wallpaper, `/usr/share/backgrounds/eagle/eagle-wallpaper.png`;
+  the same file is copied to the GRUB theme as its `background.png`. To
+  change the default, point the `DEFAULT_SRC` candidate list in
+  `build.sh` at a different supplied PNG, or replace
+  `wallpapers/source/cobalt-halo.png`.
 - Boot themes: `plymouth/eagle/` (uses the crest image) and `grub/theme.txt`.
 - Desktop: `xfce4/xfce4-desktop.xml`; greeter and XFCE settings are applied by
   `config/hooks/normal/0200-desktop.hook.chroot`.
@@ -239,9 +289,39 @@ Edit files under `config/branding/`:
 Keep all identity text as "Eagle OS" with the tagline "Built to fly.".
 `scripts/lint.sh` rejects legacy product names, the old numbered identity and
 the old two-version tagline anywhere in the repository, including the
-HTML-encoded ampersand form inside SVG comments and titles. In an SVG, update
-the rendered text nodes too: passing lint does not guarantee the rendered
-wallpaper or boot splash no longer shows the old numerals.
+HTML-encoded ampersand form inside SVG comments and titles. In an SVG (for
+example the boot splash under `config/branding/syslinux/`), update the
+rendered text nodes too: passing lint does not guarantee the rendered boot
+splash no longer shows the old numerals.
+
+### Boot menus
+
+The BIOS and UEFI boot menus share the same four top-level entries and the
+same 10-second timeout, after which the default entry boots (their
+**Utilities** submenus differ):
+
+| Entry | Behaviour |
+| --- | --- |
+| **Try Eagle OS (live session)** | Default entry; boots the live system with `quiet splash` |
+| **Install Eagle OS on this computer** | Boots the live session and opens the installer automatically |
+| **Try Eagle OS (safe graphics)** | Live session with fallback graphics options (`nomodeset` and related parameters) |
+| **Utilities** | Sub-menu. Both: verify the boot medium. BIOS only: Hardware Detection Tool, boot from the first hard disk. UEFI only: UEFI Firmware Settings. |
+
+On BIOS systems the menu is the isolinux vesamenu
+(`config/bootloaders/isolinux/`, common templates in
+`config/bootloaders/syslinux_common/`): `vesamenu.c32` is the default
+driver, the splash SVG `config/branding/syslinux/splash.svg` is staged by
+`config/live-build/build.sh` into `config/bootloaders/splash.svg` and
+rendered, and the timeout is 10 seconds. On UEFI systems the menu is GRUB with the
+theme staged from `config/branding/grub/theme.txt` (plus
+`background.png`, the default wallpaper described above); the GRUB theme
+also shows the timeout progress. The installed system's GRUB menu is a
+separate, plain menu written by the installer (timeout 5, `quiet splash`)
+and does not use the live boot entries.
+
+If you rename a boot entry, rename it in both the isolinux/syslinux
+templates and the GRUB configuration, and update
+[USAGE.md](USAGE.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) to match.
 
 Then rebuild the ISO. The hooks treat every branding source as optional, so a
 missing file degrades gracefully instead of failing the build.
@@ -255,10 +335,10 @@ missing file degrades gracefully instead of failing the build.
 | ISO build fails with permission or mount errors | Docker not privileged or user not in `docker` group | Use the provided `scripts/docker-build.sh` (it passes `--privileged`) and add your user to the `docker` group |
 | `No kernel packages found` from the ISO script | Kernel built to a custom `OUT`, or not built at all | Run `./scripts/build-kernel.sh` first, or pass `KERNEL_DEBS` pointing at the directory with `linux-image-*.deb` |
 | `no linux-image-*.deb` / `unexpected kernel release` from `build.sh` | Kernel package name lacks the `-eagle` suffix, or only `*-dbg` was staged | Rebuild with the repository fragment so `LOCALVERSION="-eagle"` is set; point `KERNEL_DEBS` at the directory with the matching image package |
-| `no SVG renderer` | Neither `rsvg-convert` nor `convert` is installed | Install `librsvg2-bin` or `imagemagick` inside the container image |
+| Boot splash fails to render (`no SVG renderer`) | `rsvg-convert` is missing from the build container, so live-build cannot render `config/branding/syslinux/splash.svg` | Install `librsvg2-bin` in the container image (`scripts/docker-build.sh` already does); live-build renders the splash with `rsvg-convert` only, while the default wallpaper crop needs ImageMagick `convert` |
 | Build stops with "No space left on device" | Kernel source, chroot and squashfs need several GB | Run `make clean`, free space (CI removes large preinstalled toolchains), and set `WORK`/`OUT` to a larger disk |
 | Lint reports non-ASCII bytes | A non-English or smart-quote character slipped into a source file | Replace it with plain ASCII; documentation must be English and ASCII only |
-| Lint reports legacy product identity strings | Old branding text remains in a doc or SVG (comments, titles, `<desc>`, visible text nodes or taglines) | Replace with "Eagle OS" / "Built to fly."; the grep also matches HTML-encoded ampersand text, and rendered SVG numerals must be redesigned so the image itself is correct |
+| Lint reports legacy product identity strings | Old branding text remains in a doc or SVG (comments, titles, `<desc>`, visible text nodes or taglines) | Replace with "Eagle OS" / "Built to fly."; the grep also matches HTML-encoded ampersand text, and any numerals rendered into the boot splash SVG must be redesigned so the image itself is correct |
 | Smoke test fails with a kernel panic | Broken kernel/config | Inspect `out/smoke-test.log`, fix the fragment and rebuild the kernel |
 | Smoke test never sees `eagle-os login:` | Boot hangs before login or serial console is silent | Check `out/smoke-test.log` tail, confirm the kernel and initrd are in the ISO, raise `BOOT_TIMEOUT` and retry |
 

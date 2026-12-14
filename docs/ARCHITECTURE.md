@@ -26,9 +26,15 @@ branding layer on top:
 ## Boot flow
 
 1. Firmware boots isolinux (legacy BIOS) or GRUB (UEFI) from the hybrid ISO.
-   The menu templates are in `config/bootloaders/syslinux_common/` and
-   `config/bootloaders/isolinux/`; they offer a normal **Eagle OS Live** entry
-   and a **fail-safe** entry.
+   The menu templates are in `config/bootloaders/syslinux_common/`,
+   `config/bootloaders/isolinux/` and `config/bootloaders/grub-pc/`; both
+   bootloaders show a 10-second menu: **Try Eagle OS (live session)**
+   (default), **Install Eagle OS on this computer** (boots with
+   `eagle.installer=1`), **Try Eagle OS (safe graphics)** and a
+   **Utilities** submenu (HDT, medium verification and local boot on
+   isolinux; UEFI Firmware Settings and medium verification on GRUB).  The installer entry is implemented for GRUB by
+   `config/hooks/normal/0800-menu.hook.binary`, which rewrites the generated
+   `grub.cfg` while preserving live-build's kernel command line.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh`.
@@ -54,18 +60,29 @@ eagle-os/
 |   |   |-- 0150-initramfs.hook.chroot create missing initrd images
 |   |   |-- 0200-desktop.hook.chroot  LightDM, sudoers, launchers, defaults
 |   |   |-- 0300-installer.hook.chroot installer runtime, live greeting
-|   |   `-- 0400-locale.hook.chroot   en_US.UTF-8, UTC, US keyboard
+|   |   |-- 0400-locale.hook.chroot   en_US.UTF-8, UTC, US keyboard
+|   |   |-- 0500-performance.hook.chroot zram, earlyoom, power services
+|   |   |-- 0600-hardening.hook.chroot firewall, AppArmor, auditd, sysctl
+|   |   |-- 0700-customization.hook.chroot Xfce and terminal defaults
+|   |   `-- 0800-menu.hook.binary     GRUB Try/Install menu rewrite
 |   |-- includes.chroot/usr/local/bin/
 |   |   |-- eagle-info                system summary tool
-|   |   `-- eagle-installer           guided disk installer (whiptail)
+|   |   |-- eagle-installer           guided disk installer (whiptail)
+|   |   |-- eagle-installer-gui       terminal launcher used by the desktop
+|   |   |-- eagle-installer-autostart live install-mode autostart helper
+|   |   `-- eagle-welcome             live-session welcome notification
 |   |-- kernel/fragment.config        CONFIG_* overrides for the kernel
 |   `-- live-build/
 |       |-- build.sh                  live-build orchestration
-|       `-- packages.list.chroot      exact package names, one per line
+|       |-- packages.list.chroot      base system packages
+|       |-- packages-hardware.list.chroot extra drivers and firmware
+|       |-- packages-lowram.list.chroot low-RAM services and tools
+|       `-- packages-security.list.chroot security and pentest toolkit
 |-- scripts/
 |   |-- build-kernel.sh               kernel source -> Debian .deb packages
 |   |-- docker-build.sh               ISO build in debian:trixie container
-|   |-- smoke-test.sh                 QEMU boot verification
+|   |-- smoke-test.sh                 QEMU boot verification (BIOS)
+|   |-- uefi-smoke-test.sh            QEMU/OVMF boot verification (UEFI)
 |   `-- lint.sh                       repository checks
 |-- .github/workflows/build.yml       CI pipeline
 `-- docs/                             release notes and design documents
@@ -82,12 +99,12 @@ concurrency group per ref.
 | 1 | `lint` | Checkout, install `python3-yaml` and `shellcheck`, run `scripts/lint.sh` (required files, `bash -n`, optional shellcheck, XML/SVG and YAML parsing, lowercase package list, ASCII-only policy, branding consistency and a repo-wide grep that rejects legacy product names and the old two-version tagline) |
 | 2 | `kernel` | Free disk space, install build deps, restore `out/kernel` from cache, build on cache miss, upload `kernel-debs` artifact (30-day retention) |
 | 3 | `iso` | Needs `kernel`; skipped when dispatch target is `kernel`; download `kernel-debs`, run `scripts/docker-build.sh`, upload `iso` artifact (`.iso` + `.sha256`) |
-| 4 | Smoke test | Inside the ISO job: install `qemu-system-x86`, run `scripts/smoke-test.sh`, print the tail of `out/smoke-test.log` |
+| 4 | Smoke test | Inside the ISO job: install `qemu-system-x86` and `ovmf`, run `scripts/smoke-test.sh` (BIOS) and `scripts/uefi-smoke-test.sh` (UEFI), and upload the `smoke-test-logs` artifact (14-day retention) |
 | 5 | Release | Tag builds only (`refs/tags/v*`): split the ISO into 1900 MB parts, write a checksum and publish with `gh release create` using `docs/RELEASE_NOTES.md` |
 
-The kernel cache key combines the series, the exact version (blank for
-dispatch = latest of the series) and the hashes of `config/kernel/fragment.config`
-and `scripts/build-kernel.sh`. Changing any of those invalidates the cache.
+The kernel cache key combines the series, the exact version (blank on
+dispatch = the pinned `6.12.121`) and the hashes of
+`config/kernel/fragment.config` and `scripts/build-kernel.sh`. Changing any of those invalidates the cache.
 
 `target=all` (the default) runs kernel then ISO, `target=kernel` skips the ISO
 job, and `target=iso` still builds the kernel because the kernel job has no
@@ -105,14 +122,16 @@ target filter and the ISO job depends on it.
    `linux-6.12.<n>.tar.xz`; download it with retries and record its SHA-256.
 3. Extract the tarball into `$WORK`.
 4. Try the newest `linux-config-6.12_*_amd64.deb` from the Debian pool; unpack
-   its standard amd64 config from `/usr/src` (handling `.xz` and `.gz`) and
-   skip the `_rt_` real-time variant. If none is found, fall back to
+   its generic `config.amd64_none_amd64` file from `/usr/src` (handling `.xz`
+   and `.gz`). The cloud, real-time and debug variants are skipped: the cloud
+   config has no USB or input stack. If none is found, fall back to
    `x86_64 defconfig` with reduced hardware coverage.
 5. Apply `config/kernel/fragment.config` line by line with `scripts/config`.
    Values `y`, `n`, `m`, quoted strings and numeric values are supported.
 6. Run `make olddefconfig`, then apply a hard safety net (disable module
-   signing, trusted/revocation keys, debug info, GDB scripts, GCC plugins and
-   `WERROR`) and run `olddefconfig` again.
+   signature enforcement - signature support itself is selected by the
+   lockdown LSM - plus trusted/revocation keys, debug info, GDB scripts, GCC
+   plugins and `WERROR`) and run `olddefconfig` again.
 7. Copy the final config to `$OUT/config-<VERSION>-eagle` and log its origin.
 8. Run `make -j$JOBS bindeb-pkg KDEB_PKGVERSION=...`, collect the resulting
    `.deb` files into `$OUT`, and write `kernel-build-info.txt` with the
@@ -155,9 +174,9 @@ isolinux/syslinux, GRUB/BIOS and EFI packages, `shim-signed`, `mtools`,
    as described above. Derive `KERNEL_PACKAGE` and `KERNEL_FLAVOUR` from the
    newest `linux-image-*` filename; the release must end in `-eagle`.
 3. Copy every `config/live-build/packages*.list.chroot` into
-   `config/package-lists/` under its original name. At present this is just
-   `packages.list.chroot`; the glob allows extra lists (for example a security
-   list) to be added without changing the build script.
+   `config/package-lists/` under its original name. Four lists exist today
+   (`packages`, `packages-security`, `packages-hardware`, `packages-lowram`);
+   the glob allows adding more without changing the build script.
 4. Copy `config/branding/` into a staging area at
    `usr/share/eagle/branding-staging`, install every wallpaper PNG under
    `usr/share/backgrounds/eagle`, centre-crop
@@ -183,7 +202,7 @@ Key `lb config` options:
 | `--image-name` / `--iso-*` | `eagle-os`, "Eagle OS", publisher URL, volume `EAGLE_OS` |
 | `--linux-packages` / `--linux-flavours` | derived custom kernel package and `eagle` flavour |
 | `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
-| `--bootappend-live` | `boot=live components quiet splash hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
+| `--bootappend-live` | `boot=live components quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
 | `--bootappend-live-failsafe` | same base plus `noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal` |
 | `--apt-indices` / `--checksums` / `--compression` | `false` / `sha256` / `xz` |
 | `--debootstrap-options` | `--variant=minbase` |
@@ -211,16 +230,33 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   exist, and a kernel installed in the same apt run can otherwise end up with
   no `/boot/initrd.img-*`.
 - `0200-desktop.hook.chroot`: configures LightDM (GTK greeter, XFCE session,
-  no autologin, themed greeter), places the installer launcher on the desktop,
-  sets default applications, enables NetworkManager, Bluetooth and CUPS, and
-  installs the live sudoers rule `user ALL=(ALL) NOPASSWD: ALL`.
+  themed greeter; a `99-eagle-live-autologin.conf` drop-in logs the live
+  session in as `user`, and the installer removes every `*autologin*` drop-in
+  from the target), places the
+  installer, Firefox and terminal launchers on the desktop, sets default
+  applications, enables NetworkManager, Bluetooth and CUPS, and installs the
+  live sudoers rule `user ALL=(ALL) NOPASSWD: ALL`.
 - `0300-installer.hook.chroot`: makes `eagle-*` tools executable, writes the
   installer README, removes Calamares config, registers the system desktop
   entry, and installs `eagle-live-info.service`, which prints the boot greeting
-  on tty1 only when `/run/live/medium` exists.
+  on tty1 only when `/run/live/medium` exists.  The XDG autostart entries
+  `eagle-installer.desktop` and `eagle-welcome.desktop` open the installer when
+  `eagle.installer=1` is on the kernel command line and show a short welcome
+  notification in a normal live session.
 - `0400-locale.hook.chroot`: generates `en_US.UTF-8`, sets `LANG` and
   `LANGUAGE`, links `/etc/localtime` to UTC, writes `/etc/timezone`, and sets
   the US pc105 keyboard layout.
+- `0500-performance.hook.chroot`: configures zram compressed swap, earlyoom,
+  TLP and the low-RAM sysctl/journald limits, enabling only units that exist.
+- `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
+  AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
+  [SECURITY.md](SECURITY.md); it never installs packages.
+- `0700-customization.hook.chroot`: mirrors the shipped Xfce and terminal
+  defaults into the skeleton profile and refreshes desktop caches.
+- `0800-menu.hook.binary`: runs after the binary stage and rewrites the
+  generated `boot/grub/grub.cfg` into the Try/Install/safe-graphics/Utilities
+  menu, preserving live-build's kernel command line (`findiso` and every
+  live-boot argument).
 
 Branding source files are treated as optional by the hooks, so a missing asset
 degrades gracefully instead of failing a build.
@@ -234,7 +270,7 @@ degrades gracefully instead of failing a build.
 | `branding/issue`, `issue.net`, `motd` | login banners |
 | `branding/ascii-logo.txt` | `/usr/share/eagle/ascii-logo.txt`, printed by `eagle-info` |
 | `branding/logo/` | metallic Eagle OS lockup, installed to `/usr/share/eagle` and `/usr/share/pixmaps` |
-| `branding/wallpapers/` | source artwork, generated wallpapers and the default desktop/GRUB background |
+| `branding/wallpapers/` | six supplied source artworks; `eagle-wallpaper.png` is centre-cropped 1920x1080 from `source/cobalt-halo.png` and is the default desktop/GRUB background. The stock Xfce wallpaper set is removed at build time. |
 | `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default Plymouth theme (crest + progress bar) |
 | `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` |
 | `branding/syslinux/splash.svg` | isolinux/GRUB boot splash via `config/bootloaders/` |
@@ -334,7 +370,7 @@ is no persistence layer.
 
 ## Security toolset strategy
 
-`packages-security.list.chroot` adds more than 90 packages covering
+`packages-security.list.chroot` adds 140 packages covering
 reconnaissance, SMB/LDAP, web testing, packet capture, wireless, password
 attacks, forensics, reverse engineering, anonymity and hardware/RF work.
 `src`-level details and the full table are in
@@ -364,8 +400,9 @@ on a GPT disk, GRUB needs a small `ef02` BIOS boot partition; erase mode
 creates a 1 MB one automatically, while a pre-existing GPT disk used in
 partition mode must already have one.
 
-The custom kernel is built with `CONFIG_MODULE_SIG=n`, no trusted/revocation
-keys and no debug info. Shim and signed GRUB are included (live-build's
-default "auto" Secure Boot mode), but the kernel and its modules are unsigned,
-so firmware with Secure Boot enabled will reject the kernel. Disable Secure
-Boot to boot Eagle OS; signing the kernel is not implemented.
+The custom kernel is built with module signature support but enforcement off
+(`CONFIG_MODULE_SIG=y`, `CONFIG_MODULE_SIG_FORCE=n`, `MODULE_SIG_ALL=n`), no
+trusted/revocation keys and no debug info. Shim and signed GRUB are included
+(live-build's default "auto" Secure Boot mode), but the kernel and its modules
+are unsigned, so firmware with Secure Boot enabled will reject the kernel.
+Disable Secure Boot to boot Eagle OS; signing the kernel is not implemented.

@@ -1,0 +1,18 @@
+#!/bin/bash
+# eagle-installer-autostart - open the installer when the boot menu asked for
+# it ("Install Eagle OS on this computer" passes eagle.installer=1).
+#
+# Safe to leave installed: in a normal live session and on an installed
+# system it exits immediately.
+set -u
+
+[ -d /run/live/medium ] || exit 0
+grep -qE '(^|[[:space:]])eagle\.installer=1([[:space:]]|$)' /proc/cmdline || exit 0
+
+# Only once per live boot, even if the session restarts.
+if [ -e /tmp/.eagle-installer-started ]; then
+    exit 0
+fi
+: > /tmp/.eagle-installer-started
+
+exec /usr/local/bin/eagle-installer-gui

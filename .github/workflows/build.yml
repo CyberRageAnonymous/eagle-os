@@ -12,7 +12,7 @@ on:
           - iso
         default: all
       kernel_version:
-        description: "Exact kernel version (blank = latest of the series)"
+        description: "Exact kernel version (blank = pinned 6.12.121)"
         type: string
         default: ""
   push:
@@ -45,10 +45,11 @@ jobs:
 
   kernel:
     name: Linux kernel 6.12.y
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      KERNEL_VERSION: ${{ github.event.inputs.kernel_version }}
+      KERNEL_VERSION: ${{ github.event.inputs.kernel_version || '6.12.121' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -130,7 +131,7 @@ jobs:
 
   iso:
     name: ISO image
-    needs: kernel
+    needs: [lint, kernel]
     if: >-
       needs.kernel.result == 'success' &&
       (github.event_name != 'workflow_dispatch' ||
@@ -173,20 +174,144 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86
           bash scripts/smoke-test.sh
-          cat out/smoke-test.log | tail -n 20
 
-      - name: Publish release (tag builds only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: UEFI smoke test in QEMU (OVMF)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf
+          bash scripts/uefi-smoke-test.sh
+
+      - name: Upload smoke test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-logs
+          path: |
+            out/smoke-test.log*
+            out/uefi-smoke/serial.log
+            out/uefi-smoke/qemu.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Prepare release assets
+        if: success() && startsWith(github.ref, 'refs/tags/v')
         run: |
           set -euo pipefail
           iso="$(ls out/eagle-os-*.iso | head -n1)"
           name="$(basename "$iso")"
+          rm -rf out/release
           mkdir -p out/release
+
+          # GitHub Releases rejects assets larger than 2 GiB, so publish the
+          # ISO as ordered parts plus a join helper and the checksum of the
+          # complete image.
           split -b 1900M -d --suffix-length=2 "$iso" "out/release/${name}.part-"
-          sha256sum "$iso" > "out/release/${name}.sha256"
-          gh release create "${GITHUB_REF_NAME}" \
-            out/release/* \
-            --title "Eagle OS ${GITHUB_REF_NAME#v}" \
-            --notes-file docs/RELEASE_NOTES.md
+          ( cd out && sha256sum "$name" ) > "out/release/${name}.sha256"
+
+          cat > "out/release/join-eagle-os.sh" <<EOF
+          #!/bin/sh
+          # Join the Eagle OS ISO parts and verify the published checksum.
+          set -eu
+          name="$name"
+          out="\$name"
+          : > "\$out"
+          for part in "\$name".part-*; do
+              cat "\$part" >> "\$out"
+          done
+          if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum -c "\$name.sha256"
+          else
+              shasum -a 256 -c "\$name.sha256"
+          fi
+          echo "Ready: \$out"
+          EOF
+          chmod +x "out/release/join-eagle-os.sh"
+
+          cat > "out/release/join-eagle-os.bat" <<EOF
+          @echo off
+          setlocal enabledelayedexpansion
+          set "NAME=$name"
+          if exist "%NAME%" del "%NAME%"
+          for %%F in ("%NAME%.part-*") do (
+              if exist "%NAME%.tmp" del "%NAME%.tmp"
+              if exist "%NAME%" (
+                  copy /b "%NAME%"+"%%~fF" "%NAME%.tmp" >nul
+                  move /y "%NAME%.tmp" "%NAME%" >nul
+              ) else (
+                  copy /b "%%~fF" "%NAME%" >nul
+              )
+          )
+          echo.
+          echo Verifying SHA-256. Compare this value with $name.sha256:
+          certutil -hashfile "%NAME%" SHA256
+          echo.
+          echo Ready: %NAME%
+          pause
+          EOF
+
+          cat > "out/release/READ-ME-FIRST.txt" <<EOF
+          Eagle OS 1.0 (Genesis) - release download
+          ==========================================
+
+          GitHub limits each release asset to 2 GiB. The $name file is
+          therefore published in ordered parts:
+
+              ${name}.part-00
+              ${name}.part-01
+              (more parts may follow)
+
+          Join the parts first
+          --------------------
+          Linux or macOS:
+              sh join-eagle-os.sh
+
+          Windows:
+              double-click join-eagle-os.bat
+              (or run: copy /b ${name}.part-00+${name}.part-01 $name)
+
+          Verify the result
+          -----------------
+          Linux:
+              sha256sum -c $name.sha256
+          macOS:
+              shasum -a 256 -c $name.sha256
+          Windows:
+              certutil -hashfile $name SHA256
+
+          Compare the printed hash with the value in $name.sha256 before
+          writing the image to a USB stick.
+
+          Flash the image
+          ---------------
+          balenaEtcher (Windows/macOS/Linux), Rufus in DD mode (Windows), or:
+              sudo dd if=$name of=/dev/sdX bs=4M status=progress oflag=sync
+          Replace /dev/sdX with the whole USB device, not a partition.
+
+          Boot
+          ----
+          Disable Secure Boot in the firmware. The custom Eagle OS kernel is
+          unsigned, so UEFI firmware with Secure Boot enabled will refuse it.
+          Choose "Try Eagle OS (live session)" to test, or
+          "Install Eagle OS on this computer" to install.
+
+          Full instructions: docs/USAGE.md in the repository.
+          EOF
+
+          sed -i 's/^          //' out/release/join-eagle-os.sh \
+              out/release/join-eagle-os.bat out/release/READ-ME-FIRST.txt
+          ls -lh out/release
+
+      - name: Publish release (tag builds only)
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/release/* --clobber
+          else
+            gh release create "$tag" out/release/* \
+              --title "Eagle OS ${tag#v}" \
+              --notes-file docs/RELEASE_NOTES.md
+          fi

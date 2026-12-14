@@ -31,7 +31,7 @@ done
 # 2. Shell syntax
 # ---------------------------------------------------------------------------
 mapfile -t scripts < <(find . -path ./.git -prune -o -type f \
-    \( -name '*.sh' -o -name '*.hook.chroot' \
+    \( -name '*.sh' -o -name '*.hook.chroot' -o -name '*.hook.binary' \
        -o \( -name 'eagle-*' ! -name '*.*' \) \) -print)
 for f in "${scripts[@]}"; do
     if bash -n "$f" 2>/tmp/lint.err; then

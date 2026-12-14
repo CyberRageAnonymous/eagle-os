@@ -1,11 +1,11 @@
-# GRUB2 theme for Eagle OS 1.0 (Genesis)
+# GRUB2 theme for the installed Eagle OS system.
 # Built to fly.
 #
-# Background: the build renders the wallpaper SVG to background.png
-# (referenced as ${root}/background.png) in this theme directory.
+# Background: the build renders the default wallpaper to background.png
+# (referenced as background.png) in this theme directory.
 
-title-text: "Eagle OS"
-title-font: "DejaVu Sans Bold 48"
+title-text: "Eagle OS 1.0 (Genesis)"
+title-font: "DejaVu Sans Bold 40"
 title-color: "#2FA8FF"
 desktop-image: "background.png"
 desktop-color: "#0B0E14"
@@ -13,20 +13,20 @@ terminal-font: "DejaVu Sans Regular 14"
 
 + label {
     left = 20%
-    top = 18%
+    top = 17%
     width = 60%
     height = 5%
     align = "center"
     text = "Built to fly."
-    font = "DejaVu Sans Regular 20"
+    font = "DejaVu Sans Regular 18"
     color = "#8B949E"
 }
 
 + boot_menu {
     left = 25%
     width = 50%
-    top = 38%
-    height = 42%
+    top = 34%
+    height = 44%
     item_font = "DejaVu Sans Regular 18"
     item_color = "#E6EDF3"
     selected_item_font = "DejaVu Sans Bold 18"
@@ -53,7 +53,7 @@ terminal-font: "DejaVu Sans Regular 14"
     width = 60%
     height = 4%
     align = "center"
-    text = "Eagle OS 1.0 (Genesis)"
-    font = "DejaVu Sans Regular 14"
+    text = "Select an operating system or press ENTER to boot"
+    font = "DejaVu Sans Regular 13"
     color = "#8B949E"
 }

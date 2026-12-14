@@ -18,11 +18,16 @@ Eagle OS installer
 ====================
 
 How to install
- 1. Start the live session.
- 2. Open "Install Eagle OS" from the desktop, or run: sudo eagle-installer
- 3. Choose the target disk and read every warning carefully.
- 4. Type the device path when the installer asks for the final confirmation.
- 5. Wait for the system copy and the boot loader steps to finish.
+ 1. Boot the USB stick and choose "Install Eagle OS on this computer" in the
+    boot menu, or start the live session and open the "Install Eagle OS"
+    desktop icon.
+ 2. The installer opens in a terminal and runs as root through the live
+    session's sudo rule.
+ 3. Choose the target disk, boot mode, filesystem, hostname and user
+    account. Read every warning carefully.
+ 4. In erase mode, type the device path at the final confirmation.
+ 5. Wait for the system copy, the initramfs regeneration and the boot
+    loader steps to finish.
 
 Warnings
  - Choosing the erase option destroys every partition on the selected disk.
@@ -44,9 +49,9 @@ Type=Application
 Version=1.0
 Name=Install Eagle OS
 Comment=Install Eagle OS to a disk
-Exec=/usr/local/bin/eagle-installer
+Exec=/usr/local/bin/eagle-installer-gui
 Icon=drive-harddisk
-Terminal=true
+Terminal=false
 Categories=System;
 Keywords=install;setup;disk;
 EOF

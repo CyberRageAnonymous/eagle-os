@@ -192,8 +192,8 @@ ARGS=(
     --linux-packages "$KERNEL_PACKAGE"
     --linux-flavours "$KERNEL_FLAVOUR"
     --debian-installer none
-    --bootappend-live "boot=live components quiet splash hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
-    --bootappend-live-failsafe "boot=live components hostname=eagle-os noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 console=ttyS0,115200n8"
+    --bootappend-live "boot=live components quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
+    --bootappend-live-failsafe "boot=live components loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0"
     --memtest none
     --apt-indices false
     --checksums sha256
@@ -254,6 +254,30 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         warn "plymouth theme missing from image"
     fi
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
+fi
+
+# Verify the boot menus survived the live-build templates.  vesamenu hides
+# every menu label when "menu color screen" is present in graphics mode, so
+# fail the build instead of publishing an unusable boot menu.
+ISO_SYSLINUX="$WORK/binary/isolinux"
+if [ -f "$ISO_SYSLINUX/stdmenu.cfg" ]; then
+    if grep -q '^[[:space:]]*menu color screen' "$ISO_SYSLINUX/stdmenu.cfg"; then
+        die "isolinux stdmenu.cfg contains menu color screen (hides the menu text)"
+    fi
+    if grep -q 'Try Eagle OS (live session)' "$ISO_SYSLINUX/live.cfg" &&
+        grep -q 'Install Eagle OS on this computer' "$ISO_SYSLINUX/live.cfg"; then
+        log "OK: isolinux Try/Install menu entries present"
+    else
+        die "isolinux live.cfg does not contain the Try/Install entries"
+    fi
+fi
+if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
+    if grep -q 'Install Eagle OS on this computer' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -q 'set timeout=10' "$WORK/binary/boot/grub/grub.cfg"; then
+        log "OK: GRUB Try/Install menu entries present"
+    else
+        die "GRUB grub.cfg does not contain the Try/Install entries"
+    fi
 fi
 
 log "Done."

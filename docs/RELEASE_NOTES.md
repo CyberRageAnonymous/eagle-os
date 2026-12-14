@@ -2,82 +2,139 @@
 
 Built to fly.
 
+Eagle OS 1.0 "Genesis" is the first release of a Debian 13 (trixie),
+amd64, XFCE live and installable system with a custom kernel, a guided
+terminal installer, and a broad security toolkit. It targets machines
+with as little as 2 GB of RAM (4 GB recommended).
+
 ## Highlights
 
-- **Eagle OS identity.** A single product, branded across `/etc/os-release`,
-  `/etc/lsb-release`, motd/issue, hostname `eagle-os`, Plymouth and GRUB themes,
-  wallpapers, the ASCII logo and the `eagle-info` summary tool. English is the
-  default locale (`en_US.UTF-8`, UTC, US keyboard).
-- **Custom kernel.** Linux 6.12.y LTS built from kernel.org sources with a
-  Debian-derived configuration and `config/kernel/fragment.config`, carrying a
-  `-eagle` localversion. The kernel image package is staged into the ISO; debug
-  symbols and headers are not. The exact version and config origin are recorded
-  in `out/kernel/kernel-build-info.txt`.
-- **Desktop.** XFCE 4 with LightDM, Arc Dark / Papirus Dark, PipeWire, Firefox
-  ESR, and a fail-safe boot entry for problematic graphics hardware. The panel
-  layout, Whisker menu, Super shortcuts, terminal palette and JetBrains Mono
-  font are preconfigured for new users.
-- **Installer hardening.** The `whiptail` installer asks for multiple
-  confirmations (including typing the exact device path), refuses to install on
-  the disk holding the live medium, writes `/etc/fstab` by UUID, creates a
-  password-based sudo user, locks the root password, removes live-only state
-  (passwordless sudo, autologin, machine-id) and installs GRUB for BIOS or UEFI.
-- **Low-RAM and laptop work.** Compressed zram swap (zstd, 50% of RAM),
-  `earlyoom`, TLP battery profiles, `thermald`, `irqbalance`, a 32 MB volatile
-  journal and trimmed background services keep the image usable on 2 GB. Broad
-  Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools and extra filesystems widen
-  laptop support. The image is smoke-tested in QEMU with 2 GB.
-- **Security toolset.** A broad, Kali-style collection of more than 90
-  packages: reconnaissance, web testing, sniffing/MITM, wireless, password
-  attacks, forensics, reverse engineering, anonymity and hardware/RF tools,
-  plus Metasploit Framework from a strictly pinned Kali source. See
-  [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
-- **Build and verification.** Lint -> kernel -> ISO -> QEMU smoke test -> tagged
-  release, with cached kernel packages and split release assets.
+- **Branding.** A single identity across `/etc/os-release`,
+  `/etc/lsb-release`, motd/issue, the hostname `eagle-os`, the Plymouth
+  splash, the GRUB theme, the desktop wallpaper, and the `eagle-info`
+  summary tool. English is the default locale (`en_US.UTF-8`, US
+  keyboard, UTC). Six supplied wallpapers plus the generated default
+  alias ship in `/usr/share/backgrounds/eagle/`; the default
+  (`eagle-wallpaper.png`) is the cobalt "cobalt-halo" artwork,
+  centre-cropped to 1920x1080.
+- **Custom kernel with input/USB fix.** Linux 6.12.121-eagle, built from
+  kernel.org sources with a Debian-derived configuration plus
+  `config/kernel/fragment.config`. The build enforces the x86-64
+  baseline instruction set (`-march=x86-64 -mtune=generic`) for both the
+  kernel and its compressed boot stub, selects `DEBUG_INFO_NONE`, and
+  verifies at build time that USB host controllers, USB HID, PS/2
+  mouse and touchpad drivers, and I2C HID are built in - a kernel that
+  cannot see a keyboard, mouse, touchpad, or the live USB stick itself
+  must fail the build rather than ship.
+- **XFCE polish.** XFCE 4 with LightDM, Arc Dark / Papirus Dark,
+  PipeWire, Firefox ESR, a preconfigured panel with the Whisker menu,
+  Super-key shortcuts, a configured terminal palette, and JetBrains
+  Mono for the terminal. The boot menu offers a safe-graphics entry for
+  machines whose graphics hardware needs fallback modesetting.
+- **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus offer the same
+  top-level entries with a 10-second timeout: **Try Eagle OS (live
+  session)** (default), **Install Eagle OS on this computer** (boots the
+  live session and opens the installer), **Try Eagle OS (safe
+  graphics)**, and **Utilities** (medium verification on both; Hardware
+  Detection Tool and boot-from-first-hard-disk on BIOS, UEFI Firmware
+  Settings on UEFI).
+- **Installer.** A guided terminal installer (`eagle-installer`, also
+  available as the desktop icon **Install Eagle OS**) supporting
+  whole-disk erase or an existing partition as `/`, for either UEFI or
+  BIOS boot. It refuses to install onto the disk holding the live
+  medium, requires backup confirmation and (in erase mode) typing the
+  exact device path, asks for hostname, username, and `ext4`/`btrfs`
+  choice, writes `/etc/fstab` by UUID, installs GRUB, and removes the
+  live account's passwordless sudo and autologin. The root password is
+  locked; the user you create is the only login.
+- **Security toolkit.** A broad, Debian-based penetration-testing and
+  forensics collection covering reconnaissance, web testing, sniffing,
+  wireless, password attacks, exploitation, forensics, reverse
+  engineering, anonymity, and hardware/RF tools, plus
+  `metasploit-framework` from a strictly pinned Kali source (Kali
+  packages are pinned below Debian so only explicitly requested packages
+  are installed from Kali). See [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
+- **Hardening.** Locked root account, AppArmor profiles loaded, UFW
+  firewall enabled with a default-deny incoming policy (check with
+  `sudo ufw status verbose` and `sudo aa-status`), tuned sysctl
+  defaults, no SSH server installed, and no passwordless sudo or
+  autologin on the installed system.
+- **Low-RAM design.** Compressed zram swap (zstd, 50% of RAM), the
+  `earlyoom` out-of-memory guard, a small volatile journal, TLP power
+  tuning, and trimmed background services keep the live session usable
+  on 2 GB. Broad Xorg drivers, Wi-Fi/GPU firmware, and extra filesystems
+  widen laptop support.
 
 ## Installation
 
-1. Download `eagle-os-1.0-amd64.hybrid.iso` (or all `.part-*` files and join
-   them first, in alphabetical order).
-2. Verify: `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`
-3. Write to USB in DD mode: `sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync`
-4. Boot the USB device and choose **Eagle OS Live**. The live session logs in
-   as `user` with password `live`.
-5. Run **Install Eagle OS** from the desktop or execute
-   `sudo eagle-installer`.
+1. Download the release assets from
+   https://github.com/CyberRageAnonymous/eagle-os/releases - the ISO
+   parts (`eagle-os-1.0-amd64.hybrid.iso.part-00`, `.part-01`, ...),
+   `eagle-os-1.0-amd64.hybrid.iso.sha256`, `READ-ME-FIRST.txt`, and the
+   `join-eagle-os.sh` / `join-eagle-os.bat` helper for your platform.
+   (GitHub limits a single asset to 2 GiB and the ISO is larger, so the
+   ISO is published as split parts; follow `READ-ME-FIRST.txt`.)
+2. Join the parts in order, then verify:
+   `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`
+   (Windows: `certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256`,
+   compared with the published hash).
+3. Write the joined ISO to a USB stick (8 GB or larger) in DD/image
+   mode: balenaEtcher, Rufus in DD mode (not ISO mode), or `dd`.
+4. Disable Secure Boot in firmware - it is not supported, because the
+   custom kernel is unsigned - then boot the stick and choose
+   **Try Eagle OS (live session)**, or
+   **Install Eagle OS on this computer** to go straight to the installer.
+5. The live session logs in automatically. If you log out or lock the
+   screen, sign back in as `user` with password `live`. Start
+   **Install Eagle OS** from the desktop when you are ready.
 
 Full walkthrough: [USAGE.md](USAGE.md).
 
-## Verification note
+## Checksums
 
-Each release carries a `.sha256` file for the assembled ISO; `sha256sum -c`
-must print `OK` before you write the image. During the build,
-`config/live-build/build.sh` also inspects the squashfs with `unsquashfs -cat`
-to confirm the branded `/etc/os-release`, hostname `eagle-os`, Plymouth theme
-and ASCII logo. The QEMU smoke test boots the image and requires the
-`eagle-os login:` prompt without a kernel panic. These checks verify the image
-that was built, not the bytes you downloaded - the release checksum covers
-that.
+SHA-256 for the joined ISO: see the attached
+`eagle-os-1.0-amd64.hybrid.iso.sha256` asset for this release.
+
+The `.sha256` asset is generated when the release image is built and is
+also written into `READ-ME-FIRST.txt`. Always verify with
+`sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` (or
+`certutil -hashfile ... SHA256` on Windows) before writing the image; the
+check must pass before the stick is written.
 
 ## Known limitations
 
-- The custom kernel is unsigned: Shim and signed GRUB are present, but firmware
-  with Secure Boot enabled will reject the kernel. Disable Secure Boot.
-- The installer is a destructive guided shell installer, not a graphical one;
-  erase mode destroys every partition on the chosen disk.
-- No persistence layer exists: live-session changes are lost on reboot.
-- There is no automatic-update service; apt daily timers are disabled in the
-  image and updates are manual.
-- The security toolkit is a curated selection, not the complete Kali archive.
-  Metasploit is the only Kali-packaged tool in the default image; other
-  Kali-only tools can be installed explicitly from the pinned source.
-- NVIDIA proprietary drivers are not bundled; the open `nouveau` driver and
-  Mesa are included.
-- Only amd64 is built, with BIOS and UEFI legacy boot. Signing the custom
-  kernel is not implemented.
+- **Secure Boot is unsupported.** The custom kernel is unsigned;
+  firmware with Secure Boot enabled will reject it. Disable Secure Boot
+  in firmware settings.
+- **No release signing yet.** Downloads are verified with the published
+  SHA-256 checksum only; there is no signed release or signed kernel in
+  this version.
+- **Low-RAM guidance.** 2 GB RAM is usable for the live session and the
+  installed desktop, but 4 GB is recommended. The live system runs from
+  the USB stick, so a slow stick makes a 2 GB machine feel slower; use a
+  good USB 3 stick. In virtual machines use at least 2 GB RAM and
+  2 vCPUs, and enable a USB tablet (absolute pointing) device if the
+  mouse seems stuck.
+- **No persistence in the live session.** Changes made while running
+  from USB are lost on reboot. Install to disk to keep them.
+- **Manual updates.** Automatic apt timers are disabled in the image;
+  run `sudo apt update && sudo apt upgrade` on the installed system.
+  Archive kernel updates do not replace the custom `-eagle` kernel.
+- **Installer scope.** The installer is a guided terminal tool, not a
+  graphical dual-boot installer. Whole-disk mode erases the selected
+  disk; installing alongside another system is at your own risk.
+- **amd64 only, BIOS or UEFI.** No other architectures are built.
 
-## Source and checksums
+## Upgrade and installation note
 
-Kernel: https://kernel.org (version recorded in `kernel-build-info.txt`).
-Build system: https://github.com/CyberRageAnonymous/eagle-os
-Checksums: the `.sha256` file attached to this release.
+There is no in-place upgrade path from a live session: live changes are
+not persistent, so "upgrading" a running live system means installing
+to disk. On an already installed Eagle OS system, use
+`sudo apt update && sudo apt upgrade` for package updates; a future
+Eagle OS release with a new custom kernel is a fresh installation
+(back up your data first), not an apt upgrade. NVIDIA proprietary
+drivers are not bundled; the open drivers and Mesa are included, and
+Secure Boot must stay disabled for third-party kernel modules.
+
+Source: https://github.com/CyberRageAnonymous/eagle-os - build
+instructions in [BUILD.md](BUILD.md).

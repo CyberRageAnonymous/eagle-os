@@ -1,0 +1,26 @@
+#!/bin/bash
+# eagle-installer-gui - open the Eagle OS installer in a terminal.
+#
+# The live session has a passwordless sudo rule for the live user.  This
+# wrapper always runs the installer as root and keeps the terminal open if
+# the installer exits with an error, so the user can read the message.
+set -u
+
+if [ "$(id -u)" -eq 0 ]; then
+    exec /usr/local/bin/eagle-installer "$@"
+fi
+
+if [ -t 0 ] && [ -t 1 ]; then
+    exec sudo -n /usr/local/bin/eagle-installer "$@"
+fi
+
+if command -v xfce4-terminal >/dev/null 2>&1; then
+    printf -v install_cmd '%q ' sudo -n /usr/local/bin/eagle-installer "$@"
+    exec xfce4-terminal \
+        --title="Eagle OS Installer" \
+        --geometry=110x34 \
+        --hold \
+        --command="$install_cmd"
+fi
+
+exec sudo -n /usr/local/bin/eagle-installer "$@"
