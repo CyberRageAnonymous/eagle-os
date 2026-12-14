@@ -269,14 +269,26 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         fi
     done
     kali_pkgs="$(unsquashfs -cat "$SQUASH" var/lib/dpkg/status 2>/dev/null | awk '
-        /^Package:/ { pkg=$2 }
-        /^Version:/ { if ($2 ~ /\+kali/ && pkg != "libaio1t64") print pkg " " $2 }
+        BEGIN {
+            # Metasploit and its two Kali-only runtime dependencies are the
+            # only packages expected from the build-time Kali repository.
+            allowed = " libaio1t64 metasploit-framework oracle-instantclient-basic "
+        }
+        /^Package:/ {
+            pkg = $2
+            if (pkg ~ /^kali($|-)/)
+                print pkg " (Kali package name)"
+        }
+        /^Version:/ {
+            if ($2 ~ /kali/ && index(allowed, " " pkg " ") == 0)
+                print pkg " " $2
+        }
     ')"
     if [ -n "$kali_pkgs" ]; then
         printf '%s\n' "$kali_pkgs" >&2
-        die "unexpected Kali-packaged versions in the image"
+        die "unexpected Kali packages in the image"
     fi
-    log "OK: Kali build repository left no trace in the image"
+    log "OK: only Metasploit and its pinned Kali dependencies remain"
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
