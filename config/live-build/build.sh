@@ -28,7 +28,6 @@ VERSION="${VERSION:-$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
 VERSION="${VERSION:-1.0}"
 IMAGE_NAME="eagle-os"
 DISTRIBUTION="trixie"
-SERIES="${KERNEL_SERIES:-6.12}"
 
 for tool in lb debootstrap mksquashfs xorriso; do
     command -v "$tool" >/dev/null 2>&1 || die "missing tool: $tool"
@@ -142,8 +141,13 @@ if [ -d "$WALL_DIR" ]; then
         fi
     done
     if [ -n "$DEFAULT_SRC" ]; then
-        convert "$DEFAULT_SRC" -resize '1920x1080^' -gravity center \
-            -extent 1920x1080 "$BG/eagle-wallpaper.png"
+        if command -v convert >/dev/null 2>&1; then
+            convert "$DEFAULT_SRC" -resize '1920x1080^' -gravity center \
+                -extent 1920x1080 "$BG/eagle-wallpaper.png"
+        else
+            warn "ImageMagick convert not found; shipping uncropped default wallpaper"
+            cp -f "$DEFAULT_SRC" "$BG/eagle-wallpaper.png"
+        fi
         cp -f "$BG/eagle-wallpaper.png" "$GRUB_THEME/background.png"
         log "installed default wallpaper and GRUB background"
     else
@@ -253,6 +257,26 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     else
         warn "plymouth theme missing from image"
     fi
+    # Security gate: Kali is a build-time-only source for Metasploit and its
+    # libaio1t64 dependency. No Kali APT configuration or extra Kali-packaged
+    # versions may survive into the shipped image.
+    for leaked in etc/apt/sources.list.d/kali.list \
+                  etc/apt/preferences.d/kali.pref \
+                  etc/apt/trusted.gpg.d/kali.key.chroot.asc \
+                  etc/apt/trusted.gpg.d/kali.key.chroot.gpg; do
+        if unsquashfs -cat "$SQUASH" "$leaked" >/dev/null 2>&1; then
+            die "Kali APT configuration leaked into image: /$leaked"
+        fi
+    done
+    kali_pkgs="$(unsquashfs -cat "$SQUASH" var/lib/dpkg/status 2>/dev/null | awk '
+        /^Package:/ { pkg=$2 }
+        /^Version:/ { if ($2 ~ /\+kali/ && pkg != "libaio1t64") print pkg " " $2 }
+    ')"
+    if [ -n "$kali_pkgs" ]; then
+        printf '%s\n' "$kali_pkgs" >&2
+        die "unexpected Kali-packaged versions in the image"
+    fi
+    log "OK: Kali build repository left no trace in the image"
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
