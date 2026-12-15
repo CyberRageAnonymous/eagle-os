@@ -29,6 +29,9 @@ zstd
 openssh-client
 gnupg
 jq
+# PowerShell 7 is not packaged in Debian. The Kali build is installed from the
+# strictly pinned build-time Kali source (see config/archives/kali.pref.chroot).
+powershell
 
 # --- Disks, partitioning and installer support ---
 parted
@@ -74,7 +77,9 @@ intel-microcode
 
 # --- Xfce desktop ---
 xfce4
-xfce4-terminal
+# QTerminal is the default terminal emulator, configured with the Kali-Dark
+# colour scheme and the Fira Code font (see 0275-terminal.hook.chroot).
+qterminal
 xfce4-goodies
 xfce4-whiskermenu-plugin
 thunar
@@ -122,7 +127,10 @@ fonts-dejavu-core
 fonts-liberation2
 fonts-noto-color-emoji
 fonts-noto-core
-fonts-jetbrains-mono
+# Provides the U+327F glyph used by Kali's two-line prompt; Kali gets it
+# through kali-defaults-desktop, Eagle OS installs it explicitly because
+# apt recommends are disabled.
+fonts-droid-fallback
 papirus-icon-theme
 arc-theme
 qt5-gtk-platformtheme

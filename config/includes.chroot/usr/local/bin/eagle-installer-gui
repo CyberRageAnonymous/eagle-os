@@ -1,9 +1,10 @@
 #!/bin/bash
 # eagle-installer-gui - open the Eagle OS installer in a terminal.
 #
-# The live session has a passwordless sudo rule for the live user.  This
-# wrapper always runs the installer as root and keeps the terminal open if
-# the installer exits with an error, so the user can read the message.
+# The boot menu starts eagle-installer.service directly on tty1.  This
+# wrapper is used by the desktop icon in a "Try Eagle OS" session.  It always
+# runs the installer as root and keeps the terminal open after it exits, so
+# the user can read any error message.
 set -u
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -20,13 +21,12 @@ if [ -t 0 ] && [ -t 1 ]; then
     exec sudo -n /usr/local/bin/eagle-installer "$@"
 fi
 
-if command -v xfce4-terminal >/dev/null 2>&1; then
-    printf -v install_cmd '%q ' sudo -n /usr/local/bin/eagle-installer "$@"
-    exec xfce4-terminal \
-        --title="Eagle OS Installer" \
-        --geometry=110x34 \
-        --hold \
-        --command="$install_cmd"
+printf -v install_cmd '%q ' sudo -n /usr/local/bin/eagle-installer "$@"
+
+# QTerminal is the default terminal.  The inner shell keeps the window open
+# after a failure and passes the installer's exit status through.
+if command -v qterminal >/dev/null 2>&1; then
+    exec qterminal -e bash -lc "$install_cmd; rc=\$?; echo; echo \"Installer finished (status \$rc).\"; read -r -p 'Press Enter to close...' _; exit \$rc"
 fi
 
 exec sudo -n /usr/local/bin/eagle-installer "$@"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Root Terminal
+Comment=Open a terminal with root privileges
+Exec=qterminal -e sudo -i
+Icon=utilities-terminal_su
+Terminal=false
+StartupNotify=true
+Categories=System;TerminalEmulator;
+Keywords=root;terminal;sudo;administrator;

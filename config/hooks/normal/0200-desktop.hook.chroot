@@ -82,7 +82,7 @@ Type=Application
 Version=1.0
 Name=Terminal
 Comment=Use the command line
-Exec=xfce4-terminal
+Exec=qterminal
 Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
@@ -94,16 +94,19 @@ chmod 0755 /etc/skel/Desktop/eagle-terminal.desktop
 mkdir -p /etc/xdg
 cat > /etc/xdg/mimeapps.list <<'EOF'
 [Default Applications]
-text/plain=mousepad.desktop
-text/markdown=mousepad.desktop
-image/png=ristretto.desktop
-image/jpeg=ristretto.desktop
-image/gif=ristretto.desktop
+text/plain=eagle-notepad.desktop
+text/markdown=eagle-notepad.desktop
+text/x-log=eagle-notepad.desktop
+text/csv=eagle-notepad.desktop
+application/json=eagle-notepad.desktop
+image/png=org.xfce.ristretto.desktop
+image/jpeg=org.xfce.ristretto.desktop
+image/gif=org.xfce.ristretto.desktop
 video/mp4=mpv.desktop
 video/x-matroska=mpv.desktop
 audio/mpeg=mpv.desktop
 audio/x-wav=mpv.desktop
-application/pdf=evince.desktop
+application/pdf=org.gnome.Evince.desktop
 x-scheme-handler/http=firefox-esr.desktop
 x-scheme-handler/https=firefox-esr.desktop
 x-scheme-handler/about=firefox-esr.desktop
@@ -113,8 +116,10 @@ log "configured default applications"
 
 # --- Services -------------------------------------------------------------
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl enable NetworkManager bluetooth cups >/dev/null 2>&1 || true
-    log "enabled NetworkManager, bluetooth and cups (best effort)"
+    # CUPS is socket-activated: the daemon starts on the first print job
+    # instead of adding its startup time to every boot.
+    systemctl enable NetworkManager bluetooth cups.socket >/dev/null 2>&1 || true
+    log "enabled NetworkManager, bluetooth and the CUPS socket"
 fi
 
 # --- Live user sudo rights -------------------------------------------------

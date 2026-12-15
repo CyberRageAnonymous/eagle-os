@@ -1,5 +1,5 @@
 [Configuration]
-FontName=JetBrains Mono 11
+FontName=Fira Code 10
 MiscAlwaysShowTabs=FALSE
 MiscBell=FALSE
 MiscDefaultGeometry=110x30
@@ -8,10 +8,10 @@ MiscCursorShape=TERMINAL_CURSOR_SHAPE_BLOCK
 MiscShowScrollbar=FALSE
 MiscSlimTabs=FALSE
 LastWindowGeometry=
-ColorForeground=#E6EDF3
-ColorBackground=#0D1117
-ColorCursor=#FFB000
-ColorPalette=#0D1117;#FF6B6B;#3FB950;#FFB000;#58A6FF;#BC8CFF;#39C5CF;#E6EDF3;#484F58;#FF8A80;#56D364;#FFC94D;#79B8FF;#D2A8FF;#56D4DD;#FFFFFF
+ColorForeground=#FFFFFF
+ColorBackground=#23252E
+ColorCursor=#FFFFFF
+ColorPalette=#1F2229;#D41919;#5EBDAB;#FEA44C;#367BF0;#9755B3;#49AEE6;#E6E6E6;#198388;#EC0101;#47D4B9;#FF8A18;#277FFF;#962AC3;#05A1F7;#FFFFFF
 ColorBold=#FFFFFF
 ColorBoldUseDefault=FALSE
 ScrollingLines=10000

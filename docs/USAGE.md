@@ -196,7 +196,7 @@ choices (only the **Utilities** submenu differs):
 | Menu entry | What it does |
 | --- | --- |
 | **Try Eagle OS (live session)** | Default. Boots the live system with the normal kernel options (`quiet splash`). Use this first. |
-| **Install Eagle OS on this computer** | Boots the live session and opens the installer automatically, so you can install without starting it by hand. |
+| **Install Eagle OS on this computer** | Runs the installer on the text console before the live desktop. It asks for the user account and hostname first, then the disk. |
 | **Try Eagle OS (safe graphics)** | Boots the live system with fallback graphics options (`nomodeset` and related parameters). Use this if the normal entry gives a black screen or a corrupted display. |
 | **Utilities** | Sub-menu with medium verification and recovery helpers rather than a normal boot: UEFI firmware settings on UEFI, and the Hardware Detection Tool plus boot-from-first-hard-disk on BIOS. |
 
@@ -254,22 +254,31 @@ boot menu entry **Install Eagle OS on this computer**, or in a terminal:
 sudo eagle-installer
 ```
 
-The installer is a terminal (`whiptail`) program. It asks a series of
-questions; read each one. It refuses to install onto the disk that holds
-the running live medium. The steps, in order, are:
+The installer is a terminal (`whiptail`) program. The boot-menu entry
+runs it on tty1 before LightDM starts; the desktop icon and
+`sudo eagle-installer` start the same program inside a QTerminal. It asks
+a series of questions; read each one. It refuses to install onto the disk
+that holds the running live medium. The steps, in order, are:
 
-1. **Welcome.** The installer explains that it is destructive and asks
-   you to continue only if you have backed up your data.
-2. **Select target disk.** Choose the disk from the list (for example
+1. **Welcome and account.** The installer explains that it is
+   destructive, then asks for the user account and hostname first, like
+   Kali. Enter a username (default `user`) and its password twice.
+   Passwords must be at least 12 characters and use three of: lowercase,
+   uppercase, digits, symbols. The account is created with a home
+   directory and is added to the `sudo` group; the root password is
+   locked. The hostname defaults to `eagle-os`.
+2. **Back up confirmation.** Confirm that you have backed up your data
+   before anything on the disk is changed.
+3. **Select target disk.** Choose the disk from the list (for example
    `/dev/sda` or `/dev/nvme0n1`). Loop, zram, optical, and RAM devices
    are not offered.
-3. **Installation mode.** Choose either:
+4. **Installation mode.** Choose either:
    - **Erase the whole disk and install Eagle OS**, or
    - **Use an existing partition as /**. Select the root partition when
      asked; its contents will be erased. The partition must be at least
      10 GiB and must not be an EFI, BIOS boot, Microsoft reserved or swap
      partition.
-4. **Boot mode (UEFI machines).** The installer recommends UEFI boot.
+5. **Boot mode (UEFI machines).** The installer recommends UEFI boot.
    - Erase mode: a new 512 MB EFI system partition is created
      automatically on the selected disk.
    - Partition mode: enter an existing `vfat` EFI system partition on the
@@ -285,14 +294,8 @@ the running live medium. The steps, in order, are:
    partition; erase mode creates one automatically. In partition mode on
    a GPT disk without one, GRUB installation will fail - add an `ef02`
    partition first (for example with `gdisk`), or use erase mode.
-5. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
+6. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
    the root partition.
-6. **Hostname and user account.** Enter a hostname (default `eagle-os`),
-   then a username (default `user`) and its password twice. Passwords
-   must be at least 12 characters and use three of: lowercase, uppercase,
-   digits, symbols. The account is created with a home directory and is
-   added to the `sudo` group; the root password is locked. All answers
-   are collected before anything on the disk is changed.
 7. **Final confirmation.** Erase mode: read the warning, confirm, then
    type the exact device path (for example `/dev/sda`) when asked. If the
    typed path does not match, nothing is changed and the installer stops.
@@ -305,14 +308,16 @@ the running live medium. The steps, in order, are:
    several minutes, especially from a slow USB stick on a 2 GB machine.
    Leave the machine alone until it finishes.
 10. **Boot loader and cleanup.** The installer writes `/etc/fstab` by
-    UUID, sets the hostname and creates your account, removes live-only
-    state (the passwordless sudo rule, live autologin, the live machine-id
-    is reset to an empty file so the installed system generates its own,
-    console autologin drop-ins, live-tools, live-boot and live-config; the
-    live `user` account is always removed), regenerates the initramfs and
-    verifies that it contains no live-boot components, then installs GRUB.
-    On UEFI it writes the removable fallback loader and, when the firmware
-    permits it, adds an `Eagle OS` NVRAM boot entry.
+    UUID, applies the hostname and creates the account you entered first,
+    removes live-only state (the passwordless sudo rule, live autologin,
+    the live machine-id is reset to an empty file so the installed system
+    generates its own, console autologin drop-ins, live-tools, live-boot
+    and live-config; the live `user` account is removed, and recreated
+    under the name and password you chose if you kept the default),
+    regenerates the initramfs and verifies that it contains no live-boot
+    components, then installs GRUB. On UEFI it writes the removable
+    fallback loader and, when the firmware permits it, adds an `Eagle OS`
+    NVRAM boot entry.
 11. **Reboot.** The installer asks whether to reboot now. Remove the USB
     stick before or during the reboot so the firmware boots from the
     disk you installed to.
@@ -399,8 +404,16 @@ can be installed on a running system with `sudo apt install <package>`.
   1920x1080 alias of the cobalt "cobalt-halo" artwork.
 - **Panel and menus:** right-click the panel; the Whisker menu is the
   applications menu.
-- **Terminal:** `xfce4-terminal` ships with configured defaults; edit
-  them from the terminal's own preferences.
+- **Terminal:** QTerminal is the default (`Super+Return` or the panel
+  icon). It ships the Kali-Dark palette, Fira Code, and Kali's two-line
+  prompt with box-drawing separators, using Kali's colours (green/blue
+  for users, bright blue/red for root). Edit the system defaults in
+  `/etc/xdg/qterminal.org/qterminal.ini`; personal changes go to
+  `~/.config/qterminal.org/qterminal.ini`.
+- **Everyday tools:** **Root Terminal** (`sudo -i` inside QTerminal),
+  **PowerShell 7** (`pwsh` inside QTerminal), **Notepad** (Mousepad) and
+  the usual Xfce utilities are in the Whisker menu. Root Terminal uses
+  your own sudo password; the live `user` has passwordless sudo.
 
 Settings changed in the live session are lost on reboot. Settings on the
 installed system are saved in your home directory.

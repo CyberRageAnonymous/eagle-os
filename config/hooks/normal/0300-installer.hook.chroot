@@ -19,15 +19,15 @@ Eagle OS installer
 
 How to install
  1. Boot the USB stick and choose "Install Eagle OS on this computer" in the
-    boot menu, or start the live session and open the "Install Eagle OS"
-    desktop icon.
- 2. The installer opens in a terminal and runs as root through the live
-    session's sudo rule.
- 3. Choose the target disk, boot mode, filesystem, hostname and user
-    account. Read every warning carefully.
- 4. In erase mode, type the device path at the final confirmation.
- 5. Wait for the system copy, the initramfs regeneration and the boot
+    boot menu. The installer starts on the text console before the live
+    desktop and asks for the user account first, like Kali.
+ 2. Then choose the target disk, boot mode and filesystem. Read every
+    warning carefully.
+ 3. In erase mode, type the device path at the final confirmation.
+ 4. Wait for the system copy, the initramfs regeneration and the boot
     loader steps to finish.
+ 5. If you prefer the live session, choose "Try Eagle OS (live session)"
+    instead and open the "Install Eagle OS" desktop icon when ready.
 
 Warnings
  - Choosing the erase option destroys every partition on the selected disk.
@@ -69,6 +69,7 @@ cat > /etc/systemd/system/eagle-live-info.service <<'EOF'
 [Unit]
 Description=Show Eagle OS live boot information
 ConditionPathExists=/run/live/medium
+ConditionKernelCommandLine=!eagle.installer=1
 
 [Service]
 Type=oneshot
@@ -85,5 +86,18 @@ mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -sf ../eagle-live-info.service \
     /etc/systemd/system/multi-user.target.wants/eagle-live-info.service
 log "installed eagle-live-info.service"
+
+# --- Boot-time installer ---------------------------------------------------
+# The install boot entry passes eagle.installer=1.  This oneshot unit owns
+# tty1 and is ordered before the display manager, so the installer runs
+# before any live desktop appears.  If the user cancels, the unit exits and
+# LightDM starts the normal live session.
+if [ -f /etc/systemd/system/eagle-installer.service ]; then
+    ln -sf ../eagle-installer.service \
+        /etc/systemd/system/multi-user.target.wants/eagle-installer.service
+    log "enabled boot-time eagle-installer.service"
+else
+    log "warning: eagle-installer.service is missing"
+fi
 
 log "installer hook finished"

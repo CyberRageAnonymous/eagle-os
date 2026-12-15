@@ -41,10 +41,18 @@ branding layer on top:
 3. live-boot mounts the xz-compressed `filesystem.squashfs` through an overlay;
    live-config creates the live user and applies the locale, keyboard and
    timezone defaults.
-4. Plymouth draws the boot splash, LightDM starts and the XFCE session appears.
+4. On the **Install** entry, `eagle-installer.service` (enabled at
+   `multi-user.target`, ordered `Before=getty@tty1.service` and
+   `Before=display-manager.service`) takes over tty1 and runs the installer
+   before any graphical session.  If the user cancels, the unit exits and
+   LightDM starts the normal live desktop.  On the **Try** entry the service
+   condition is false.
+5. Plymouth draws the boot splash; after the installer exits or is skipped,
+   LightDM starts and the XFCE session appears.
 
-The smoke test verifies this path: `scripts/smoke-test.sh` boots the ISO in
-QEMU over serial and waits for the `eagle-os login:` prompt.
+The smoke test verifies the live boot path: `scripts/smoke-test.sh` boots the
+ISO in QEMU over serial and waits for the `eagle-os login:` prompt. Install
+mode is exercised by the boot-menu installer itself and by manual VM testing.
 
 ## Source tree
 
@@ -59,7 +67,9 @@ eagle-os/
 |   |   |-- 0100-branding.hook.chroot identity, theme, hostname, GRUB config
 |   |   |-- 0150-initramfs.hook.chroot create missing initrd images
 |   |   |-- 0200-desktop.hook.chroot  LightDM, sudoers, launchers, defaults
-|   |   |-- 0300-installer.hook.chroot installer runtime, live greeting
+|   |   |-- 0250-security-menu.hook.chroot Eagle Security menu and launchers
+|   |   |-- 0275-terminal.hook.chroot QTerminal, Kali-Dark, Kali prompt
+|   |   |-- 0300-installer.hook.chroot installer runtime, boot installer unit
 |   |   |-- 0400-locale.hook.chroot   en_US.UTF-8, UTC, US keyboard
 |   |   |-- 0500-performance.hook.chroot zram, earlyoom, power services
 |   |   |-- 0600-hardening.hook.chroot firewall, AppArmor, auditd, sysctl
@@ -68,8 +78,7 @@ eagle-os/
 |   |-- includes.chroot/usr/local/bin/
 |   |   |-- eagle-info                system summary tool
 |   |   |-- eagle-installer           guided disk installer (whiptail)
-|   |   |-- eagle-installer-gui       terminal launcher used by the desktop
-|   |   |-- eagle-installer-autostart live install-mode autostart helper
+|   |   |-- eagle-installer-gui       QTerminal launcher used by the desktop
 |   |   `-- eagle-welcome             live-session welcome notification
 |   |-- kernel/fragment.config        CONFIG_* overrides for the kernel
 |   `-- live-build/
@@ -237,26 +246,34 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   session in as `user`, and the installer removes every `*autologin*` drop-in
   from the target), places the
   installer, Firefox and terminal launchers on the desktop, sets default
-  applications, enables NetworkManager, Bluetooth and CUPS, and installs the
-  live sudoers rule `user ALL=(ALL) NOPASSWD: ALL`.
+  applications, enables NetworkManager, Bluetooth and CUPS socket
+  activation, and installs the live sudoers rule
+  `user ALL=(ALL) NOPASSWD: ALL`.
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
   Security** menu, its submenus and one launcher per installed security tool.
-  Command-line tools open a terminal with their help text; Wireshark, Zenmap,
+  Command-line tools open a QTerminal with their help text; Wireshark, Zenmap,
   Gufw and ClamTK start directly. The menu definition is inserted into
   `/etc/xdg/menus/xfce-applications.menu` so it does not depend on the
   session's `XDG_MENU_PREFIX`.
+- `0275-terminal.hook.chroot`: selects QTerminal as
+  `x-terminal-emulator`, checks the shipped QTerminal defaults (Kali-Dark
+  colour scheme, Fira Code font) and appends the Kali two-line prompt to
+  `/etc/skel/.bashrc` and `/root/.bashrc`. The prompt glyphs are written as
+  bash `$'\uXXXX'` escapes to keep the repository ASCII-only.
 - `0300-installer.hook.chroot`: makes `eagle-*` tools executable, writes the
-  installer README, removes Calamares config, registers the system desktop
-  entry, and installs `eagle-live-info.service`, which prints the boot greeting
-  on tty1 only when `/run/live/medium` exists.  The XDG autostart entries
-  `eagle-installer.desktop` and `eagle-welcome.desktop` open the installer when
-  `eagle.installer=1` is on the kernel command line and show a short welcome
-  notification in a normal live session.
+  installer README, removes Calamares config, registers the desktop entry, and
+  enables `eagle-installer.service` for the boot-menu Install entry. The
+  service owns tty1 and runs before `display-manager.service`, so no live
+  desktop appears first. `eagle-live-info.service` is skipped in install mode
+  and prints the boot greeting only in a normal live session.
 - `0400-locale.hook.chroot`: generates `en_US.UTF-8`, sets `LANG` and
   `LANGUAGE`, links `/etc/localtime` to UTC, writes `/etc/timezone`, and sets
   the US pc105 keyboard layout.
-- `0500-performance.hook.chroot`: configures zram compressed swap, earlyoom,
-  TLP and the low-RAM sysctl/journald limits, enabling only units that exist.
+- `0500-performance.hook.chroot`: configures zram compressed swap, a single
+  earlyoom policy (systemd-oomd is masked), TLP, the low-RAM sysctl/journald
+  limits and systemd stop timeouts, and disables boot-time services that are
+  not needed on a live medium (ModemManager, ClamAV daemons, standalone
+  wpa_supplicant, CUPS daemon in favour of socket activation).
 - `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
   AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
   [SECURITY.md](SECURITY.md); it never installs packages.
@@ -386,15 +403,18 @@ attacks, forensics, reverse engineering, anonymity and hardware/RF work.
 [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
 
 Debian trixie is authoritative. `config/archives/kali.list.chroot` adds Kali
-rolling only for `metasploit-framework`, with `kali.pref.chroot` pinning all
-Kali packages to priority 100 so Debian always wins when both archives have a
-package. `libaio1t64` has a narrow pin-500 exception because Metasploit needs a
-newer build than trixie ships. The Kali key is an ASCII-armored public key in
-`config/archives/kali.key.chroot`; live-build installs it as
-`/etc/apt/trusted.gpg.d/kali.key.chroot.asc` for the chroot pass. The source,
-pin and key are chroot-only and are removed before the binary stage, so the
-installed system tracks Debian alone. Removing the security list and the
-`config/archives/kali.*` files returns the image to a Debian-only toolset.
+rolling only as a build-time source for `metasploit-framework` and PowerShell
+7, with `kali.pref.chroot` pinning all Kali packages to priority 100 so Debian
+always wins when both archives have a package. `libaio1t64` and `powershell`
+have narrow pin-500 exceptions because Metasploit needs a newer `libaio1t64`
+than trixie ships and trixie does not ship PowerShell; Kali's `libicu78` is
+pinned out so PowerShell uses Debian's `libicu76`. The Kali key
+is an ASCII-armored public key in `config/archives/kali.key.chroot`; live-build
+installs it as `/etc/apt/trusted.gpg.d/kali.key.chroot.asc` for the chroot
+pass. The source, pin and key are chroot-only and are removed before the
+binary stage, so the installed system tracks Debian alone. Removing the
+security and desktop lists and the `config/archives/kali.*` files returns the
+image to a Debian-only toolset.
 
 `build.sh` copies every `packages*.list.chroot` file into live-build's
 `config/package-lists/`, so the base, security, hardware and low-RAM lists are

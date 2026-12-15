@@ -257,9 +257,85 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     else
         warn "plymouth theme missing from image"
     fi
-    # Security gate: Kali is a build-time-only source for Metasploit and its
-    # libaio1t64 dependency. No Kali APT configuration or extra Kali-packaged
-    # versions may survive into the shipped image.
+    # The default terminal must be the Kali-styled QTerminal in the final
+    # image, and the boot-menu installer unit must be enabled.
+    if unsquashfs -cat "$SQUASH" etc/xdg/qterminal.org/qterminal.ini 2>/dev/null |
+        grep -qx 'colorScheme=Kali-Dark'; then
+        log "OK: Kali-Dark QTerminal defaults installed"
+    else
+        die "QTerminal defaults are missing from the image"
+    fi
+    if unsquashfs -cat "$SQUASH" usr/share/qtermwidget6/color-schemes/Kali-Dark.colorscheme 2>/dev/null |
+        grep -qx 'Description=Kali Dark'; then
+        log "OK: Kali-Dark colour scheme installed"
+    else
+        die "Kali-Dark colour scheme is missing from the image"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/systemd/system/eagle-installer.service 2>/dev/null |
+        grep -q 'ConditionKernelCommandLine=eagle.installer=1'; then
+        log "OK: boot-time installer unit installed"
+    else
+        die "boot-time installer unit is missing from the image"
+    fi
+    # The enablement symlink and the alternatives link are symlinks, and
+    # unsquashfs -cat does not follow them. Read the link targets with -ll and
+    # verify the regular unit file separately.
+    installer_link="$(unsquashfs -ll "$SQUASH" \
+        etc/systemd/system/multi-user.target.wants/eagle-installer.service \
+        2>/dev/null | awk '/ -> / { print $NF }' || true)"
+    case "$installer_link" in
+        ../eagle-installer.service|/etc/systemd/system/eagle-installer.service)
+            if unsquashfs -cat "$SQUASH" \
+                etc/systemd/system/eagle-installer.service 2>/dev/null |
+                grep -q 'ExecStart=/usr/local/bin/eagle-installer'; then
+                log "OK: boot-time installer unit is enabled"
+            else
+                die "boot-time installer unit has no eagle-installer ExecStart"
+            fi
+            ;;
+        *)
+            die "boot-time installer unit is not enabled (link: ${installer_link:-missing})"
+            ;;
+    esac
+    xterm_link="$(unsquashfs -ll "$SQUASH" \
+        etc/alternatives/x-terminal-emulator 2>/dev/null |
+        awk '/ -> / { print $NF }' || true)"
+    if [ "$xterm_link" = "/usr/bin/qterminal" ]; then
+        log "OK: qterminal is the default x-terminal-emulator"
+    else
+        die "x-terminal-emulator is not qterminal (link: ${xterm_link:-missing})"
+    fi
+    for launcher in eagle-root-terminal eagle-powershell eagle-notepad; do
+        if unsquashfs -cat "$SQUASH" "usr/share/applications/$launcher.desktop" \
+            >/dev/null 2>&1; then
+            log "OK: $launcher desktop entry installed"
+        else
+            die "$launcher desktop entry is missing from the image"
+        fi
+    done
+    if unsquashfs -cat "$SQUASH" etc/skel/.bashrc 2>/dev/null |
+        grep -q '^# >>> Eagle OS Kali prompt >>>$'; then
+        log "OK: Kali-style prompt installed"
+    else
+        die "Kali-style prompt is missing from /etc/skel/.bashrc"
+    fi
+    if unsquashfs -ll "$SQUASH" \
+        usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf \
+        2>/dev/null | grep -q 'DroidSansFallbackFull.ttf'; then
+        log "OK: Kali prompt fallback glyph font installed"
+    else
+        die "fonts-droid-fallback is missing (needed for the U+327F prompt glyph)"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/fonts/conf.d/99-eagle-fallback-fonts.conf \
+        2>/dev/null | grep -q 'Droid Sans Fallback'; then
+        log "OK: terminal fallback font chain installed"
+    else
+        die "fontconfig fallback chain is missing from the image"
+    fi
+    # Security gate: Kali is a build-time-only source for Metasploit,
+    # PowerShell 7 and their pinned runtime dependencies. No Kali APT
+    # configuration or extra Kali-packaged versions may survive into the
+    # shipped image.
     for leaked in etc/apt/sources.list.d/kali.list \
                   etc/apt/preferences.d/kali.pref \
                   etc/apt/trusted.gpg.d/kali.key.chroot.asc \
@@ -270,9 +346,10 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     done
     kali_pkgs="$(unsquashfs -cat "$SQUASH" var/lib/dpkg/status 2>/dev/null | awk '
         BEGIN {
-            # Metasploit and its two Kali-only runtime dependencies are the
-            # only packages expected from the build-time Kali repository.
-            allowed = " libaio1t64 metasploit-framework oracle-instantclient-basic "
+            # Metasploit, PowerShell and their Kali-only runtime dependencies
+            # are the only packages expected from the build-time Kali
+            # repository.
+            allowed = " libaio1t64 metasploit-framework oracle-instantclient-basic powershell "
         }
         /^Package:/ {
             pkg = $2
@@ -288,7 +365,7 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         printf '%s\n' "$kali_pkgs" >&2
         die "unexpected Kali packages in the image"
     fi
-    log "OK: only Metasploit and its pinned Kali dependencies remain"
+    log "OK: only Metasploit, PowerShell and their pinned Kali dependencies remain"
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
@@ -301,18 +378,20 @@ if [ -f "$ISO_SYSLINUX/stdmenu.cfg" ]; then
         die "isolinux stdmenu.cfg contains menu color screen (hides the menu text)"
     fi
     if grep -q 'Try Eagle OS (live session)' "$ISO_SYSLINUX/live.cfg" &&
-        grep -q 'Install Eagle OS on this computer' "$ISO_SYSLINUX/live.cfg"; then
+        grep -q 'Install Eagle OS on this computer' "$ISO_SYSLINUX/live.cfg" &&
+        grep -q 'eagle.installer=1' "$ISO_SYSLINUX/live.cfg"; then
         log "OK: isolinux Try/Install menu entries present"
     else
-        die "isolinux live.cfg does not contain the Try/Install entries"
+        die "isolinux live.cfg does not contain the Try/Install entries with eagle.installer=1"
     fi
 fi
 if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
     if grep -q 'Install Eagle OS on this computer' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -q 'set timeout=10' "$WORK/binary/boot/grub/grub.cfg"; then
+        grep -q 'set timeout=10' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -q 'eagle.installer=1' "$WORK/binary/boot/grub/grub.cfg"; then
         log "OK: GRUB Try/Install menu entries present"
     else
-        die "GRUB grub.cfg does not contain the Try/Install entries"
+        die "GRUB grub.cfg does not contain the Try/Install entries with eagle.installer=1"
     fi
 fi
 

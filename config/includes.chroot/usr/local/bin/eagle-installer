@@ -95,6 +95,14 @@ fail() {
     exit 1
 }
 
+# Cancelling a question before anything has been written is not a failure.
+# Exit successfully so the boot-menu unit releases tty1 and LightDM can start
+# the live desktop, and so the desktop launcher closes without an error.
+cancel_install() {
+    log "cancelled by the user at: $*"
+    exit 0
+}
+
 unmount_target() {
     set +e
     if mountpoint -q "$TARGET"; then
@@ -555,7 +563,7 @@ ask_hostname() {
     while :; do
         value=$(inputbox "Hostname" \
             "Enter the hostname for the installed system:" "eagle-os") ||
-            fail "The installation was cancelled."
+            cancel_install "hostname"
         if [ -z "$value" ]; then
             value=eagle-os
         fi
@@ -611,7 +619,7 @@ ask_user() {
     while :; do
         username=$(inputbox "User account" \
             "Enter the name of the first user:" "user") ||
-            fail "The installation was cancelled."
+            cancel_install "user account"
         if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
             msg "Invalid username" "$username is not a valid username.
 Use lowercase letters, digits, '-' and '_', starting with a letter."
@@ -638,14 +646,14 @@ Use lowercase letters, digits, '-' and '_', starting with a letter."
     while :; do
         password=$(passwordbox "User password" \
             "Enter the password for $username (at least 12 characters, with three of: lowercase, uppercase, digits, symbols).") ||
-            fail "The installation was cancelled."
+            cancel_install "user password"
         if ! password_strength_ok "$password" "$username"; then
             msg "Weak password" "Use at least 12 characters with three of: lowercase, uppercase, digits, symbols.
 Avoid repeating one character more than three times."
             continue
         fi
         password2=$(passwordbox "User password" "Repeat the password:") ||
-            fail "The installation was cancelled."
+            cancel_install "user password confirmation"
         if [ "$password" != "$password2" ]; then
             msg "Passwords do not match" "The two passwords differ. Try again."
             continue
@@ -837,12 +845,13 @@ sanitize_live_artifacts() {
     # Boot-menu installer and welcome helpers are live-only.
     rm -f "$TARGET/usr/local/bin/eagle-installer" \
           "$TARGET/usr/local/bin/eagle-installer-gui" \
-          "$TARGET/usr/local/bin/eagle-installer-autostart" \
           "$TARGET/usr/local/bin/eagle-welcome"
     rm -f "$TARGET/etc/xdg/autostart/eagle-installer.desktop" \
           "$TARGET/etc/xdg/autostart/eagle-welcome.desktop"
     rm -f "$TARGET/usr/share/applications/eagle-installer.desktop"
     rm -f "$TARGET/etc/skel/Desktop/eagle-installer.desktop"
+    rm -f "$TARGET/etc/systemd/system/eagle-installer.service"
+    rm -f "$TARGET/etc/systemd/system/multi-user.target.wants/eagle-installer.service"
     rm -f "$TARGET/etc/systemd/system/eagle-live-info.service"
     rm -f "$TARGET/etc/systemd/system/multi-user.target.wants/eagle-live-info.service"
 
@@ -861,8 +870,8 @@ sanitize_live_artifacts() {
         log "disabled live autologin in /etc/lightdm"
     fi
 
-    # Kali is only a build-time source for Metasploit; the installed system
-    # stays on Debian.
+    # Kali is only a build-time source for Metasploit and PowerShell; the
+    # installed system stays on Debian.
     rm -f "$TARGET"/etc/apt/sources.list.d/kali*
     rm -f "$TARGET"/etc/apt/preferences.d/kali*
     rm -f "$TARGET"/etc/apt/trusted.gpg.d/kali*
@@ -1016,10 +1025,15 @@ main() {
     whiptail --title "Eagle OS installer" --msgbox \
         "Welcome to the Eagle OS installer.
 
-This tool writes the live system to a disk and sets up the boot loader.
+The first step creates your user account and hostname. Then you will choose
+the disk that receives the live system.
 
-It is destructive: every question is a chance to stop. Read them.
+This tool is destructive: every question is a chance to stop. Read them.
 " 22 78 || true
+
+    # Account details come first, like Kali: identity before disk questions.
+    ask_user
+    ask_hostname
 
     if ! yesno "Before you continue" "Back up your data first.
 
@@ -1092,11 +1106,6 @@ Install for BIOS boot anyway?"; then
     fi
 
     ROOT_FS=$(choose_fs) || exit 0
-
-    # Collect every answer before anything destructive happens: a typo or a
-    # cancelled prompt must not leave a half-installed disk.
-    ask_hostname
-    ask_user
 
     if [ "$mode" = "erase" ]; then
         confirm_erase || exit 0

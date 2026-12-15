@@ -1,0 +1,133 @@
+#!/bin/bash
+# 0275-terminal.hook.chroot
+# Make QTerminal the default terminal and install the Kali-style prompt.
+set -e
+
+log() { printf '[0275-terminal] %s\n' "$*"; }
+
+# --- Default terminal emulator ---------------------------------------------
+if [ -x /usr/bin/qterminal ] && command -v update-alternatives >/dev/null 2>&1; then
+    # qterminal registers itself at priority 40 in its postinst.  Do not add a
+    # second, higher-priority entry for the same path; just make sure it is
+    # registered and select it.
+    if ! update-alternatives --list x-terminal-emulator 2>/dev/null |
+        grep -qx '/usr/bin/qterminal'; then
+        update-alternatives --install /usr/bin/x-terminal-emulator \
+            x-terminal-emulator /usr/bin/qterminal 60 >/dev/null 2>&1 || true
+    fi
+    update-alternatives --set x-terminal-emulator /usr/bin/qterminal \
+        >/dev/null 2>&1 || true
+    log "set qterminal as x-terminal-emulator"
+fi
+
+# --- System configuration ---------------------------------------------------
+if [ -f /etc/xdg/qterminal.org/qterminal.ini ]; then
+    chmod 0644 /etc/xdg/qterminal.org/qterminal.ini
+    log "QTerminal defaults are installed"
+fi
+if [ -f /usr/share/qtermwidget6/color-schemes/Kali-Dark.colorscheme ]; then
+    chmod 0644 /usr/share/qtermwidget6/color-schemes/Kali-Dark.colorscheme
+    log "Kali-Dark colour scheme is installed"
+fi
+
+# --- Kali two-line prompt ---------------------------------------------------
+# The prompt uses U+250C/U+2500/U+2514 box drawing characters and U+327F.
+# They are written as bash $'\uXXXX' escapes so the repository stays ASCII.
+install_prompt() {
+    local file="$1"
+    [ -f "$file" ] || : > "$file"
+    if grep -q '^# >>> Eagle OS Kali prompt >>>$' "$file"; then
+        log "Kali prompt already present in $file"
+        return 0
+    fi
+    cat >> "$file" <<'EOF'
+
+# >>> Eagle OS Kali prompt >>>
+# Kali Linux two-line prompt. Keep the glyphs as escapes: the source files
+# in the Eagle OS repository are ASCII-only.
+force_color_prompt=yes
+
+if [ -n "$force_color_prompt" ]; then
+    if [ -x /usr/bin/tput ] && tput setaf 1 >&/dev/null; then
+        color_prompt=yes
+    else
+        color_prompt=
+    fi
+fi
+
+PROMPT_ALTERNATIVE=twoline
+NEWLINE_BEFORE_PROMPT=yes
+
+if [ "$color_prompt" = yes ]; then
+    VIRTUAL_ENV_DISABLE_PROMPT=1
+
+    prompt_color='\[\033[;32m\]'
+    info_color='\[\033[1;34m\]'
+    prompt_symbol=$'\u327f'
+    prompt_top_left=$'\u250c'
+    prompt_bottom_left=$'\u2514'
+    prompt_line=$'\u2500'
+    if [ "$EUID" -eq 0 ]; then
+        prompt_color='\[\033[;94m\]'
+        info_color='\[\033[1;31m\]'
+    fi
+    case "$PROMPT_ALTERNATIVE" in
+        twoline)
+            PS1=$prompt_color"${prompt_top_left}${prompt_line}${prompt_line}"'${debian_chroot:+($debian_chroot)'"${prompt_line}${prompt_line}"'}${VIRTUAL_ENV:+(\[\033[0;1m\]$(basename $VIRTUAL_ENV)'$prompt_color')}('$info_color'\u'$prompt_symbol'\h'$prompt_color')-[\[\033[0;1m\]\w'$prompt_color']\n'$prompt_color"${prompt_bottom_left}${prompt_line}"$info_color'\$\[\033[0m\] '
+            ;;
+        oneline)
+            PS1='${VIRTUAL_ENV:+($(basename $VIRTUAL_ENV)) }${debian_chroot:+($debian_chroot)}'$info_color'\u@\h\[\033[00m\]:'$prompt_color'\[\033[01m\]\w\[\033[00m\]\$ '
+            ;;
+        backtrack)
+            PS1='${VIRTUAL_ENV:+($(basename $VIRTUAL_ENV)) }${debian_chroot:+($debian_chroot)}\[\033[01;31m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ '
+            ;;
+    esac
+    unset prompt_color
+    unset info_color
+    unset prompt_symbol
+    unset prompt_top_left
+    unset prompt_bottom_left
+    unset prompt_line
+else
+    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w\$ '
+fi
+unset color_prompt force_color_prompt
+
+# If this is an xterm set the title to user@host:dir
+case "$TERM" in
+xterm*|rxvt*|Eterm|aterm|kterm|gnome*|alacritty|qterminal*)
+    PS1="\[\e]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\a\]$PS1"
+    ;;
+esac
+
+[ "$NEWLINE_BEFORE_PROMPT" = yes ] && PROMPT_COMMAND="PROMPT_COMMAND=echo"
+# <<< Eagle OS Kali prompt <<<
+EOF
+    log "installed Kali prompt in $file"
+}
+
+install_prompt /etc/skel/.bashrc
+install_prompt /root/.bashrc
+
+# --- Icon and desktop databases --------------------------------------------
+# Keep exactly one terminal and one text editor in the menu: QTerminal is the
+# Kali-styled default, and Notepad is the Mousepad launcher.  The packages stay
+# installed so internal helpers and file associations keep working.
+hide_menu_entry() {
+    local file="/usr/share/applications/$1"
+    [ -f "$file" ] || return 0
+    sed -i '/^NoDisplay=/d; /^\[Desktop Entry\]/a NoDisplay=true' "$file"
+    log "hid duplicate menu entry $1"
+}
+hide_menu_entry org.xfce.mousepad.desktop
+hide_menu_entry xfce4-terminal.desktop
+hide_menu_entry qterminal-drop.desktop
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+fi
+
+log "terminal hook finished"
+exit 0

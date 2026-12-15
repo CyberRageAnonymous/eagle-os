@@ -24,6 +24,6 @@ xfce4-netload-plugin
 xfce4-systemload-plugin
 
 # --- Fonts for the terminal and desktop ---
-# JetBrains Mono is the terminal font (see terminalrc); do not duplicate
-# it in packages-hardware.list.chroot.
-fonts-jetbrains-mono
+# Fira Code is the QTerminal font, matching Kali's terminal configuration.
+# Do not duplicate it in packages-hardware.list.chroot.
+fonts-firacode

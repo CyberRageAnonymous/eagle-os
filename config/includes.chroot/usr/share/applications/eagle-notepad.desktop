@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Notepad
+Comment=Write notes and edit text files
+Exec=mousepad %F
+TryExec=mousepad
+Icon=accessories-text-editor
+Terminal=false
+StartupNotify=true
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;application/json;
+Keywords=notepad;text;editor;notes;write;

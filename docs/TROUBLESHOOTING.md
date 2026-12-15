@@ -170,6 +170,42 @@ If it does not:
 - Re-download any part that is still corrupt, then re-verify. Do not
   write a stick from an ISO whose checksum does not match.
 
+## The install entry skips the installer
+
+The **Install Eagle OS on this computer** entry adds `eagle.installer=1`
+to the kernel command line. The installer is a systemd oneshot unit that
+owns tty1 and is ordered before LightDM:
+
+```bash
+grep -o 'eagle.installer=1' /proc/cmdline
+systemctl status eagle-installer.service
+journalctl -b -u eagle-installer.service
+```
+
+If the unit is skipped, check `ConditionPathExists=/run/live/medium`; the
+installer only runs in a live session. If LightDM started first, confirm
+that `/etc/systemd/system/multi-user.target.wants/eagle-installer.service`
+exists. Cancelling the installer exits the unit and starts the normal live
+desktop, so no reboot is needed to try the live session.
+
+## Boot or shutdown is slow
+
+- See which unit is holding the boot:
+  `systemd-analyze blame` and `systemd-analyze critical-chain`.
+- Check for failed or repeatedly restarting units: `systemctl --failed`.
+- The image masks `systemd-oomd` and relies on `earlyoom` only; check
+  `systemctl status earlyoom`. The tune is in `/etc/default/earlyoom`.
+- ClamAV signature downloads, ModemManager and the standalone
+  wpa_supplicant service are disabled at boot. Start them on demand with
+  `sudo systemctl start ModemManager` or
+  `sudo systemctl start clamav-freshclam`.
+- CUPS is socket-activated; the daemon starts with the first print job.
+- Shutdown is bounded by `/etc/systemd/system.conf.d/90-eagle-timeouts.conf`
+  (`DefaultTimeoutStopSec=20s`). A service that still takes the full
+  timeout is named in `journalctl -b -1` and should be reported.
+- For a boot that appears stuck before the desktop, remove `quiet splash`
+  from the boot entry to see the last kernel and systemd message.
+
 ## Plymouth splash does not appear
 
 - Plymouth is shown at boot, not in the live desktop. Check

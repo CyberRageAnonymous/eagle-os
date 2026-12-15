@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=PowerShell 7
+Comment=Automation and configuration shell
+Exec=qterminal -e pwsh
+Icon=eagle-powershell
+Terminal=false
+StartupNotify=true
+Categories=System;TerminalEmulator;
+Keywords=powershell;pwsh;shell;terminal;script;automation;

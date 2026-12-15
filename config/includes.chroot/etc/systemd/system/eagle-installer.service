@@ -1,0 +1,25 @@
+[Unit]
+Description=Eagle OS installer (boot menu install mode)
+Documentation=file:///usr/share/eagle/installer/README.txt
+ConditionKernelCommandLine=eagle.installer=1
+ConditionPathExists=/run/live/medium
+After=local-fs.target systemd-vconsole-setup.service
+Before=getty@tty1.service display-manager.service
+Conflicts=getty@tty1.service
+# The live desktop must not start while the installer owns the console.
+
+[Service]
+Type=oneshot
+Environment=TERM=linux
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=/usr/local/bin/eagle-installer
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

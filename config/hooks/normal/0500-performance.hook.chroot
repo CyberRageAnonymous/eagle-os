@@ -85,7 +85,7 @@ fi
 if [ ! -f /etc/default/earlyoom ] && command -v earlyoom >/dev/null 2>&1; then
     mkdir -p /etc/default
     cat > /etc/default/earlyoom <<'EOF'
-EARLYOOM_ARGS="-r 3600 -m 8,4 -s 50,25 --avoid (^|/)(Xorg|xfwm4|lightdm|systemd|xfce4-session)$ --prefer firefox"
+EARLYOOM_ARGS="-r 3600 -m 5,3 -s 25,10 --avoid (^|/)(Xorg|xfwm4|lightdm|systemd|xfce4-session)$ --prefer firefox"
 EOF
     log "wrote /etc/default/earlyoom fallback"
 fi
@@ -118,11 +118,30 @@ disable_if_present apt-daily-upgrade.timer
 disable_if_present apt-daily-upgrade.service
 disable_if_present man-db.timer
 disable_if_present e2scrub_all.timer
+disable_if_present e2scrub_reap.service
 disable_if_present NetworkManager-wait-online.service
+disable_if_present systemd-networkd-wait-online.service
 disable_if_present cups-browsed.service
+# CUPS is socket-activated: no daemon startup on every boot.
+disable_if_present cups.service
+enable_if_present cups.socket
+# NetworkManager starts wpa_supplicant on demand; the standalone unit only
+# duplicates that work and can race the desktop network applet.
+disable_if_present wpa_supplicant.service
+# ModemManager probes every serial device at boot.  Keep the package and
+# tools for WWAN laptops, but start the daemon on demand.
+disable_if_present ModemManager.service
+# ClamAV signature downloads must not run on a live medium that may be
+# offline; ClamTK and freshclam remain available manually.
+disable_if_present clamav-freshclam.service
+disable_if_present clamav-daemon.service
 # Metasploit pulls in PostgreSQL; keep it off at boot on the live image.
 # Start it on demand for msfdb with: systemctl start postgresql
 disable_if_present postgresql.service
+# earlyoom owns the low-memory policy; systemd-oomd can kill whole desktop
+# cgroups and make applications disappear under memory pressure.
+mask_if_present systemd-oomd.service
+mask_if_present systemd-oomd.socket
 mask_if_present avahi-daemon.service
 mask_if_present avahi-daemon.socket
 

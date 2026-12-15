@@ -76,11 +76,14 @@ sudo ufw delete allow 4444/tcp   # when finished
 
 - Debian archive areas are `main contrib non-free non-free-firmware`.
 - Debian trixie is the authoritative distribution. `config/archives/kali.list.chroot`
-  adds Kali rolling only as a source for `metasploit-framework`.
+  adds Kali rolling only as a build-time source for `metasploit-framework` and
+  PowerShell 7.
 - `config/archives/kali.pref.chroot` pins every Kali package to priority 100, so
   a Debian package always wins when both archives provide it. Kali-only
-  dependencies are still installable, and `libaio1t64` has a narrow exception
-  at priority 500 because Metasploit needs a newer build than trixie ships.
+  dependencies are still installable, with a narrow priority-500 exception for
+  `libaio1t64` (Metasploit needs a newer build than trixie ships) and
+  `powershell`. Kali's `libicu78` is pinned to -1 so PowerShell uses Debian's
+  `libicu76`, which satisfies its version range.
 - The Kali archive key is `config/archives/kali.key.chroot` (ASCII-armored);
   live-build detects the PGP block and installs it in the build chroot as
   `/etc/apt/trusted.gpg.d/kali.key.chroot.asc`.
@@ -88,17 +91,21 @@ sudo ufw delete allow 4444/tcp   # when finished
   the binary stage, so the installed system has a Debian-only `sources.list`;
   this also means the installed system does not automatically gain new Kali
   packages.
-- The security list names `metasploit-framework` explicitly. Apt installs it at
-  priority 100 because an explicit request is allowed even for a pinned
-  archive, while the pin keeps Kali from replacing core Debian packages.
+- The security and desktop lists name `metasploit-framework` and
+  `powershell` explicitly. Apt installs Metasploit from the pin-100 Kali
+  archive because an explicit request is allowed even at that priority, while
+  `powershell` and `libaio1t64` have narrow pin-500 exceptions. The general
+  pin keeps Kali from replacing core Debian packages. PowerShell's ICU
+  requirement is met by Debian's `libicu76`.
 - `config/live-build/build.sh` copies every `packages*.list.chroot` file into
   live-build's `config/package-lists/` directory, so the security, hardware and
   low-RAM lists are staged without editing the build script.
 
 The third-party repository is a deliberate trade-off. If you do not want
-Metasploit or the Kali source, remove `metasploit-framework` from the security
-list and delete `config/archives/kali.*`; the rest of the toolkit is pure
-Debian. Rebuild and re-run the lint and dry-run checks afterwards.
+Metasploit, PowerShell or the Kali source, remove `metasploit-framework` from
+the security list, remove `powershell` from the desktop list and delete
+`config/archives/kali.*`; the rest of the toolkit is pure Debian. Rebuild and
+re-run the lint and dry-run checks afterwards.
 
 ## Using the tools
 

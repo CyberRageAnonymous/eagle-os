@@ -40,7 +40,10 @@
       <property name="show-button-title" type="bool" value="false"/>
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
-        <value type="string" value="xfce4-terminal.desktop"/>
+        <value type="string" value="qterminal.desktop"/>
+        <value type="string" value="eagle-notepad.desktop"/>
+        <value type="string" value="eagle-root-terminal.desktop"/>
+        <value type="string" value="eagle-powershell.desktop"/>
         <value type="string" value="eagle-wireshark.desktop"/>
         <value type="string" value="eagle-security-shell.desktop"/>
         <value type="string" value="thunar.desktop"/>
@@ -51,7 +54,7 @@
     <property name="plugin-2" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="firefox-esr.desktop"/>
-        <value type="string" value="xfce4-terminal.desktop"/>
+        <value type="string" value="qterminal.desktop"/>
         <value type="string" value="eagle-wireshark.desktop"/>
         <value type="string" value="thunar.desktop"/>
       </property>
@@ -83,7 +86,7 @@
     <property name="plugin-8" type="string" value="clock">
       <property name="digital-layout" type="uint" value="3"/>
       <property name="digital-time-format" type="string" value="%H:%M"/>
-      <property name="digital-time-font" type="string" value="JetBrains Mono 11"/>
+      <property name="digital-time-font" type="string" value="Fira Code 11"/>
       <property name="tooltip-format" type="string" value="%A %d %B %Y"/>
     </property>
     <property name="plugin-9" type="string" value="actions">

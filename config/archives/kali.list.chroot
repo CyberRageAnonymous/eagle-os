@@ -1,5 +1,7 @@
-# Kali rolling is enabled ONLY as a source for metasploit-framework.
-# Every Kali package is pinned to priority 100 in kali.pref.chroot, so Debian
-# trixie remains the authoritative distribution; the only exceptions are the
-# explicitly pinned packages below (libaio1t64, needed by metasploit).
+# Kali rolling is enabled ONLY as a build-time source for Metasploit,
+# PowerShell 7 and their pinned runtime dependencies. Every other Kali
+# package is pinned to priority 100 in kali.pref.chroot, so Debian trixie
+# remains the authoritative distribution; the explicit exception is
+# libaio1t64 (needed by Metasploit) and powershell. Kali's libicu78 is pinned
+# out so PowerShell uses Debian's libicu76.
 deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware

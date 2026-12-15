@@ -1,8 +1,8 @@
 #!/bin/bash
 # 0750-verify-packages.hook.chroot
-# Sanity gate: Kali is enabled solely for metasploit-framework and its
-# libaio1t64 dependency. Refuse to build if any other package carries a
-# Kali-specific version (the pin should prevent that).
+# Sanity gate: Kali is enabled solely for metasploit-framework,
+# libaio1t64 and PowerShell 7. Refuse to build if any other package
+# carries a Kali-specific version (the pin should prevent that).
 set -e
 
 log() { printf '[0750-verify-packages] %s\n' "$*"; }
@@ -10,7 +10,7 @@ log() { printf '[0750-verify-packages] %s\n' "$*"; }
 [ -x /usr/bin/dpkg-query ] || exit 0
 
 unexpected="$(dpkg-query -W -f='${Status}\t${Package}\t${Version}\n' 2>/dev/null | \
-    awk -F'\t' '$1 == "install ok installed" && $3 ~ /\+kali/ && $2 != "libaio1t64" { print $2 " " $3 }')"
+    awk -F'\t' '$1 == "install ok installed" && $3 ~ /\+kali/ && $2 != "libaio1t64" && $2 != "powershell" { print $2 " " $3 }')"
 if [ -n "$unexpected" ]; then
     printf '[0750-verify-packages] ERROR: unexpected Kali-packaged versions in the live rootfs:\n%s\n' "$unexpected" >&2
     exit 1

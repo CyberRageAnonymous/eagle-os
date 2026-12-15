@@ -93,7 +93,7 @@ Type=Application
 Version=1.0
 Name=$name
 Comment=$comment
-Exec=xfce4-terminal --title=Eagle-Security-$slug --geometry=110x30 -x bash -lc "$command 2>&1 | head -60; echo; echo 'Eagle OS: $example'; exec bash"
+Exec=qterminal -e bash -lc "$command 2>&1 | head -60; echo; echo 'Eagle OS: $example'; exec bash"
 Icon=$icon
 Terminal=false
 StartupNotify=true
@@ -108,7 +108,7 @@ Type=Application
 Version=1.0
 Name=$name
 Comment=$comment
-Exec=xfce4-terminal --title=Eagle-Security-$slug --geometry=110x30 -x $command
+Exec=qterminal -e bash -lc "$command; echo; exec bash"
 Icon=$icon
 Terminal=false
 StartupNotify=true
@@ -317,7 +317,7 @@ Type=Application
 Version=1.0
 Name=Security Shell
 Comment=Open a terminal for the Eagle OS security toolkit
-Exec=xfce4-terminal --title=Eagle-Security-Shell --geometry=110x30
+Exec=qterminal
 Icon=utilities-terminal
 Terminal=false
 StartupNotify=true

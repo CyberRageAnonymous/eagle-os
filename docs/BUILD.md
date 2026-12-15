@@ -263,7 +263,8 @@ The build script copies every `packages*.list.chroot` file, so a separate list
 `build.sh`. Installer dependencies (`whiptail`, `sgdisk` via `gdisk`, `rsync`,
 `grub*`, `parted`, `dosfstools`, `e2fsprogs`) are already present and should be
 kept. Third-party archives live in `config/archives/`; the current Kali source
-is pinned in `kali.pref.chroot` and is used only for `metasploit-framework`.
+is pinned in `kali.pref.chroot` and is used only for `metasploit-framework`,
+its `libaio1t64` dependency, and PowerShell 7.
 
 ## How to change branding
 
@@ -308,7 +309,7 @@ same 10-second timeout, after which the default entry boots (their
 | Entry | Behaviour |
 | --- | --- |
 | **Try Eagle OS (live session)** | Default entry; boots the live system with `quiet splash` |
-| **Install Eagle OS on this computer** | Boots the live session and opens the installer automatically |
+| **Install Eagle OS on this computer** | Starts the installer on tty1 before LightDM, then starts the live desktop only if the installer is cancelled |
 | **Try Eagle OS (safe graphics)** | Live session with fallback graphics options (`nomodeset` and related parameters) |
 | **Utilities** | Sub-menu. Both: verify the boot medium. BIOS only: Hardware Detection Tool, boot from the first hard disk. UEFI only: UEFI Firmware Settings. |
 

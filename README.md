@@ -55,15 +55,16 @@ USB 3 stick is strongly recommended).
    DD/image mode (balenaEtcher, Rufus in DD mode - not ISO mode - or
    `dd`), disable Secure Boot in firmware, and boot the stick. Choose
    **Try Eagle OS (live session)** to try it, or
-   **Install Eagle OS on this computer** to install directly. The live
-   login is `user` / `live`, with passwordless sudo in the live session
-   only; live changes are not persistent.
-3. **Install.** From the desktop icon **Install Eagle OS** (or
-   `sudo eagle-installer`), follow the prompts: back up first - the
-   installer is destructive. It offers whole-disk erase or an existing
-   partition, BIOS or UEFI boot, hostname/username/password prompts,
-   installs GRUB, and removes the live passwordless sudo and autologin.
-   Remove the USB stick when prompted to reboot.
+   **Install Eagle OS on this computer** to start the installer on the
+   text console before the live desktop appears. The live login is
+   `user` / `live`, with passwordless sudo in the live session only;
+   live changes are not persistent.
+3. **Install.** The boot-menu installer starts with the user account and
+   hostname, then asks for the disk: back up first - the installer is
+   destructive. It offers whole-disk erase or an existing partition,
+   BIOS or UEFI boot, installs GRUB, and removes the live passwordless
+   sudo and autologin. You can also open **Install Eagle OS** from the
+   live desktop. Remove the USB stick when prompted to reboot.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).
@@ -72,11 +73,12 @@ Full instructions: [Usage guide](docs/USAGE.md),
 
 | Area | What is included |
 | --- | --- |
-| Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR |
+| Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR, Kali-style QTerminal (Kali-Dark, Fira Code, two-line prompt) |
 | Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
-| Installer | Guided terminal installer: whole-disk or existing-partition, UEFI or BIOS GRUB, `ext4`/`btrfs`, user creation, live-state cleanup |
-| Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends |
-| Low RAM | zram compressed swap, `earlyoom`, TLP, small volatile journal, trimmed background services; usable at 2 GB, better at 4 GB |
+| Installer | Guided terminal installer: starts before the live desktop from the boot menu, user account and hostname first, whole-disk or existing-partition, UEFI or BIOS GRUB, `ext4`/`btrfs`, live-state cleanup |
+| Everyday tools | Root Terminal, PowerShell 7, Notepad/Mousepad, Firefox ESR, Thunar, Galculator and the Xfce utilities |
+| Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends. PowerShell 7 is installed from the same pinned source and uses Debian's ICU 76 |
+| Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
 | Boot | One hybrid ISO: isolinux (BIOS) and GRUB (UEFI) with the same top-level menu - Try live, Install, safe graphics, Utilities (BIOS: HDT, medium check, local boot; UEFI: firmware settings, medium check); Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
