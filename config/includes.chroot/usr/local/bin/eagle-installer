@@ -81,9 +81,12 @@ mkdir -p "$(dirname "$LOG_FILE")"
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"; }
 
 msg() { whiptail --title "$1" --msgbox "$2" 20 78 || true; }
-info() { whiptail --title "$1" --infobox "$2" 10 70; }
+# A UI redraw must never abort a destructive operation (set -e is active).
+info() { whiptail --title "$1" --infobox "$2" 10 70 || true; }
 inputbox() { whiptail --title "$1" --inputbox "$2" 0 0 "${3:-}" 3>&1 1>&2 2>&3; }
-passwordbox() { whiptail --title "$1" --passwordbox "$2" 0 0 3>&1 1>&2 2>&3; }
+# passwordbox needs explicit dimensions: whiptail's auto-size (0 0) drops the
+# prompt text entirely for password fields.
+passwordbox() { whiptail --title "$1" --passwordbox "$2" 12 72 3>&1 1>&2 2>&3; }
 yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
 
 fail() {
@@ -183,15 +186,21 @@ check_bios_boot_partition() {
 }
 
 devices_menu() {
-    local name type desc
+    local name type desc size
     local -a args=()
     while read -r name type; do
         [ "$type" = "disk" ] || continue
         case "$name" in
-            /dev/loop*|/dev/zram*|/dev/sr*|/dev/ram*) continue ;;
+            /dev/loop*|/dev/zram*|/dev/sr*|/dev/ram*|/dev/fd*) continue ;;
             # eMMC hardware boot and RPMB areas are not user data disks.
             /dev/mmcblk*boot*|/dev/mmcblk*rpmb) continue ;;
         esac
+        # Ignore devices too small to hold the system (for example the legacy
+        # floppy driver's 4 KiB /dev/fd0) so the menu only lists real targets.
+        size=$(lsblk -dbnro SIZE "$name" 2>/dev/null | head -n 1 || true)
+        if ! [[ "$size" =~ ^[0-9]+$ ]] || [ "$size" -lt 1073741824 ]; then
+            continue
+        fi
         # A disk that backs an active LVM/RAID/crypt stack is not a safe
         # install target: erasing it would destroy the holder's data.
         if lsblk -no TYPE "$name" 2>/dev/null |
@@ -369,7 +378,7 @@ mount_target() {
 }
 
 copy_system() {
-    local rc=0 needed avail
+    local rc=0 needed avail progress_file pct rpid
     # Catch an undersized target before a long copy fails halfway through.
     # du sees the whole live root through the overlay and stays on that
     # filesystem; the 5% + 1 GiB headroom covers metadata and logs.
@@ -379,15 +388,28 @@ copy_system() {
         [ "$avail" -lt $((needed + needed / 20 + 1073741824)) ]; then
         fail "The target filesystem has $((avail / 1048576)) MiB free, but Eagle OS needs about $((needed / 1048576)) MiB plus headroom. Use a larger partition or disk."
     fi
-    info "Copying" "Copying the live system to $TARGET. This can take several minutes..."
-    rsync -aHAX --info=progress2 \
+    progress_file=$(mktemp /tmp/eagle-copy-progress.XXXXXX)
+    info "Copying" "Copying the live system to $TARGET...\n\nProgress: 0%"
+    # Keep rsync detached from the UI: the progress box only reads its
+    # output file, so dismissing or redrawing a dialog can never disturb the
+    # copy. Errors continue to go to the installer log.
+    rsync -aHAX --info=progress2 --no-inc-recursive \
         --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
         --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/target \
         --exclude=/var/cache/apt/archives --exclude=/live --exclude=/boot/efi \
         --exclude=/home/user --exclude=/etc/sudoers.d/live \
         --exclude=/root/.bash_history \
         --exclude=/var/log/eagle-installer.log \
-        / "$TARGET/" >> "$LOG_FILE" 2>&1 || rc=$?
+        / "$TARGET/" > "$progress_file" 2>> "$LOG_FILE" &
+    rpid=$!
+    while kill -0 "$rpid" 2>/dev/null; do
+        pct=$(tail -c 8192 "$progress_file" 2>/dev/null | tr '\r' '\n' |
+            awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+%$/) { sub(/%$/, "", $i); last = $i } } END { if (last != "") print last }')
+        info "Copying" "Copying the live system to $TARGET...\n\nProgress: ${pct:-0}%"
+        sleep 2
+    done
+    wait "$rpid" || rc=$?
+    rm -f "$progress_file"
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 24 ]; then
         fail "Copying the system failed (rsync exit $rc)."
     fi

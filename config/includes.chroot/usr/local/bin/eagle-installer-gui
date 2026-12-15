@@ -10,6 +10,12 @@ if [ "$(id -u)" -eq 0 ]; then
     exec /usr/local/bin/eagle-installer "$@"
 fi
 
+# The copy and initramfs steps run for many minutes without input.  A live
+# session has a public password, so its locker adds no security here; stop it
+# (and display blanking) so the progress dialogs are never hidden.
+xset s off -dpms s noblank 2>/dev/null || true
+pkill -x light-locker 2>/dev/null || true
+
 if [ -t 0 ] && [ -t 1 ]; then
     exec sudo -n /usr/local/bin/eagle-installer "$@"
 fi
