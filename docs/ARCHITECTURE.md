@@ -239,6 +239,12 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   installer, Firefox and terminal launchers on the desktop, sets default
   applications, enables NetworkManager, Bluetooth and CUPS, and installs the
   live sudoers rule `user ALL=(ALL) NOPASSWD: ALL`.
+- `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
+  Security** menu, its submenus and one launcher per installed security tool.
+  Command-line tools open a terminal with their help text; Wireshark, Zenmap,
+  Gufw and ClamTK start directly. The menu definition is inserted into
+  `/etc/xdg/menus/xfce-applications.menu` so it does not depend on the
+  session's `XDG_MENU_PREFIX`.
 - `0300-installer.hook.chroot`: makes `eagle-*` tools executable, writes the
   installer README, removes Calamares config, registers the system desktop
   entry, and installs `eagle-live-info.service`, which prints the boot greeting

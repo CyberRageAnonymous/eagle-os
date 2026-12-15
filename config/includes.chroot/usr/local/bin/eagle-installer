@@ -685,7 +685,7 @@ create_user() {
     if ! chroot "$TARGET" getent group sudo >/dev/null 2>&1; then
         group_list=""
     fi
-    for g in audio video plugdev netdev bluetooth scanner lp; do
+    for g in audio video plugdev netdev bluetooth scanner lp wireshark; do
         if chroot "$TARGET" getent group "$g" >/dev/null 2>&1; then
             group_list="${group_list:+$group_list,}$g"
         fi

@@ -16,7 +16,8 @@ client, `curl`, `wget` and `jq`.
 | Reconnaissance and scanning | `nmap`, `masscan`, `arp-scan`, `fping`, `hping3`, `traceroute`, `mtr-tiny`, `bind9-dnsutils`, `dnsrecon`, `dnsenum`, `whois`, `nbtscan`, `onesixtyone`, `snmp`, `ssldump`, `netdiscover`, `ike-scan`, `sipcalc`, `net-tools`, `netcat-openbsd`, `socat`, `lftp`, `sshpass`, `httpie` |
 | SMB, LDAP and Active Directory | `smbclient`, `smbmap`, `ldap-utils`, `krb5-user`, `sslscan`, `openssl`, `chntpw` |
 | Web application testing | `nikto`, `sqlmap`, `dirb`, `gobuster`, `ffuf`, `wfuzz`, `whatweb`, `cewl`, `sipvicious`, `python3-impacket`, `python3-scapy`, `python3-requests` |
-| Packet capture and MITM | `tcpdump`, `tshark`, `wireshark-common`, `dsniff`, `bettercap`, `ettercap-text-only`, `tcpflow`, `ngrep`, `sslsplit` |
+| Packet capture and MITM | `wireshark`, `tcpdump`, `tshark`, `wireshark-common`, `dsniff`, `bettercap`, `ettercap-text-only`, `tcpflow`, `ngrep`, `sslsplit` |
+| Graphical front ends | `wireshark` (protocol analyzer), `zenmap` (Nmap), `gufw` (firewall), `clamtk` (antivirus) |
 | Wireless | `aircrack-ng`, `reaver`, `bully`, `pixiewps`, `hcxdumptool`, `hcxtools`, `macchanger`, `hostapd`, `dnsmasq`, `iw`, `wireless-tools`, `wireless-regdb`, `rfkill`, `mdk4`, `cowpatty` |
 | Password attacks | `hashcat`, `john`, `john-data`, `hydra`, `medusa`, `crunch`, `ncrack`, `fcrackzip`, `pdfcrack` |
 | Exploitation | `metasploit-framework` |
@@ -30,6 +31,14 @@ client, `curl`, `wget` and `jq`.
 This is a curated set, not a mirror of the full Kali archive. It covers the
 workflows most people need on a live image; additional tools can be installed
 from the Debian or Kali repositories as described below.
+
+All of the command-line tools above have launchers under **Applications >
+Eagle Security**, grouped by category. A launcher opens a terminal with the
+tool's help text and a ready shell, so a new user does not have to remember
+package names or binary paths. The graphical front ends start directly from
+the same menu. The launchers are generated during the image build by
+`config/hooks/normal/0250-security-menu.hook.chroot`; tools that are not
+installed are skipped instead of leaving a broken entry.
 
 ## Hardening defaults
 

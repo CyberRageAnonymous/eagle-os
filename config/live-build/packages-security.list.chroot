@@ -56,6 +56,12 @@ python3-impacket
 python3-scapy
 python3-requests
 
+# --- Graphical security tools ---
+wireshark
+zenmap
+gufw
+clamtk
+
 # --- Packet sniffing ---
 tcpdump
 tshark

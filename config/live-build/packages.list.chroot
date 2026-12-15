@@ -125,6 +125,8 @@ fonts-noto-core
 fonts-jetbrains-mono
 papirus-icon-theme
 arc-theme
+qt5-gtk-platformtheme
+qt6-gtk-platformtheme
 gtk2-engines-pixbuf
 dbus-x11
 xdg-utils

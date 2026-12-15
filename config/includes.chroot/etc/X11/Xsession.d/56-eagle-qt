@@ -1,0 +1,3 @@
+# Eagle OS: make Qt applications use the GTK 3 platform theme so they
+# inherit Arc-Dark, Papirus-Dark, fonts and scaling from the Xfce session.
+export QT_QPA_PLATFORMTHEME=gtk3

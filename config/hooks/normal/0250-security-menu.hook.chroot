@@ -1,0 +1,451 @@
+#!/bin/bash
+# 0250-security-menu.hook.chroot
+# Put the installed security toolkit in the Xfce applications menu.
+# The packages are CLI-first, so without this hook they never get a
+# launcher.  Each entry opens a terminal with the tool's help text and a
+# ready shell, or starts the graphical tool directly.  Everything here is
+# generated from one table so the menu stays consistent and easy to audit.
+set -e
+
+log() { printf '[0250-security-menu] %s\n' "$*"; }
+
+APPS=/usr/share/applications
+DIRS=/usr/share/desktop-directories
+MERGED=/etc/xdg/menus/xfce-applications-merged
+mkdir -p "$APPS" "$DIRS" "$MERGED"
+
+# --- Menu categories ---------------------------------------------------------
+write_dir() {
+    local file="$1" name="$2" comment="$3" icon="$4"
+    cat > "$DIRS/$file" <<EOF
+[Desktop Entry]
+Type=Directory
+Name=$name
+Comment=$comment
+Icon=$icon
+EOF
+    chmod 0644 "$DIRS/$file"
+}
+
+write_dir eagle-security.directory \
+    "Eagle Security" \
+    "Security, forensic and penetration testing tools" \
+    "security-high"
+write_dir eagle-recon.directory \
+    "Recon and Scanning" \
+    "Host discovery, port scanning and DNS intelligence" \
+    "system-search"
+write_dir eagle-web.directory \
+    "Web and Exploitation" \
+    "Web application testing and exploitation frameworks" \
+    "applications-internet"
+write_dir eagle-passwords.directory \
+    "Passwords" \
+    "Password recovery, auditing and cracking" \
+    "dialog-password"
+write_dir eagle-wireless.directory \
+    "Wireless" \
+    "Wi-Fi discovery, capture and auditing" \
+    "network-wireless"
+write_dir eagle-sniffing.directory \
+    "Sniffing and MITM" \
+    "Packet capture, protocol analysis and interception" \
+    "network-wired"
+write_dir eagle-forensics.directory \
+    "Forensics" \
+    "Disk imaging, file carving and incident response" \
+    "drive-harddisk"
+write_dir eagle-reversing.directory \
+    "Reverse Engineering" \
+    "Debugging, unpacking and binary analysis" \
+    "applications-development"
+write_dir eagle-anonymity.directory \
+    "Anonymity and Tunnels" \
+    "Tor, VPN and proxy tooling" \
+    "network-vpn"
+write_dir eagle-hardening.directory \
+    "Firewall and Hardening" \
+    "Host firewall, integrity and policy checks" \
+    "preferences-system-privacy"
+
+# --- One launcher per tool ---------------------------------------------------
+# Arguments: slug category icon name comment mode command example
+# mode "help": show <command> --help (or its own usage) then keep a shell.
+# mode "run":  start the command directly, in a terminal.
+# mode "gui":  start the graphical application directly.
+write_tool() {
+    local slug="$1" category="$2" icon="$3" name="$4" comment="$5"
+    local mode="$6" command="$7" example="$8"
+    local file="$APPS/eagle-$slug.desktop"
+    local bin="${command%% *}"
+    local cat="${category^}"
+
+    if ! command -v "$bin" >/dev/null 2>&1; then
+        log "skipped $slug: $bin is not installed"
+        return 0
+    fi
+
+    case "$mode" in
+        help)
+            cat > "$file" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=$name
+Comment=$comment
+Exec=xfce4-terminal --title=Eagle-Security-$slug --geometry=110x30 -x bash -lc "$command 2>&1 | head -60; echo; echo 'Eagle OS: $example'; exec bash"
+Icon=$icon
+Terminal=false
+StartupNotify=true
+Categories=X-Eagle-$cat;
+Keywords=security;eagle;$slug;
+EOF
+            ;;
+        run)
+            cat > "$file" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=$name
+Comment=$comment
+Exec=xfce4-terminal --title=Eagle-Security-$slug --geometry=110x30 -x $command
+Icon=$icon
+Terminal=false
+StartupNotify=true
+Categories=X-Eagle-$cat;
+Keywords=security;eagle;$slug;
+EOF
+            ;;
+        gui)
+            cat > "$file" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=$name
+Comment=$comment
+Exec=$command
+Icon=$icon
+Terminal=false
+StartupNotify=true
+Categories=X-Eagle-$cat;
+Keywords=security;eagle;$slug;
+EOF
+            ;;
+        *)
+            log "unknown mode for $slug: $mode"
+            return 0
+            ;;
+    esac
+    chmod 0644 "$file"
+    log "installed launcher: $name"
+}
+
+# Recon and scanning.
+write_tool nmap recon nmap "Nmap" \
+    "Network exploration and security auditing" help "nmap --help" \
+    "run nmap -sV 192.168.1.0/24 to scan your own network."
+write_tool zenmap recon zenmap "Zenmap" \
+    "Graphical Nmap front end" gui "zenmap" ""
+write_tool masscan recon network-wired "Masscan" \
+    "Fast port scanner for large networks" help "masscan --help" \
+    "run sudo masscan -p1-65535 192.168.1.0/24 --rate=1000."
+write_tool netdiscover recon network-workgroup "Netdiscover" \
+    "ARP-based local network discovery" help "netdiscover -h" \
+    "run sudo netdiscover -r 192.168.1.0/24."
+write_tool dnsrecon recon applications-internet "DNSRecon" \
+    "DNS enumeration and zone transfer checks" help "dnsrecon --help" \
+    "run dnsrecon -d example.com."
+write_tool dnsenum recon applications-internet "DNSEnum" \
+    "DNS information gathering" help "dnsenum --help" \
+    "run dnsenum example.com."
+write_tool whois recon applications-internet "WHOIS" \
+    "Domain and IP registration lookup" help "whois --help" \
+    "run whois example.com."
+write_tool arp-scan recon network-workgroup "ARP Scan" \
+    "Discover hosts on the local segment" help "arp-scan --help" \
+    "run sudo arp-scan --localnet."
+
+# Web and exploitation.
+write_tool metasploit web metasploit "Metasploit Framework" \
+    "Exploitation and payload framework" run "msfconsole" ""
+write_tool sqlmap web applications-internet "SQLMap" \
+    "Automatic SQL injection testing" help "sqlmap --help" \
+    "run sqlmap -u 'http://target/page?id=1' --batch."
+write_tool nikto web nikto "Nikto" \
+    "Web server scanner" help "nikto -H" \
+    "run nikto -h http://target."
+write_tool gobuster web applications-internet "Gobuster" \
+    "Directory, DNS and virtual host brute forcing" help "gobuster --help" \
+    "run gobuster dir -u http://target -w /usr/share/wordlists/dirb/common.txt."
+write_tool ffuf web applications-internet "FFUF" \
+    "Fast web fuzzer" help "ffuf -h" \
+    "run ffuf -u http://target/FUZZ -w wordlist.txt."
+write_tool wfuzz web applications-internet "Wfuzz" \
+    "Web application fuzzer" help "wfuzz --help" \
+    "run wfuzz -u http://target/FUZZ -w wordlist.txt."
+write_tool whatweb web web-browser "WhatWeb" \
+    "Fingerprint web technologies" help "whatweb --help" \
+    "run whatweb http://target."
+
+# Passwords.
+write_tool hashcat passwords dialog-password "Hashcat" \
+    "GPU and CPU hash cracking" help "hashcat --help" \
+    "run hashcat -m 0 hashes.txt wordlist.txt."
+write_tool john passwords john "John the Ripper" \
+    "Password hash auditing" help "john" \
+    "run john --wordlist=wordlist.txt hashes.txt."
+write_tool hydra passwords dialog-password "Hydra" \
+    "Network login auditing" help "hydra -h" \
+    "run hydra -l user -P wordlist.txt ssh://target."
+write_tool medusa passwords dialog-password "Medusa" \
+    "Parallel login auditor" help "medusa -h" \
+    "run medusa -h target -u user -P wordlist.txt -M ssh."
+write_tool crunch passwords dialog-password "Crunch" \
+    "Wordlist generator" help "crunch" \
+    "run crunch 8 8 -o wordlist.txt."
+write_tool ncrack passwords ncrack "Ncrack" \
+    "Network authentication cracking" help "ncrack --help" \
+    "run ncrack -U users.txt -P wordlist.txt ssh://target."
+
+# Wireless.
+write_tool aircrack wireless network-wireless "Aircrack-ng" \
+    "Wi-Fi security auditing" help "aircrack-ng --help" \
+    "run sudo airmon-ng start wlan0, then capture with airodump-ng."
+write_tool reaver wireless network-wireless "Reaver" \
+    "WPS PIN auditing" help "reaver -h" \
+    "run sudo reaver -i wlan0 -b BSSID -vv."
+write_tool bully wireless network-wireless "Bully" \
+    "WPS brute-force tool" help "bully -h" \
+    "run sudo bully wlan0 -b BSSID."
+write_tool hcxdumptool wireless network-wireless "HCXDumptool" \
+    "Capture Wi-Fi handshakes and PMKID" help "hcxdumptool --help" \
+    "run sudo hcxdumptool -i wlan0 -o capture.pcapng."
+write_tool hcxpcapngtool wireless network-wireless "HCXPCAPNGTool" \
+    "Convert captures for Hashcat" help "hcxpcapngtool --help" \
+    "run hcxpcapngtool -o hashes.22000 capture.pcapng."
+write_tool macchanger wireless macchanger "MAC Changer" \
+    "Change a network interface address" help "macchanger --help" \
+    "run sudo macchanger -r eth0."
+write_tool mdk4 wireless network-wireless "MDK4" \
+    "Wi-Fi denial-of-service testing" help "mdk4" \
+    "run sudo mdk4 wlan0 b -f blacklist.txt."
+
+# Sniffing and MITM.
+write_tool wireshark sniffing wireshark "Wireshark" \
+    "Graphical protocol analyzer" gui "wireshark" ""
+write_tool tshark sniffing network-wired "TShark" \
+    "Command-line protocol analyzer" help "tshark -h" \
+    "run sudo tshark -i eth0."
+write_tool tcpdump sniffing network-wired "TCPDump" \
+    "Command-line packet capture" help "tcpdump --help" \
+    "run sudo tcpdump -i eth0 -w capture.pcap."
+write_tool bettercap sniffing network-wired "Bettercap" \
+    "Network attack and monitoring framework" run "sudo bettercap" ""
+write_tool ettercap sniffing ettercap "Ettercap" \
+    "Man-in-the-middle suite" help "ettercap -h" \
+    "run sudo ettercap -T -q -i eth0."
+
+# Forensics.
+write_tool binwalk forensics drive-harddisk "Binwalk" \
+    "Firmware and embedded file analysis" help "binwalk --help" \
+    "run binwalk -e firmware.bin."
+write_tool foremost forensics drive-harddisk "Foremost" \
+    "File carving from disk images" help "foremost -h" \
+    "run foremost -i image.dd -o output."
+write_tool fls forensics drive-harddisk "Sleuth Kit (fls)" \
+    "List files in a disk image" help "fls -h" \
+    "run fls -r -o 2048 image.dd."
+write_tool testdisk forensics drive-harddisk "TestDisk" \
+    "Partition and file recovery" run "sudo testdisk" ""
+write_tool clamtk forensics clamtk "ClamTK" \
+    "Graphical antivirus scanner" gui "clamtk" ""
+write_tool rkhunter forensics security-high "RKHunter" \
+    "Rootkit and malware checks" help "rkhunter --help" \
+    "run sudo rkhunter --check --sk."
+write_tool lynis forensics security-high "Lynis" \
+    "Host security audit" help "lynis --help" \
+    "run sudo lynis audit system."
+write_tool hashdeep forensics drive-harddisk "Hashdeep" \
+    "Recursive file hashing and audit" help "hashdeep -h" \
+    "run hashdeep -r -c sha256 /path."
+
+# Reverse engineering.
+write_tool gdb reversing applications-development "GDB" \
+    "GNU debugger" help "gdb --help" \
+    "run gdb ./program."
+write_tool upx reversing applications-development "UPX" \
+    "Executable packer and unpacker" help "upx --help" \
+    "run upx -d packed.bin."
+write_tool apktool reversing apktool "APKTool" \
+    "Android package decompiler" help "apktool --help" \
+    "run apktool d app.apk."
+write_tool ropgadget reversing applications-development "ROPgadget" \
+    "ROP gadget finder" help "ROPgadget --help" \
+    "run ROPgadget --binary ./program."
+
+# Anonymity and tunnels.
+write_tool tor anonymity tor "Tor" \
+    "Anonymity network" help "tor --help" \
+    "start the service with sudo systemctl start tor."
+write_tool proxychains anonymity network-vpn "Proxychains" \
+    "Route traffic through a proxy chain" help "proxychains4" \
+    "run proxychains4 curl https://example.com."
+write_tool openvpn anonymity openvpn "OpenVPN" \
+    "VPN client" help "openvpn --help" \
+    "run sudo openvpn --config client.ovpn."
+write_tool wireguard anonymity network-vpn "WireGuard" \
+    "Modern VPN tunnel" help "wg --help" \
+    "run sudo wg-quick up wg0."
+
+# Firewall and hardening.
+write_tool gufw hardening gufw "Gufw" \
+    "Graphical firewall configuration" gui "gufw" ""
+write_tool ufw hardening security-high "UFW" \
+    "Uncomplicated firewall" help "ufw --help" \
+    "run sudo ufw status verbose."
+write_tool aide hardening security-high "AIDE" \
+    "File integrity checker" help "aide --help" \
+    "edit /etc/aide/aide.conf, then run sudo aideinit."
+write_tool apparmor hardening security-high "AppArmor Status" \
+    "Show loaded security profiles" help "sudo aa-status" \
+    "run sudo aa-status."
+
+# A ready shell at the top level of the menu.
+cat > "$APPS/eagle-security-shell.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Security Shell
+Comment=Open a terminal for the Eagle OS security toolkit
+Exec=xfce4-terminal --title=Eagle-Security-Shell --geometry=110x30
+Icon=utilities-terminal
+Terminal=false
+StartupNotify=true
+Categories=X-Eagle-Security;
+Keywords=security;shell;terminal;
+EOF
+chmod 0644 "$APPS/eagle-security-shell.desktop"
+
+# --- Menu definition ---------------------------------------------------------
+cat > "$MERGED/eagle-security.menu" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+    <Name>Eagle Security</Name>
+    <Directory>eagle-security.directory</Directory>
+
+    <Menu>
+        <Name>Recon and Scanning</Name>
+        <Directory>eagle-recon.directory</Directory>
+        <Include><Category>X-Eagle-Recon</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Web and Exploitation</Name>
+        <Directory>eagle-web.directory</Directory>
+        <Include><Category>X-Eagle-Web</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Passwords</Name>
+        <Directory>eagle-passwords.directory</Directory>
+        <Include><Category>X-Eagle-Passwords</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Wireless</Name>
+        <Directory>eagle-wireless.directory</Directory>
+        <Include><Category>X-Eagle-Wireless</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Sniffing and MITM</Name>
+        <Directory>eagle-sniffing.directory</Directory>
+        <Include><Category>X-Eagle-Sniffing</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Forensics</Name>
+        <Directory>eagle-forensics.directory</Directory>
+        <Include><Category>X-Eagle-Forensics</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Reverse Engineering</Name>
+        <Directory>eagle-reversing.directory</Directory>
+        <Include><Category>X-Eagle-Reversing</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Anonymity and Tunnels</Name>
+        <Directory>eagle-anonymity.directory</Directory>
+        <Include><Category>X-Eagle-Anonymity</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Firewall and Hardening</Name>
+        <Directory>eagle-hardening.directory</Directory>
+        <Include><Category>X-Eagle-Hardening</Category></Include>
+    </Menu>
+
+    <Include><Category>X-Eagle-Security</Category></Include>
+</Menu>
+EOF
+chmod 0644 "$MERGED/eagle-security.menu"
+
+# Put the menu near the top of the applications list.  Insert the menu
+# definition directly into Debian's xfce-applications.menu: this avoids any
+# doubt about how a session sets XDG_MENU_PREFIX.  The merge file remains as
+# a fallback if the main menu is missing or cannot be edited.
+MENU=/etc/xdg/menus/xfce-applications.menu
+if [ -f "$MENU" ] && command -v python3 >/dev/null 2>&1; then
+    if python3 - "$MENU" "$MERGED/eagle-security.menu" <<'PY'
+import sys
+
+menu_path, block_path = sys.argv[1], sys.argv[2]
+text = open(menu_path, encoding="utf-8").read()
+block = open(block_path, encoding="utf-8").read()
+if "<Name>Eagle Security</Name>" in text:
+    sys.exit(0)
+start = block.index("<Menu>")
+end = block.rindex("</Menu>") + len("</Menu>")
+body = block[start:end]
+close = text.rindex("</Menu>")
+text = text[:close] + body + "\n" + text[close:]
+open(menu_path, "w", encoding="utf-8").write(text)
+PY
+    then
+        rm -f "$MERGED/eagle-security.menu"
+        rmdir "$MERGED" 2>/dev/null || true
+        log "inserted Eagle Security into the main Xfce menu"
+    else
+        log "warning: could not edit the main Xfce menu; leaving the merge file"
+    fi
+fi
+
+if [ -f "$MENU" ] && ! grep -q '<Menuname>Eagle Security</Menuname>' "$MENU"; then
+    if grep -q '<Menuname>Settings</Menuname>' "$MENU"; then
+        sed -i 's#<Menuname>Settings</Menuname>#<Menuname>Settings</Menuname>\n        <Menuname>Eagle Security</Menuname>#' "$MENU"
+        log "placed Eagle Security after Settings in the menu layout"
+    else
+        log "warning: no Settings anchor; Eagle Security stays in Merge all"
+    fi
+fi
+
+# --- Wireshark capture permissions ------------------------------------------
+# Debian's default leaves dumpcap root-only.  Let members of the wireshark
+# group capture without running the GUI as root, and add the installed user
+# to that group from the installer.  Capabilities are safer than setuid.
+if [ -x /usr/bin/dumpcap ]; then
+    if ! getent group wireshark >/dev/null 2>&1; then
+        groupadd --system wireshark >/dev/null 2>&1 || true
+    fi
+    if getent group wireshark >/dev/null 2>&1; then
+        chown root:wireshark /usr/bin/dumpcap 2>/dev/null || true
+        chmod 0750 /usr/bin/dumpcap 2>/dev/null || true
+        if command -v setcap >/dev/null 2>&1; then
+            setcap cap_net_raw,cap_net_admin=eip /usr/bin/dumpcap >/dev/null 2>&1 || true
+        fi
+        log "configured dumpcap for the wireshark group"
+    fi
+fi
+
+# Refresh the desktop database so Whisker and Garcon see the new entries.
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q "$APPS" >/dev/null 2>&1 || true
+fi
+log "security menu installed"
+exit 0

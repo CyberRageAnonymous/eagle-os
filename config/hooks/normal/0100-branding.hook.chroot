@@ -84,7 +84,7 @@ rm -rf /usr/share/backgrounds/xfce
 log "removed the stock Xfce background set"
 
 # --- Logo assets ---------------------------------------------------------------
-for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png; do
+for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png eagle-menu.png; do
     if src=$(find_brand "logo/$logo_name" "$logo_name"); then
         mkdir -p "$SHARE"
         install -m 0644 "$src" "$SHARE/$logo_name"
@@ -93,9 +93,15 @@ for logo_name in eagle-os-logo.png eagle-os-logo-transparent.png; do
     fi
 done
 
-# Panel/menu icon used by the Whisker menu button.
-if [ -f "$SHARE/eagle-os-logo-transparent.png" ]; then
-    install -D -m 0644 "$SHARE/eagle-os-logo-transparent.png" \
+# Panel/menu icon used by the Whisker menu button.  The square crest with
+# the full wordmark is unreadable at panel size, so prefer the pre-rendered
+# round badge and fall back to the transparent logo when it is absent.
+menu_icon="$SHARE/eagle-menu.png"
+[ -f "$menu_icon" ] || menu_icon="$SHARE/eagle-os-logo-transparent.png"
+if [ -f "$menu_icon" ]; then
+    install -D -m 0644 "$menu_icon" \
+        /usr/share/icons/hicolor/256x256/apps/eagle-menu.png || true
+    install -D -m 0644 "$menu_icon" \
         /usr/share/icons/hicolor/128x128/apps/eagle-menu.png || true
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true

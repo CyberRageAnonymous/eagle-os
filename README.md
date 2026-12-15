@@ -75,7 +75,7 @@ Full instructions: [Usage guide](docs/USAGE.md),
 | Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR |
 | Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
 | Installer | Guided terminal installer: whole-disk or existing-partition, UEFI or BIOS GRUB, `ext4`/`btrfs`, user creation, live-state cleanup |
-| Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source |
+| Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends |
 | Low RAM | zram compressed swap, `earlyoom`, TLP, small volatile journal, trimmed background services; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
 | Boot | One hybrid ISO: isolinux (BIOS) and GRUB (UEFI) with the same top-level menu - Try live, Install, safe graphics, Utilities (BIOS: HDT, medium check, local boot; UEFI: firmware settings, medium check); Plymouth splash |

@@ -29,10 +29,20 @@ with as little as 2 GB of RAM (4 GB recommended).
   keyboard, mouse, touchpad, or the live USB stick itself must fail the
   build rather than ship.
 - **XFCE polish.** XFCE 4 with LightDM, Arc Dark / Papirus Dark,
-  PipeWire, Firefox ESR, a preconfigured panel with the Whisker menu,
-  Super-key shortcuts, a configured terminal palette, and JetBrains
-  Mono for the terminal. The boot menu offers a safe-graphics entry for
-  machines whose graphics hardware needs fallback modesetting.
+  PipeWire, Firefox ESR, a preconfigured 28-pixel panel with the Whisker
+  menu, symbolic tray icons, Super-key shortcuts, a configured terminal
+  palette, and JetBrains Mono for the terminal. Qt applications such as
+  Wireshark follow the GTK theme, and Firefox ships with conservative
+  defaults for 2 GB machines (no telemetry, no sponsored tiles, reduced
+  animation). The boot menu offers a safe-graphics entry for machines
+  whose graphics hardware needs fallback modesetting.
+- **Security menu.** The toolkit is no longer terminal-only: every tool
+  has a launcher under **Applications > Eagle Security**, grouped into
+  Recon and Scanning, Web and Exploitation, Passwords, Wireless,
+  Sniffing and MITM, Forensics, Reverse Engineering, Anonymity and
+  Tunnels, and Firewall and Hardening. CLI entries open a terminal with
+  the tool's help text and a ready shell; graphical tools (Wireshark,
+  Zenmap, Gufw, ClamTK, Metasploit) start directly.
 - **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus offer the same
   top-level entries with a 10-second timeout: **Try Eagle OS (live
   session)** (default), **Install Eagle OS on this computer** (boots the

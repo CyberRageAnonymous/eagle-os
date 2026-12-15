@@ -54,6 +54,21 @@ EOF
     log "wrote /etc/skel gtk settings"
 fi
 
+# --- Qt applications follow the GTK theme --------------------------------
+# Wireshark and other Qt tools should use Arc-Dark and the Xfce font
+# instead of the default Fusion look.  Xsession.d covers the desktop
+# session; /etc/environment also covers applications started by systemd
+# user services.
+if [ -f /etc/environment ]; then
+    if ! grep -q '^QT_QPA_PLATFORMTHEME=gtk3$' /etc/environment; then
+        printf '\nQT_QPA_PLATFORMTHEME=gtk3\n' >> /etc/environment
+        log "added Qt platform theme to /etc/environment"
+    fi
+else
+    printf 'QT_QPA_PLATFORMTHEME=gtk3\n' > /etc/environment
+    log "wrote /etc/environment Qt platform theme"
+fi
+
 # --- Validate the shipped XFCE XML (warn only, never fail the build) --------
 if command -v python3 >/dev/null 2>&1; then
     for xml in "$XFCE_XML_DIR"/*.xml; do
