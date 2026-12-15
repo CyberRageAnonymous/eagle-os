@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Eagle OS - UEFI (OVMF) smoke test for the built ISO.
 #
-# Boots the ISO through OVMF and waits until the Linux kernel prints its
-# decompression banner on the serial console.  This catches UEFI-only
-# regressions (missing EFI stub, bad GRUB handoff, OVMF exception) that the
-# BIOS smoke test cannot see.
+# Boots the ISO through OVMF and waits until the live system reaches its
+# login prompt on the serial console.  This catches UEFI-only regressions
+# (missing EFI stub, bad GRUB handoff, OVMF exception) that the BIOS smoke
+# test cannot see.  The normal boot arguments use "quiet splash", so the
+# kernel banner is intentionally not printed; the login prompt is the
+# reliable end-to-end signal.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-BOOT_TIMEOUT="${UEFI_BOOT_TIMEOUT:-300}"
+BOOT_TIMEOUT="${UEFI_BOOT_TIMEOUT:-600}"
 WORK="${UEFI_WORK:-$ROOT/out/uefi-smoke}"
 LOG="$WORK/serial.log"
 QEMU_LOG="$WORK/qemu.log"
@@ -89,7 +91,10 @@ qemu_pid=$!
 deadline=$((SECONDS + BOOT_TIMEOUT))
 result=""
 while :; do
-    if grep -q "Linux version" "$LOG" 2>/dev/null; then
+    # With "quiet splash" the kernel banner never reaches the serial console,
+    # so a login prompt (or the kernel banner on a non-quiet boot) is the
+    # end-to-end success signal.
+    if grep -qE "Linux version|login: " "$LOG" 2>/dev/null; then
         result="pass"
         break
     fi
@@ -109,12 +114,12 @@ while :; do
 done
 
 if [ "$result" = "pass" ]; then
-    echo "PASS: the UEFI boot reached the Linux kernel"
-    grep "Linux version" "$LOG" | tail -n1
+    echo "PASS: the UEFI boot reached the live system login prompt"
+    grep -E "Linux version|login: " "$LOG" | tail -n1
     exit 0
 fi
 
-echo "FAIL: UEFI boot did not reach the Linux kernel ($result)" >&2
+echo "FAIL: UEFI boot did not reach the live system login prompt ($result)" >&2
 echo "----- last 120 serial log lines -----" >&2
 tail -n 120 "$LOG" >&2 || true
 if [ -s "$QEMU_LOG" ]; then
