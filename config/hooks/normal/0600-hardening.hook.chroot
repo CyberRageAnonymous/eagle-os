@@ -116,6 +116,17 @@ log "locked root password (if permitted) and set /root to 0700"
 disable_if_present ssh.service
 disable_if_present ssh.socket
 
+# --- avoid a failed unit on every live boot --------------------------------
+# clamav-freshclam-once.timer fires at boot and exits non-zero when the
+# machine is offline (the normal state for a live medium).  The persistent
+# clamav-freshclam.service already handles signature updates, so the timer is
+# redundant; mask it instead of shipping a red failed unit.
+if [ -f /usr/lib/systemd/system/clamav-freshclam-once.timer ] ||
+    [ -f /lib/systemd/system/clamav-freshclam-once.timer ]; then
+    ln -sfn /dev/null /etc/systemd/system/clamav-freshclam-once.timer
+    log "masked clamav-freshclam-once.timer"
+fi
+
 # --- password quality (only if the PAM module is installed) ----------------
 if pkg_present libpam-pwquality; then
     set_conf_kv /etc/security/pwquality.conf minlen 12

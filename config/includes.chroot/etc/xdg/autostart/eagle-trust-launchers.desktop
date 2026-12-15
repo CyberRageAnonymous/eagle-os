@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Eagle OS launcher trust
+Comment=Mark the live desktop launchers as trusted
+Exec=/usr/local/bin/eagle-trust-launchers
+Icon=security-high
+Terminal=false
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

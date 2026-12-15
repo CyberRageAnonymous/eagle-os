@@ -38,6 +38,13 @@
       <property name="menu-width" type="uint" value="420"/>
       <property name="menu-height" type="uint" value="560"/>
       <property name="show-button-title" type="bool" value="false"/>
+      <property name="favorites" type="array">
+        <value type="string" value="firefox-esr.desktop"/>
+        <value type="string" value="xfce4-terminal.desktop"/>
+        <value type="string" value="thunar.desktop"/>
+        <value type="string" value="xfce4-taskmanager.desktop"/>
+        <value type="string" value="xfce-settings-manager.desktop"/>
+      </property>
     </property>
     <property name="plugin-2" type="string" value="launcher">
       <property name="items" type="array">

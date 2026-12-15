@@ -27,6 +27,33 @@ fi
 
 export NCURSES_NO_UTF8_ACS=1
 
+# Branded whiptail palette: charcoal background, silver text, cobalt buttons.
+# Respect an explicit palette from the environment (and let the plain-text
+# fallback below keep working when newt ignores colour).
+if [ -z "${NEWT_COLORS:-}" ]; then
+    NEWT_COLORS='
+root=color252,color234
+window=color252,color234
+border=color45,color234
+title=color45,color234
+textbox=color252,color234
+button=color16,color45
+actbutton=color16,color81
+compactbutton=color252,color238
+checkbox=color252,color234
+actcheckbox=color16,color45
+entry=color252,color236
+label=color252,color234
+listbox=color252,color234
+actlistbox=color16,color45
+sellistbox=color16,color81
+actsellistbox=color16,color81
+helpline=color245,color234
+roottext=color245,color234
+'
+    export NEWT_COLORS
+fi
+
 if [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
         exec sudo -- "$0" "$@"

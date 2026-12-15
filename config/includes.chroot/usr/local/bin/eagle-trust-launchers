@@ -1,0 +1,40 @@
+#!/bin/bash
+# eagle-trust-launchers - mark the live desktop launchers as trusted.
+#
+# Thunar refuses to run a .desktop file from a user-writable folder unless it
+# carries Xfce's trust flag (metadata::xfce-exe-checksum, a SHA-256 of the
+# file kept in the gvfs metadata store).  The live home is created from
+# /etc/skel at boot, so the flag cannot be shipped in the image.  Set it once
+# per live session, before the user can click the icons.
+
+set -u
+
+[ -d /run/live/medium ] || exit 0
+[ -n "${HOME:-}" ] && [ -d "$HOME/Desktop" ] || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+
+# Let the session bus and gvfsd-metadata come up first.
+sleep 2
+
+python3 - <<'PY' || true
+import glob
+import hashlib
+import os
+
+from gi.repository import Gio
+
+for path in sorted(glob.glob(os.path.join(os.environ["HOME"], "Desktop", "*.desktop"))):
+    try:
+        with open(path, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        Gio.File.new_for_path(path).set_attribute_string(
+            "metadata::xfce-exe-checksum",
+            digest,
+            Gio.FileQueryInfoFlags.NONE,
+            None,
+        )
+    except Exception:
+        # A missing file or an unavailable metadata service must never break
+        # the session; the only consequence is the usual trust prompt.
+        pass
+PY
