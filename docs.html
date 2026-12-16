@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation — Eagle OS 1.0 Genesis</title>
+  <meta name="description" content="Eagle OS documentation: usage guide, troubleshooting, security policy, security tools, architecture, release notes, quick command reference and administration FAQ.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#04060b">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Eagle OS">
+  <meta property="og:title" content="Documentation — Eagle OS 1.0 Genesis">
+  <meta property="og:description" content="Eagle OS documentation: usage guide, troubleshooting, security policy, security tools, architecture, release notes, quick command reference and administration FAQ.">
+  <meta property="og:image" content="assets/img/og-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/boot.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="container nav-wrap">
+    <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+    <button class="nav-toggle" type="button" data-nav-toggle aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+      <svg class="icon icon-menu" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="icon icon-close" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+<a href="features.html">Features</a>
+<a href="download.html">Download</a>
+<a href="docs.html" aria-current="page">Docs</a>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm" href="download.html"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>Download ISO</a>
+        <a class="icon-link" href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer" aria-label="Eagle OS on GitHub (opens in a new tab)"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path class="icon-fill" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg></a>
+      </div>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Documentation</p>
+    <h1>Manual &amp; field guide.</h1>
+    <p class="lead">Everything from the first checksum to your first <code>sudo</code> command. The full manuals live in the repository; this page gives you the map and the commands you will reach for most.</p>
+    <nav class="anchor-nav" aria-label="On this page">
+      <a href="#guides">Guides</a>
+      <a href="#quick-reference">Quick reference</a>
+      <a href="#faq">FAQ</a>
+      <a href="#project">Project</a>
+    </nav>
+  </div>
+</section>
+
+<section class="section" id="guides">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Guides</p>
+      <h2>Read the source of truth.</h2>
+      <p>The manuals are versioned with the OS in the Eagle OS repository, so they match the image you install.</p>
+    </div>
+    <div class="docs-grid">
+      <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/USAGE.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Guide</span>
+  <h3>Usage guide</h3>
+  <p>Download and verify the image, write USB, read the boot menu, walk through the installer, then use sudo, updates, tools and recovery.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+<a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Reference</span>
+  <h3>Troubleshooting</h3>
+  <p>Black screen after boot, Secure Boot, graphics and VM mouse issues, Wi-Fi firmware, installer failures, checksum mismatches and low-RAM tips.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+<a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Security</span>
+  <h3>Security policy</h3>
+  <p>The threat model, hardened defaults, deliberate trade-offs, Secure Boot limitations, and how to report a vulnerability.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+<a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY_TOOLS.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Reference</span>
+  <h3>Security tools</h3>
+  <p>Every package category, hardening defaults, the pinned Kali source policy, and how to install additional Debian or Kali tools.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+<a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/RELEASE_NOTES.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Releases</span>
+  <h3>Release notes</h3>
+  <p>Eagle OS 1.0 &ldquo;Genesis&rdquo; highlights, install-only behavior, security posture and known limitations.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+<a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" data-reveal>
+  <span class="doc-type">Internals</span>
+  <h3>Architecture</h3>
+  <p>Boot flow, kernel packaging, installer internals, low-RAM service tuning and the live-build image design.</p>
+  <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+</a>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="quick-reference">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Quick reference</p>
+      <h2>Commands you will actually use.</h2>
+      <p>Copy a snippet and run it in QTerminal. Commands prefixed with <code>sudo</code> ask for your own password.</p>
+    </div>
+    <div class="cheat-grid">
+      <article class="panel-card" data-reveal>
+  <h3>Manual updates</h3>
+  <p>Daily apt timers are disabled. Updates are manual from the Debian trixie repositories configured in the image.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="manual-updates" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="manual-updates">sudo apt update && sudo apt upgrade</code></pre>
+</div>
+</article>
+<article class="panel-card" data-reveal>
+  <h3>Security self-check</h3>
+  <p>Confirm the firewall, AppArmor, locked root account and that nothing listens on port 22.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="security-check" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="security-check">sudo ufw status verbose
+sudo aa-status
+sudo passwd -S root | awk '{print $1, $2}'
+ss -ltnp | grep :22</code></pre>
+</div>
+</article>
+<article class="panel-card" data-reveal>
+  <h3>Temporary firewall opening</h3>
+  <p>Allow a listener only when needed, then remove the rule when finished. Prefer a narrow source in production.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="ufw-rule" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="ufw-rule">sudo ufw allow 4444/tcp
+sudo ufw status numbered
+sudo ufw delete allow 4444/tcp</code></pre>
+</div>
+</article>
+<article class="panel-card" data-reveal>
+  <h3>Metasploit with a database</h3>
+  <p>PostgreSQL is disabled at boot and started on demand. Basic <code>msfconsole</code> use needs no database.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="msf-db" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="msf-db">sudo systemctl start postgresql
+sudo msfdb init
+msfconsole</code></pre>
+</div>
+</article>
+<article class="panel-card" data-reveal>
+  <h3>Root administration</h3>
+  <p>Root is locked. Use your own account with <code>sudo</code>; the Root Terminal runs <code>sudo -k -i</code>.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="root-shell" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="root-shell">sudo -i          # open a root login shell
+sudo -k          # clear the cached sudo timestamp</code></pre>
+</div>
+</article>
+<article class="panel-card" data-reveal>
+  <h3>Join Wi-Fi from a terminal</h3>
+  <p>Use NetworkManager's CLI when you are not in a graphical session.</p>
+  <div class="code-block">
+  <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="wifi-connect" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="wifi-connect">nmcli dev wifi connect &quot;YOUR-SSID&quot; password &quot;YOUR-PASSWORD&quot;</code></pre>
+</div>
+</article>
+    </div>
+    <div class="callout callout-warn cheat-warning" data-reveal>
+      <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+      <div><strong>Use security tools responsibly</strong>Eagle OS includes dual-use penetration-testing and forensic tools. Run them only against systems you own or have explicit written permission to test; some may be restricted by law in your jurisdiction.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">FAQ</p>
+      <h2>System &amp; administration.</h2>
+      <p>Common questions after the first boot.</p>
+    </div>
+    <div class="faq-list" data-reveal>
+      <details class="faq-item">
+  <summary>How do I get root privileges?</summary>
+  <div class="faq-body"><p>The root account is locked. Your installer account is in the <code>sudo</code> group, so run commands with <code>sudo</code> and enter <strong>your</strong> password. The Root Terminal application runs <code>sudo -k -i</code> and prompts for that same password. There is no NOPASSWD rule.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Are updates automatic?</summary>
+  <div class="faq-body"><p>No. Daily apt timers are disabled in the image, so updates are manual: run <code>sudo apt update &amp;&amp; sudo apt upgrade</code>. The installed system keeps the custom <code>-eagle</code> kernel from the image; Debian kernel packages are a separate product.</p></div>
+</details>
+<details class="faq-item">
+  <summary>UFW is blocking my listener or reverse shell. What do I do?</summary>
+  <div class="faq-body"><p>UFW defaults to deny incoming. Open only the port you need and delete the rule afterwards, for example <code>sudo ufw allow 4444/tcp</code> followed by <code>sudo ufw delete allow 4444/tcp</code>. Use a narrow source when possible, or bind local services to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>. Disable UFW temporarily only when you understand the exposure.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Is SSH enabled?</summary>
+  <div class="faq-body"><p>No SSH server is installed, so nothing listens on port 22 by default. The OpenSSH client is included for outbound connections. Check with <code>ss -ltnp | grep :22</code> &mdash; the expected result is no output.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Can I install more security tools?</summary>
+  <div class="faq-body"><p>Yes. Debian packages are preferred: <code>sudo apt update</code>, then <code>sudo apt install &lt;package&gt;</code>. The installed system has a Debian-only <code>sources.list</code>; the build-time Kali source and pin are stripped before the image is produced. If you add Kali for a specific tool, keep the pin at priority 100 so rolling packages cannot replace core Debian libraries.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Can I load Wi-Fi or VirtualBox/VMware kernel modules?</summary>
+  <div class="faq-body"><p>Yes, out-of-tree modules load normally because the custom kernel is unsigned and there is no enforced module-signature policy. Keep Secure Boot disabled. The trade-off is that an attacker who already has root can also load a module; module loading is part of the trust boundary.</p></div>
+</details>
+<details class="faq-item">
+  <summary>How do I report a security issue?</summary>
+  <div class="faq-body"><p>Read the project's <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">security policy</a> for the threat model, scope and reporting guidance before disclosing anything publicly.</p></div>
+</details>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="project">
+  <div class="container">
+    <div class="cta-panel" data-reveal>
+      <img class="cta-mark" src="assets/img/eagle-mark.png" alt="" width="68" height="68">
+      <h2>Built in the open.</h2>
+      <p>From source to ISO, Eagle OS is built in a public repository with linting, kernel builds, ISO creation and BIOS/UEFI smoke tests in QEMU. Want to rebuild it yourself or see how the image is assembled?</p>
+      <div class="cta-actions">
+        <a class="btn btn-primary btn-lg" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></svg>Build guide<span class="sr-only"> (opens in a new tab)</span></a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path class="icon-fill" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>GitHub repository<span class="sr-only"> (opens in a new tab)</span></a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>Build workflow<span class="sr-only"> (opens in a new tab)</span></a>
+      </div>
+      <div class="cta-meta"><span>Debian 13 base</span><span>Kernel 6.12.121-eagle</span><span>BIOS + UEFI smoke tests</span></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+        <p>An install-only Debian 13 XFCE desktop with a custom kernel and a deep security toolkit for authorised testing.</p>
+      </div>
+      <div class="footer-col">
+        <h2>Product</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="index.html#toolkit">Security toolkit</a></li>
+          <li><a href="index.html#wallpapers">Wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Resources</h2>
+        <ul>
+          <li><a href="download.html">Download ISO</a></li>
+          <li><a href="download.html#verify">Verify checksum</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html#faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer">GitHub repository<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build workflow<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security policy<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/RELEASE_NOTES.md" target="_blank" rel="noopener noreferrer">Release notes<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; <span data-current-year>2026</span> Eagle OS. Independent project built on Debian GNU/Linux. Not affiliated with Debian or Kali Linux.</p>
+      <p>Use security tools only on systems you own or have written permission to test.</p>
+    </div>
+  </div>
+</footer>
+<div id="live-region" class="sr-only" role="status" aria-live="polite"></div>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

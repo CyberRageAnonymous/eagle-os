@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download — Eagle OS 1.0 Genesis</title>
+  <meta name="description" content="Download Eagle OS 1.0 Genesis from GitHub Actions, verify the SHA-256 checksum, write the hybrid BIOS/UEFI ISO to USB in DD mode, and install the install-only Debian 13 desktop.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#04060b">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Eagle OS">
+  <meta property="og:title" content="Download — Eagle OS 1.0 Genesis">
+  <meta property="og:description" content="Download Eagle OS 1.0 Genesis from GitHub Actions, verify the SHA-256 checksum, write the hybrid BIOS/UEFI ISO to USB in DD mode, and install the install-only Debian 13 desktop.">
+  <meta property="og:image" content="assets/img/og-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/boot.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="container nav-wrap">
+    <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+    <button class="nav-toggle" type="button" data-nav-toggle aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+      <svg class="icon icon-menu" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="icon icon-close" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+<a href="features.html">Features</a>
+<a href="download.html" aria-current="page">Download</a>
+<a href="docs.html">Docs</a>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm" href="download.html"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>Download ISO</a>
+        <a class="icon-link" href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer" aria-label="Eagle OS on GitHub (opens in a new tab)"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path class="icon-fill" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg></a>
+      </div>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Download</p>
+    <h1>Get Eagle OS 1.0.</h1>
+    <p class="lead">One hybrid BIOS/UEFI ISO. Verify the SHA-256 checksum, write it byte-for-byte to an 8 GB USB stick, and install. Builds come straight from the GitHub Actions pipeline.</p>
+    <nav class="anchor-nav" aria-label="On this page">
+      <a href="#latest">Approved build</a>
+      <a href="#cli">GitHub CLI</a>
+      <a href="#verify">Verify</a>
+      <a href="#write">Write USB</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</section>
+
+<section class="section" id="latest" aria-label="Approved build">
+  <div class="container download-grid">
+    <article class="release-card" data-reveal>
+      <div class="release-top">
+        <span class="badge"><span class="dot" aria-hidden="true"></span>Approved build</span>
+        <span class="release-version">GitHub Actions &middot; <code>iso</code> artifact</span>
+      </div>
+      <h2>Eagle OS <span data-release-field="version">1.0</span> &ldquo;<span data-release-field="codename">Genesis</span>&rdquo;</h2>
+      <p class="release-file"><code data-release-field="filename">eagle-os-1.0-amd64.hybrid.iso</code><span>amd64 &middot; hybrid BIOS/UEFI &middot; install-only</span></p>
+      <dl class="release-meta">
+        <div><dt>Image size</dt><dd data-release-field="size">Populated from the approved build manifest</dd></div>
+        <div><dt>Published</dt><dd data-release-field="published">See the approved build manifest</dd></div>
+        <div><dt>Source</dt><dd>GitHub Actions &middot; 30-day retention</dd></div>
+        <div><dt>Base</dt><dd>Debian 13 (trixie) &middot; kernel 6.12.121-eagle</dd></div>
+        <div class="wide">
+          <dt>SHA-256</dt>
+          <dd class="sha-row">
+            <code id="sha256-value" data-release-field="sha256">Included as eagle-os-1.0-amd64.hybrid.iso.sha256 in the artifact</code>
+            <button class="copy-btn" type="button" data-copy-target="sha256-value" data-sha-copy hidden aria-label="Copy SHA-256 checksum"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button>
+          </dd>
+        </div>
+      </dl>
+      <div class="release-actions">
+        <a class="btn btn-primary btn-lg" href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer" data-release-link="download"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>Download ISO<span class="sr-only"> (opens in a new tab)</span></a>
+        <a class="btn btn-ghost btn-lg" href="#cli"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>Use GitHub CLI</a>
+      </div>
+      <p class="release-note">Only approved builds are listed here. The download is the <code>iso</code> artifact zip containing the ISO and its <code>.sha256</code> file; it exceeds GitHub's 2 GiB release-asset limit, so it is not a Release. Artifacts expire after 30 days, and you may need to sign in to GitHub to download one.</p>
+    </article>
+    <aside class="side-card" data-reveal>
+      <h3>Before you download</h3>
+      <ul class="checklist">
+        <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>64-bit amd64 PC or virtual machine.</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>2 GB RAM minimum; 4 GB recommended.</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>8 GB or larger USB stick; USB 3 recommended.</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>BIOS or UEFI firmware with <strong>Secure Boot disabled</strong>.</span></li>
+        <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>A backup of the target disk &mdash; installation erases it.</span></li>
+      </ul>
+      <p class="side-card-note">This is an install-only image. There is no live session to try before installing. Downloads are verified by SHA-256 only; there is no release signing in v1.0.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="section section-alt" id="cli">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">GitHub CLI</p>
+      <h2>Grab it from the command line.</h2>
+      <p>The download card links to the approved build. You can also fetch its <code>iso</code> artifact with the GitHub CLI and verify the image before writing anything.</p>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card" data-reveal>
+        <span class="step-num">01 / FIND</span>
+        <h3>List recent builds</h3>
+        <p>Note the run ID from the approved build manifest, or list recent runs to find the approved one.</p>
+        <div class="code-block">
+  <div class="code-head"><span>shell</span><button class="copy-btn" type="button" data-copy-target="cmd-list" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="cmd-list">gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5</code></pre>
+</div>
+      </article>
+      <article class="step-card" data-reveal>
+        <span class="step-num">02 / DOWNLOAD</span>
+        <h3>Download the artifact</h3>
+        <p>Downloads and extracts the <code>iso</code> artifact zip. Replace <code>&lt;run-id&gt;</code> with the run you picked.</p>
+        <div class="code-block">
+  <div class="code-head"><span>shell</span><button class="copy-btn" type="button" data-copy-target="cmd-download" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="cmd-download" data-release-command>gh run download &lt;run-id&gt; -R CyberRageAnonymous/eagle-os -n iso</code></pre>
+</div>
+      </article>
+      <article class="step-card" data-reveal>
+        <span class="step-num">03 / VERIFY</span>
+        <h3>Check the checksum</h3>
+        <p>Run this in the folder containing the ISO and its <code>.sha256</code> file.</p>
+        <div class="code-block">
+  <div class="code-head"><span>shell</span><button class="copy-btn" type="button" data-copy-target="cmd-verify" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="cmd-verify">sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256</code></pre>
+</div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="verify">
+  <div class="container">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <p class="section-kicker">Verification</p>
+        <h2>Verify before you write.</h2>
+        <p>A complete download should match the SHA-256 value in the manifest or in <code>eagle-os-1.0-amd64.hybrid.iso.sha256</code>. The manifest at <code>data/latest.json</code> is updated by the publish workflow only after a build is approved.</p>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Linux/macOS: <code>sha256sum -c</code> must print <code>OK</code> for the ISO.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Windows: compare the printed hash with the <code>.sha256</code> file; they must match exactly.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>If the hash mismatches or a file is missing, the download is incomplete or corrupted: download the artifact again.</span></li>
+        </ul>
+        <div class="callout callout-warn">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+          <div><strong>Do not write a mismatched image</strong>If the checksum does not match, stop and download the artifact again.</div>
+        </div>
+      </div>
+      <div class="stack" data-reveal>
+        <div class="code-block">
+  <div class="code-head"><span>Linux / macOS</span><button class="copy-btn" type="button" data-copy-target="verify-linux" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="verify-linux">sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256</code></pre>
+</div>
+        <div class="code-block">
+  <div class="code-head"><span>Windows (cmd.exe, after unzipping)</span><button class="copy-btn" type="button" data-copy-target="verify-windows" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="verify-windows">certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256</code></pre>
+</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="write">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">USB writing</p>
+      <h2>Write the USB stick.</h2>
+      <p>Writing the image overwrites the whole USB stick, so back it up first. Write byte-for-byte in DD/image mode &mdash; never ISO mode.</p>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card" data-reveal>
+        <span class="step-num">RECOMMENDED GUI</span>
+        <h3>balenaEtcher</h3>
+        <p>Available for Linux, Windows and macOS. Choose <strong>Flash from file</strong>, select <code>eagle-os-1.0-amd64.hybrid.iso</code>, select the USB stick, then flash and wait for verification.</p>
+        <div class="mini-tags"><span class="mini-tag">all platforms</span><span class="mini-tag">GUI</span><span class="mini-tag">verifies after flash</span></div>
+      </article>
+      <article class="step-card" data-reveal>
+        <span class="step-num">WINDOWS GUI</span>
+        <h3>Rufus &mdash; DD mode</h3>
+        <p>Select the ISO and the USB stick. When Rufus asks how to write the image, choose <strong>DD mode</strong>. Do not use ISO mode: it rewrites the partition layout and breaks the hybrid image.</p>
+        <div class="mini-tags"><span class="mini-tag">DD mode</span><span class="mini-tag">not ISO mode</span></div>
+      </article>
+      <article class="step-card" data-reveal>
+        <span class="step-num">LINUX / MACOS</span>
+        <h3><code>dd</code></h3>
+        <p>Find the whole USB device first with <code>lsblk</code> (Linux) or <code>diskutil list</code> (macOS). Target the device, such as <code>/dev/sdX</code>, never a partition like <code>/dev/sdX1</code>.</p>
+        <div class="code-block">
+  <div class="code-head"><span>Linux</span><button class="copy-btn" type="button" data-copy-target="cmd-dd" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
+  <pre><code id="cmd-dd">sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync</code></pre>
+</div>
+      </article>
+    </div>
+    <div class="callout callout-warn" data-reveal>
+      <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+      <div><strong><code>dd</code> has no undo</strong>Writing to the wrong device erases that disk. Confirm the device name and size with <code>lsblk</code> immediately before running the command. On macOS, use <code>diskutil list</code> and write to the whole disk (for example <code>/dev/rdiskN</code>).</div>
+    </div>
+    <p class="release-note">Ventoy is not the tested writing method for Eagle OS; boot times, firmware compatibility and installer device detection can differ from a direct DD write. Use balenaEtcher, Rufus in DD mode, or <code>dd</code>.</p>
+  </div>
+</section>
+
+<section class="section" id="install">
+  <div class="container">
+    <div class="install-grid">
+      <div data-reveal>
+        <div class="section-head">
+          <p class="section-kicker">Installation</p>
+          <h2>Install, reboot, sign in.</h2>
+          <p>Insert the stick, disable Secure Boot, and boot the USB entry matching your firmware mode. The first boot screen stays visible for 30 seconds and defaults to <strong>Install Eagle OS</strong>.</p>
+        </div>
+        <ol class="timeline">
+          <li>
+            <span class="timeline-num">01</span>
+            <div><h3>Boot the installer</h3><p>Select the UEFI or BIOS USB entry. Press Enter on <strong>Install Eagle OS</strong>, or do nothing and the installer starts after 30 seconds. Utilities live in their own submenu.</p></div>
+          </li>
+          <li>
+            <span class="timeline-num">02</span>
+            <div><h3>Choose your system</h3><p>Language (English), keyboard layout, time zone, hostname, optional domain, and your user account. Passwords are 8&ndash;128 characters, with no forced character classes, and cannot contain or equal the username.</p></div>
+          </li>
+          <li>
+            <span class="timeline-num">03</span>
+            <div><h3>Pick the target</h3><p>Back up first. Choose <strong>Guided - use the entire disk</strong> (type the device path to confirm the erase) or <strong>Manual - use an existing partition</strong>. Handle the UEFI ESP if asked, choose <code>ext4</code> or <code>btrfs</code>, and review the summary before anything is written.</p></div>
+          </li>
+          <li>
+            <span class="timeline-num">04</span>
+            <div><h3>Finish and reboot</h3><p>When installation completes, remove the USB stick when asked and press Enter to reboot. Sign in at LightDM with the password you chose &mdash; there is no autologin.</p></div>
+          </li>
+        </ol>
+        <p class="release-note">Cancelling before changes are written shows &ldquo;Installation cancelled&rdquo; and reboots. A failed installation is logged at <code>/var/log/eagle-installer.log</code> and asks you to reboot and retry.</p>
+      </div>
+      <aside class="side-card" data-reveal>
+        <h3>After installation</h3>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>LightDM greeter, no autologin.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Root account locked; <code>sudo</code> asks for your password (no NOPASSWD).</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Root Terminal runs <code>sudo -k -i</code> and prompts for your password.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>UFW active with default-deny incoming; AppArmor profiles loaded.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>No SSH server installed or listening on port 22.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Security tools under <strong>Applications &gt; Eagle Security</strong>; six wallpapers included.</span></li>
+        </ul>
+        <p class="side-card-note">Need more help? Read the <a href="docs.html">documentation</a> or the full <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/USAGE.md" target="_blank" rel="noopener noreferrer">usage guide</a>.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="faq">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Questions</p>
+      <h2>Download &amp; install FAQ.</h2>
+      <p>Short answers to the things people ask before their first install.</p>
+    </div>
+    <div class="faq-list" data-reveal>
+      <details class="faq-item">
+  <summary>Is there a live desktop or a &ldquo;Try Eagle OS&rdquo; option?</summary>
+  <div class="faq-body"><p>No. Eagle OS is install-only. The boot medium exists only to run the text installer; the live account is locked and LightDM is disabled on the medium. The first boot screen offers <strong>Install Eagle OS</strong> as the default and starts it automatically after 30 seconds.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Why is the ISO a GitHub Actions artifact instead of a Release?</summary>
+  <div class="faq-body"><p>The hybrid ISO is about 2.3&ndash;2.6 GiB, which is larger than GitHub's 2 GiB release-asset limit. Every successful run of the <a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build Eagle OS workflow</a> publishes the <code>iso</code> artifact (a zip containing the ISO and its <code>.sha256</code> file), retained for 30 days. There is no GitHub Release page for the image.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Which download should I use?</summary>
+  <div class="faq-body"><p>The download card is filled from <code>data/latest.json</code>, which changes only when an approved build is published with the <code>Publish approved build</code> workflow. Until then, use the workflow page to reach the approved run, or use the GitHub CLI commands above. You may need to sign in to GitHub to download workflow artifacts.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Why doesn't Secure Boot work?</summary>
+  <div class="faq-body"><p>The custom <code>6.12.121-eagle</code> kernel is unsigned and there is no signed shim in v1.0. Firmware with Secure Boot enabled will refuse to boot the image. Disable Secure Boot in firmware settings (or use Setup Mode/CSM as appropriate) and keep it disabled on the installed system.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Why must Rufus use DD mode?</summary>
+  <div class="faq-body"><p>The image is hybrid: it must be written byte-for-byte so the BIOS and UEFI boot structures survive intact. Rufus ISO mode rewrites the partition layout. Use <strong>DD mode</strong>, balenaEtcher, or <code>dd</code> instead.</p></div>
+</details>
+<details class="faq-item">
+  <summary>What are the password requirements?</summary>
+  <div class="faq-body"><p>Passwords must be 8&ndash;128 characters. There are no forced character classes, and the password must not contain or equal the username. The installer sets the password directly on the target system, so the target PAM complexity settings cannot reject a password the installer accepted. The root account stays locked; use <code>sudo</code> with your own password.</p></div>
+</details>
+<details class="faq-item">
+  <summary>Can I use Ventoy?</summary>
+  <div class="faq-body"><p>Ventoy is not the tested writing method for Eagle OS. Boot times, firmware compatibility and installer device detection can differ from a direct DD write. For installation, use balenaEtcher, Rufus in DD mode, or <code>dd</code>.</p></div>
+</details>
+<details class="faq-item">
+  <summary>The screen is black after the boot menu. What now?</summary>
+  <div class="faq-body"><p>There is no safe-graphics entry on this install-only image. Edit the <strong>Install Eagle OS</strong> entry in GRUB (press <code>e</code>) or the BIOS command line (press <strong>Tab</strong>) to add <code>nomodeset</code>, then boot again. See the <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> for more.</p></div>
+</details>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+        <p>An install-only Debian 13 XFCE desktop with a custom kernel and a deep security toolkit for authorised testing.</p>
+      </div>
+      <div class="footer-col">
+        <h2>Product</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="index.html#toolkit">Security toolkit</a></li>
+          <li><a href="index.html#wallpapers">Wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Resources</h2>
+        <ul>
+          <li><a href="download.html">Download ISO</a></li>
+          <li><a href="download.html#verify">Verify checksum</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html#faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer">GitHub repository<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build workflow<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security policy<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/RELEASE_NOTES.md" target="_blank" rel="noopener noreferrer">Release notes<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; <span data-current-year>2026</span> Eagle OS. Independent project built on Debian GNU/Linux. Not affiliated with Debian or Kali Linux.</p>
+      <p>Use security tools only on systems you own or have written permission to test.</p>
+    </div>
+  </div>
+</footer>
+<div id="live-region" class="sr-only" role="status" aria-live="polite"></div>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

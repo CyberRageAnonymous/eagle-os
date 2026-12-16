@@ -1,0 +1,67 @@
+# Example TLS reverse-proxy configuration for the static Eagle OS website.
+# Replace server_name and certificate paths, then adapt paths to your host.
+# Security headers are inherited by locations that do not define add_header.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name eagle-os.example;
+
+    return 308 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    # Uncomment on nginx 1.25.1 or newer:
+    # http2 on;
+    server_name eagle-os.example;
+
+    ssl_certificate     /etc/letsencrypt/live/eagle-os.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/eagle-os.example/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    root /var/www/eagle-os-site;
+    index index.html;
+    charset utf-8;
+    autoindex off;
+
+    error_page 404 /404.html;
+
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; manifest-src 'self'; upgrade-insecure-requests" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    expires -1;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location = /404.html {
+        internal;
+    }
+
+    location /assets/fonts/ {
+        expires 365d;
+    }
+
+    location /assets/ {
+        expires 7d;
+    }
+
+    location /data/ {
+        expires -1;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}

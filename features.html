@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features — Eagle OS 1.0 Genesis</title>
+  <meta name="description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 144-package security toolkit, low-RAM tuning, BIOS/UEFI boot and hardware support.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#04060b">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Eagle OS">
+  <meta property="og:title" content="Features — Eagle OS 1.0 Genesis">
+  <meta property="og:description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 144-package security toolkit, low-RAM tuning, BIOS/UEFI boot and hardware support.">
+  <meta property="og:image" content="assets/img/og-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/boot.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="container nav-wrap">
+    <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+    <button class="nav-toggle" type="button" data-nav-toggle aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+      <svg class="icon icon-menu" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="icon icon-close" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+<a href="features.html" aria-current="page">Features</a>
+<a href="download.html">Download</a>
+<a href="docs.html">Docs</a>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm" href="download.html"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>Download ISO</a>
+        <a class="icon-link" href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer" aria-label="Eagle OS on GitHub (opens in a new tab)"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path class="icon-fill" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg></a>
+      </div>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Feature tour</p>
+    <h1>Engineered for the mission.</h1>
+    <p class="lead">An install-only flow, a custom kernel, a familiar XFCE desktop, and a security toolkit that is ready the moment you log in. Here is what is inside Eagle OS 1.0 &ldquo;Genesis&rdquo;.</p>
+    <nav class="anchor-nav" aria-label="On this page">
+      <a href="#install-only">Install-only</a>
+      <a href="#desktop">Desktop</a>
+      <a href="#toolkit">Toolkit</a>
+      <a href="#security">Security</a>
+      <a href="#performance">Low RAM</a>
+      <a href="#boot">Boot &amp; kernel</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#specs">Specs</a>
+    </nav>
+  </div>
+</section>
+
+<section class="section" id="install-only">
+  <div class="container">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <p class="section-kicker">Install-only</p>
+        <h2>The installer is the whole first act.</h2>
+        <p>Eagle OS does not boot a live desktop. The filesystem on the USB stick exists only to run the text installer, so there is no &ldquo;try before you install&rdquo; session, no live login, and no fallback desktop if you change your mind.</p>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span><strong>Install Eagle OS</strong> is the default entry on BIOS and UEFI, with a visible 30-second timeout.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The live account is locked and LightDM is disabled on the boot medium.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>There are no live-session, &ldquo;Try Eagle OS&rdquo;, or safe-graphics entries. Utilities have their own submenu.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The installer removes live-only artifacts from the installed system: live account, autologin, live sudo rule, installer services and machine-id.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Cancelling before changes shows &ldquo;Installation cancelled&rdquo; and reboots; failures show the log path and ask you to retry.</span></li>
+        </ul>
+      </div>
+      <div class="panel-card" data-reveal>
+        <h3>What &ldquo;install-only&rdquo; means</h3>
+        <p>The boot medium is an installer appliance, not a portable desktop. It never asks you to log in, and it never exposes a shell on the medium.</p>
+        <div class="code-block">
+          <div class="code-head"><span>First boot</span><span>BIOS / UEFI</span></div>
+          <pre><span class="b">EAGLE OS 1.0  /  BOOT MENU</span>
+
+  Install Eagle OS   <span class="g">&lt;- default</span>
+  Utilities &gt;
+
+<span class="c">The installer starts automatically
+after 30 seconds.</span></pre>
+        </div>
+        <div class="callout callout-warn">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+          <div><strong>Back up before you begin</strong>Guided installation erases the entire target disk. Whole-disk mode requires typing the device path to confirm.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="desktop">
+  <div class="container">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <p class="section-kicker">Desktop</p>
+        <h2>A familiar desktop, tuned.</h2>
+        <p>The installed system boots into an English XFCE desktop with your installer choices already applied: language, keyboard layout, time zone, hostname and user account. It is a working desktop first, with the security tooling close at hand.</p>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>XFCE with Firefox ESR, Thunar, Mousepad, Galculator and the standard Xfce utilities.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>A Kali-style QTerminal using Kali-Dark, Fira Code, and a two-line prompt.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>PowerShell 7 and a Root Terminal that runs <code>sudo -k -i</code> and prompts for your password.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Every security tool grouped under <strong>Applications &gt; Eagle Security</strong>, with graphical front ends for Wireshark, Zenmap, Gufw and ClamTK.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Six supplied wallpapers, with the cobalt <em>Cobalt Halo</em> artwork as the default.</span></li>
+        </ul>
+      </div>
+      <div class="panel-card" data-reveal>
+        <h3>QTerminal, the way it should look</h3>
+        <p>Kali-Dark colours, Fira Code and a two-line prompt keep the terminal readable during long sessions.</p>
+        <div class="code-block">
+          <div class="code-head"><span>user@eagle: ~</span><span>qterminal</span></div>
+          <pre><span class="b">user@eagle</span>:<span class="g">~</span>$ uname -r
+6.12.121-eagle
+<span class="b">user@eagle</span>:<span class="g">~</span>$ eagle-info
+Eagle OS 1.0 &ldquo;Genesis&rdquo;
+<span class="b">user@eagle</span>:<span class="g">~</span>$ sudo ufw status verbose
+Status: active
+Default: deny (incoming), allow (outgoing)</pre>
+        </div>
+        <div class="mini-tags"><span class="mini-tag">Kali-Dark</span><span class="mini-tag">Fira Code</span><span class="mini-tag">two-line prompt</span><span class="mini-tag">English</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="toolkit">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Security toolkit</p>
+      <h2>Coverage from recon to reverse engineering.</h2>
+      <p>The authoritative package list is <code>config/live-build/packages-security.list.chroot</code>. It is a curated set, not a mirror of the full Kali archive: broad coverage while keeping the image usable on 2 GB of RAM. <strong>Metasploit Framework</strong> and PowerShell 7 come from a strictly pinned Kali source; the rest is Debian trixie.</p>
+    </div>
+    <div class="tool-category-grid">
+      <article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6m-3-3h6"/></svg> Recon & scanning</h3>
+  <p>Map networks and services, resolve names, inspect TLS and move data.</p>
+  <ul class="tool-chips"><li class="chip">nmap</li><li class="chip">masscan</li><li class="chip">arp-scan</li><li class="chip">dnsrecon</li><li class="chip">dnsenum</li><li class="chip">whois</li><li class="chip">hping3</li><li class="chip">netdiscover</li><li class="chip">traceroute</li><li class="chip">mtr-tiny</li><li class="chip">socat</li><li class="chip">netcat-openbsd</li><li class="chip">sshpass</li><li class="chip">httpie</li></ul>
+</article>
+<article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.6 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.6-3.8-9S9.5 5.5 12 3Z"/></svg> Web & network</h3>
+  <p>Discovery, fuzzing, interception and capture for web apps and traffic.</p>
+  <ul class="tool-chips"><li class="chip">nikto</li><li class="chip">sqlmap</li><li class="chip">gobuster</li><li class="chip">ffuf</li><li class="chip">wfuzz</li><li class="chip">whatweb</li><li class="chip">dirb</li><li class="chip">cewl</li><li class="chip">wireshark</li><li class="chip">tcpdump</li><li class="chip">bettercap</li><li class="chip">ettercap-text-only</li><li class="chip">dsniff</li><li class="chip">sslsplit</li></ul>
+</article>
+<article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10 10 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="0.8"/></svg> Wireless & passwords</h3>
+  <p>Wireless auditing and credential stress-testing, with the usual caveats.</p>
+  <ul class="tool-chips"><li class="chip">aircrack-ng</li><li class="chip">hcxdumptool</li><li class="chip">hcxtools</li><li class="chip">reaver</li><li class="chip">bully</li><li class="chip">pixiewps</li><li class="chip">hostapd</li><li class="chip">mdk4</li><li class="chip">cowpatty</li><li class="chip">hashcat</li><li class="chip">john</li><li class="chip">hydra</li><li class="chip">medusa</li><li class="chip">crunch</li><li class="chip">ncrack</li></ul>
+</article>
+<article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg> Exploitation</h3>
+  <p>Metasploit from a pinned Kali source, plus Python exploitation libraries.</p>
+  <ul class="tool-chips"><li class="chip">metasploit-framework</li><li class="chip">python3-impacket</li><li class="chip">python3-scapy</li><li class="chip">python3-pwntools</li><li class="chip">gdb</li></ul>
+</article>
+<article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg> Forensics & reverse engineering</h3>
+  <p>Acquire, carve and inspect evidence; disassemble and debug binaries.</p>
+  <ul class="tool-chips"><li class="chip">binwalk</li><li class="chip">foremost</li><li class="chip">sleuthkit</li><li class="chip">testdisk</li><li class="chip">dcfldd</li><li class="chip">hashdeep</li><li class="chip">exiftool</li><li class="chip">yara</li><li class="chip">clamav</li><li class="chip">chkrootkit</li><li class="chip">rkhunter</li><li class="chip">lynis</li><li class="chip">gdb</li><li class="chip">strace</li><li class="chip">ltrace</li><li class="chip">valgrind</li><li class="chip">apktool</li><li class="chip">python3-ropgadget</li></ul>
+</article>
+<article class="tool-category" data-reveal>
+  <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2m14.2 0a10 10 0 0 0 0-14.2"/></svg> Anonymity, RF & hardware</h3>
+  <p>Tor and VPN tunnels, radio tooling, firmware work and steganography.</p>
+  <ul class="tool-chips"><li class="chip">tor</li><li class="chip">torsocks</li><li class="chip">proxychains4</li><li class="chip">openvpn</li><li class="chip">wireguard-tools</li><li class="chip">iodine</li><li class="chip">ptunnel</li><li class="chip">flashrom</li><li class="chip">openocd</li><li class="chip">rtl-sdr</li><li class="chip">hackrf</li><li class="chip">steghide</li><li class="chip">qrencode</li></ul>
+</article>
+    </div>
+    <div class="toolkit-foot">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY_TOOLS.md" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></svg>Every package and category<span class="sr-only"> (opens in a new tab)</span></a>
+      <span class="toolkit-foot-note">Command-line tools have menu launchers; tools that are not installed are skipped, never left broken.</span>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="security">
+  <div class="container">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <p class="section-kicker">Security defaults</p>
+        <h2>Defaults you can audit.</h2>
+        <p>Eagle OS ships conservative host hardening and documents the trade-offs. It is not a locked-down appliance: it is a working pentest desktop with a firewall, mandatory access control and a clear root model.</p>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Root is locked and <code>/root</code> is mode <code>0700</code>; administration uses the password of the account you created.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span><code>sudo</code> uses <code>use_pty</code>, <code>env_reset</code>, a 15-minute timestamp and logging to <code>/var/log/sudo.log</code>; no NOPASSWD.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>UFW is enabled at boot: incoming and forwarded traffic dropped, outgoing allowed.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>AppArmor is enabled with Debian's profile set; auditd, debsums and libpam-pwquality are installed.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Hardened kernel and network sysctl defaults; no SSH server is installed.</span></li>
+        </ul>
+      </div>
+      <div data-reveal>
+        <div class="panel-card">
+          <h3>Verify the posture</h3>
+          <p>These commands print the state of the firewall, AppArmor, root account and listening ports.</p>
+          <div class="code-block">
+            <div class="code-head"><span>audit</span><span>terminal</span></div>
+            <pre>sudo ufw status verbose
+sudo aa-status
+sudo passwd -S root
+ss -ltnp | grep :22</pre>
+          </div>
+        </div>
+        <div class="callout-grid">
+          <div class="callout callout-warn">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+            <div><strong>Secure Boot: unsupported</strong>The kernel is unsigned. Keep Secure Boot disabled; there is no signed shim in 1.0. The image boots in UEFI and legacy BIOS modes.</div>
+          </div>
+          <div class="callout">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <div><strong>Checksums only, for now</strong>Downloads are verified with SHA-256. There is no release signing in v1.0; treat the checksum and the source repository as the trust anchor.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="performance">
+  <div class="container">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <p class="section-kicker">Low RAM</p>
+        <h2>Small footprint. Real desktop.</h2>
+        <p>Eagle OS is designed to be usable at 2 GB of RAM and comfortable at 4 GB. Memory pressure is handled deliberately, not left to chance, and the desktop keeps the features you expect.</p>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>zram compressed swap for memory pressure without a disk swap partition.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>One <code>earlyoom</code> policy, with <code>systemd-oomd</code> masked to avoid competing killers.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>TLP power tuning, a small volatile journal, socket-activated CUPS, and trimmed boot services.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Bounded stop timeouts so shutdown does not hang on a slow service.</span></li>
+        </ul>
+      </div>
+      <div class="panel-card" data-reveal>
+        <h3>Memory, handled</h3>
+        <p>Compressed swap and a single out-of-memory policy keep a 2 GB machine responsive under load.</p>
+        <dl class="kernel-readout">
+          <div><dt>Target</dt><dd>2 GB usable</dd></div>
+          <div><dt>Recommended</dt><dd>4 GB</dd></div>
+          <div><dt>Swap</dt><dd>zram compressed</dd></div>
+          <div><dt>OOM policy</dt><dd>earlyoom only</dd></div>
+          <div><dt>Power</dt><dd>TLP</dd></div>
+          <div><dt>Journal</dt><dd>small, volatile</dd></div>
+        </dl>
+        <div class="mini-tags"><span class="mini-tag">no disk swap required</span><span class="mini-tag">socket-activated CUPS</span><span class="mini-tag">trimmed boot</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="boot">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Boot &amp; kernel</p>
+      <h2>One ISO. Both firmware modes.</h2>
+      <p>A single hybrid image boots on BIOS (isolinux) and UEFI (GRUB). The first boot screen stays visible for 30 seconds with <strong>Install Eagle OS</strong> as the default on both. There are no live-session or safe-graphics entries.</p>
+    </div>
+    <div class="tool-category-grid">
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg> BIOS (isolinux)</h3>
+        <p>Legacy firmware gets the same installer and a small utilities submenu.</p>
+        <ul class="tool-chips">
+          <li class="chip gui">Install Eagle OS (default)</li>
+          <li class="chip">Utilities &gt; Hardware Detection Tool</li>
+          <li class="chip">Utilities &gt; Boot from the first hard disk</li>
+        </ul>
+      </article>
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-17v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg> UEFI (GRUB)</h3>
+        <p>UEFI firmware gets the same installer, plus firmware and integrity utilities.</p>
+        <ul class="tool-chips">
+          <li class="chip gui">Install Eagle OS (default)</li>
+          <li class="chip">Utilities &gt; UEFI Firmware Settings</li>
+          <li class="chip">Utilities &gt; Verify integrity of the boot medium</li>
+        </ul>
+      </article>
+    </div>
+    <div class="split split-spaced">
+      <div class="split-copy" data-reveal>
+        <h3>The 6.12.121-eagle kernel</h3>
+        <p>A Debian-derived 6.12.y configuration with an Eagle fragment. The kernel, decompressor and UEFI EFI stub are built for the x86-64 baseline ISA, and USB, HID, PS/2 and I2C input support is built in and enforced at build time.</p>
+        <p>The kernel is unsigned. That is deliberate: you can load out-of-tree modules for Wi-Fi, graphics or VM guests without a module-signature policy, but Secure Boot must remain disabled.</p>
+        <div class="callout callout-warn">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
+          <div><strong>Black screen after the boot menu?</strong>There is no safe-graphics entry. Edit <strong>Install Eagle OS</strong> in GRUB (press <code>e</code>) or the BIOS command line (press <strong>Tab</strong>), add <code>nomodeset</code>, and boot again.</div>
+        </div>
+      </div>
+      <div class="panel-card" data-reveal>
+        <h3>Kernel and boot facts</h3>
+        <dl class="kernel-readout">
+          <div><dt>Kernel</dt><dd>6.12.121-eagle</dd></div>
+          <div><dt>Base</dt><dd>Debian 6.12.y + Eagle fragment</dd></div>
+          <div><dt>ISA</dt><dd>x86-64 baseline</dd></div>
+          <div><dt>Input</dt><dd>USB / HID / PS/2 / I2C built in</dd></div>
+          <div><dt>Firmware</dt><dd>BIOS + UEFI</dd></div>
+          <div><dt>Secure Boot</dt><dd>Unsupported (unsigned)</dd></div>
+        </dl>
+        <div class="mini-tags"><span class="mini-tag">Plymouth splash</span><span class="mini-tag">GRUB theme</span><span class="mini-tag">30 s menu</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="hardware">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Hardware</p>
+      <h2>Hardware that just works.</h2>
+      <p>Broad Xorg drivers, firmware and hardware tooling are included so a normal amd64 desktop or laptop is ready after installation. Very new Wi-Fi or GPU hardware may still need a newer kernel or out-of-tree driver.</p>
+    </div>
+    <div class="tool-category-grid">
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-17v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg> Graphics &amp; input</h3>
+        <p>Broad Xorg drivers, Wi-Fi and GPU firmware, and built-in input support in the kernel.</p>
+        <ul class="tool-chips"><li class="chip">Xorg drivers</li><li class="chip">Wi-Fi firmware</li><li class="chip">GPU firmware</li><li class="chip">USB / HID</li><li class="chip">PS/2</li><li class="chip">I2C</li></ul>
+      </article>
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10 10 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="0.8"/></svg> Wireless &amp; WWAN</h3>
+        <p>Wireless firmware, modem tooling, and the utilities needed to inspect adapters and connections.</p>
+        <ul class="tool-chips"><li class="chip">Wi-Fi firmware</li><li class="chip">WWAN modem tools</li><li class="chip">rfkill</li><li class="chip">iw</li><li class="chip">wireless-tools</li><li class="chip">wireless-regdb</li></ul>
+      </article>
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg> Storage &amp; filesystems</h3>
+        <p>NVMe and SMART tooling, extra filesystems, and a choice of ext4 or btrfs at install time.</p>
+        <ul class="tool-chips"><li class="chip">NVMe tools</li><li class="chip">SMART</li><li class="chip">ext4</li><li class="chip">btrfs</li><li class="chip">extra filesystems</li></ul>
+      </article>
+      <article class="tool-category" data-reveal>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg> Power &amp; thermals</h3>
+        <p>TLP is included for laptop power tuning, alongside zram and the low-RAM service policy.</p>
+        <ul class="tool-chips"><li class="chip">TLP</li><li class="chip">zram</li><li class="chip">earlyoom</li><li class="chip">trimmed services</li><li class="chip">volatile journal</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="specs">
+  <div class="container">
+    <div class="section-head" data-reveal>
+      <p class="section-kicker">Specifications</p>
+      <h2>Eagle OS 1.0 at a glance.</h2>
+      <p>Everything below is part of the 1.0 &ldquo;Genesis&rdquo; image. The authoritative details live in the repository documentation.</p>
+    </div>
+    <div class="table-wrap" data-reveal>
+      <table class="data-table">
+        <caption class="sr-only">Eagle OS 1.0 Genesis specifications</caption>
+        <thead><tr><th scope="col">Area</th><th scope="col">Details</th></tr></thead>
+        <tbody>
+          <tr><td>Distribution</td><td>Eagle OS 1.0 &ldquo;Genesis&rdquo;</td></tr>
+          <tr><td>Base</td><td>Debian 13 (trixie), amd64; <code>main contrib non-free non-free-firmware</code></td></tr>
+          <tr><td>Desktop</td><td>XFCE, English; Firefox ESR, Thunar, Mousepad, Galculator, QTerminal, PowerShell 7</td></tr>
+          <tr><td>Kernel</td><td><code>6.12.121-eagle</code>, custom unsigned build</td></tr>
+          <tr><td>Installer</td><td>Guided text (whiptail) installer; install-only, no live desktop</td></tr>
+          <tr><td>Boot</td><td>Hybrid BIOS/UEFI ISO; 30-second visible menu; Install Eagle OS default; Utilities submenu</td></tr>
+          <tr><td>Secure Boot</td><td>Not supported; disable it in firmware</td></tr>
+          <tr><td>Memory</td><td>2 GB usable, 4 GB recommended; zram, earlyoom, TLP, small volatile journal</td></tr>
+          <tr><td>Filesystems</td><td><code>ext4</code> or <code>btrfs</code>; Guided whole-disk or Manual existing-partition install</td></tr>
+          <tr><td>Security toolkit</td><td>144 curated packages across recon, web, wireless, exploitation, forensics, RE, anonymity, RF and hardware; Metasploit from pinned Kali source</td></tr>
+          <tr><td>Host security</td><td>UFW default-deny incoming; AppArmor profiles; auditd; locked root; password <code>sudo</code>; no SSH server</td></tr>
+          <tr><td>Download</td><td>GitHub Actions <code>iso</code> artifact, about 2.3&ndash;2.6 GiB, retained 30 days</td></tr>
+          <tr><td>Verification</td><td>SHA-256 checksum; no release signing in v1.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cta-actions cta-actions-left">
+      <a class="btn btn-primary" href="download.html"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>Download Eagle OS</a>
+      <a class="btn btn-ghost" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></svg>Architecture notes<span class="sr-only"> (opens in a new tab)</span></a>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Eagle OS home"><img src="assets/img/eagle-mark.png" alt="" width="36" height="36"><span class="brand-text">EAGLE <span>OS</span></span></a>
+        <p>An install-only Debian 13 XFCE desktop with a custom kernel and a deep security toolkit for authorised testing.</p>
+      </div>
+      <div class="footer-col">
+        <h2>Product</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="features.html">Features</a></li>
+          <li><a href="index.html#toolkit">Security toolkit</a></li>
+          <li><a href="index.html#wallpapers">Wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Resources</h2>
+        <ul>
+          <li><a href="download.html">Download ISO</a></li>
+          <li><a href="download.html#verify">Verify checksum</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html#faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os" target="_blank" rel="noopener noreferrer">GitHub repository<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build workflow<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security policy<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+          <li><a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/RELEASE_NOTES.md" target="_blank" rel="noopener noreferrer">Release notes<span class="sr-only"> (opens in a new tab)</span><svg class="icon icon-xs" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; <span data-current-year>2026</span> Eagle OS. Independent project built on Debian GNU/Linux. Not affiliated with Debian or Kali Linux.</p>
+      <p>Use security tools only on systems you own or have written permission to test.</p>
+    </div>
+  </div>
+</footer>
+<div id="live-region" class="sr-only" role="status" aria-live="polite"></div>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

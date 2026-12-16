@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0",
+  "codename": "Genesis",
+  "filename": "eagle-os-1.0-amd64.hybrid.iso",
+  "sizeBytes": null,
+  "sha256": null,
+  "publishedAt": null,
+  "runId": null,
+  "downloadUrl": null,
+  "workflowUrl": "https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml",
+  "source": "pending"
+}
