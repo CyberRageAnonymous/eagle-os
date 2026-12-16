@@ -212,30 +212,24 @@ The key is `kernel-6.12-<version>-<hash of fragment.config and build-kernel.sh>`
 An exact hit skips the kernel compile; changing the fragment, the build script,
 the series or the pinned version produces a fresh build.
 
-## Release tagging and split parts
+## Download artifacts
 
-Release builds are triggered by pushing a tag matching `v*`:
+Every successful build publishes the ISO and its checksum as the `iso`
+artifact on the workflow run (30-day retention). There is no GitHub Release
+step: the hybrid ISO is larger than GitHub's 2 GiB release-asset limit.
+
+Download from the Actions page or with the GitHub CLI:
 
 ```bash
-git tag v1.0
-git push origin v1.0
+gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
+gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 ```
 
-The workflow then publishes a GitHub release titled `Eagle OS 1.0` (the `v`
-prefix is stripped). GitHub limits a single release asset to 2 GiB and the
-hybrid ISO is larger than that, so the ISO is attached as split parts
-(`eagle-os-1.0-amd64.hybrid.iso.part-00`, `.part-01`, ...), together with
-`eagle-os-1.0-amd64.hybrid.iso.sha256` (the checksum of the *joined* ISO),
-`READ-ME-FIRST.txt`, and the `join-eagle-os.sh` / `join-eagle-os.bat` helper
-scripts. Users join the parts (`cat eagle-os-1.0-amd64.hybrid.iso.part-* >
-eagle-os-1.0-amd64.hybrid.iso` on Linux/macOS, `copy /b` on Windows) and
-verify with `sha256sum -c` before writing the image; see
-[USAGE.md](USAGE.md). If a future image is under 2 GiB, the release step may
-attach the single ISO and its `.sha256` file instead - `READ-ME-FIRST.txt`
-must describe whichever form is actually attached. Release notes come from
-`docs/RELEASE_NOTES.md`. Update that file and the version fields in
-`config/branding/os-release` before tagging so the image identity and the
-release match.
+To build on demand, run the workflow manually (`workflow_dispatch`) with
+`target=all` or `target=iso`. Pushing a `v*` tag still triggers a build, but
+it no longer creates a release. The planned Eagle OS website will serve the
+latest image from the same build pipeline; until then, the Actions artifact
+is the supported download.
 
 ## How to bump the kernel series
 

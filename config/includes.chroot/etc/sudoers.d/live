@@ -1,0 +1,12 @@
+# Eagle OS live session sudo rule.
+#
+# The live user is "user" and the public live password is "live", so sudo and
+# the Root Terminal prompt for a password exactly like Kali's live session.
+# live-config's 0040-sudo component writes "user ALL=(ALL) NOPASSWD: ALL" and
+# skips its rewrite when the account is already listed here.  The shipped
+# 0041-eagle-sudo-password component replaces that rule again for any live
+# username chosen on the kernel command line.
+#
+# This file is live-only: the installer excludes and then removes it, so the
+# installed system asks for the password of the account created during install.
+user ALL=(ALL) ALL

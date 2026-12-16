@@ -18,28 +18,31 @@ for the artwork sources.
 
 ## Download
 
-Release assets are published on the
-[GitHub Releases page](https://github.com/CyberRageAnonymous/eagle-os/releases).
+The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which exceeds GitHub's
+2 GiB release-asset limit. It is therefore **not** attached to a GitHub
+Release. Until the Eagle OS download site is live, every successful build
+publishes the image as a GitHub Actions artifact:
 
-GitHub limits a single asset to 2 GiB and the hybrid BIOS/UEFI ISO is
-about 2.3-2.5 GiB, so the v1.0 ISO is published as split parts
-(`eagle-os-1.0-amd64.hybrid.iso.part-00`, `.part-01`, ...), together with
-`eagle-os-1.0-amd64.hybrid.iso.sha256`, `READ-ME-FIRST.txt`, and
-`join-eagle-os.sh` / `join-eagle-os.bat` helper scripts. Read
-`READ-ME-FIRST.txt`, join the parts in order, and verify the checksum
-before writing the image:
+1. Open the
+   [Build Eagle OS workflow](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
+2. Select the newest successful run and download the `iso` artifact. It
+   contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file and is
+   retained for 30 days.
+3. Verify the checksum before writing the image:
+
+   ```bash
+   sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
+   ```
+
+With the GitHub CLI:
 
 ```bash
-cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
-sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
+gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
+gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 ```
 
-(On Windows, join every part in order with `copy /b ...` or
-`join-eagle-os.bat`, then check with
-`certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256`.)
-If a future release is under 2 GiB, a single ISO plus its `.sha256` file
-may be attached instead - always follow that release's
-`READ-ME-FIRST.txt`.
+A polished download site is planned; it will serve the latest image from
+the same build pipeline.
 
 Requirements: amd64 PC, BIOS or UEFI, Secure Boot **disabled** (the
 custom kernel is unsigned and Secure Boot is not supported), 2 GB RAM
@@ -48,23 +51,23 @@ USB 3 stick is strongly recommended).
 
 ## Quick start
 
-1. **Get the image.** Download the `.part-*` files and the `.sha256`
-   file, join them (see above), and verify with
+1. **Get the image.** Download the `iso` artifact (see above) and verify
+   the ISO with
    `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`.
-2. **Write USB and boot.** Write the joined ISO to a USB stick in
-   DD/image mode (balenaEtcher, Rufus in DD mode - not ISO mode - or
-   `dd`), disable Secure Boot in firmware, and boot the stick. Choose
+2. **Write USB and boot.** Write the ISO to a USB stick in DD/image mode
+   (balenaEtcher, Rufus in DD mode - not ISO mode - or `dd`), disable
+   Secure Boot in firmware, and boot the stick. Choose
    **Try Eagle OS (live session)** to try it, or
    **Install Eagle OS on this computer** to start the installer on the
    text console before the live desktop appears. The live login is
-   `user` / `live`, with passwordless sudo in the live session only;
-   live changes are not persistent.
+   `user` / `live`; sudo and the Root Terminal ask for that password.
+   Live changes are not persistent.
 3. **Install.** The boot-menu installer starts with the user account and
    hostname, then asks for the disk: back up first - the installer is
    destructive. It offers whole-disk erase or an existing partition,
-   BIOS or UEFI boot, installs GRUB, and removes the live passwordless
-   sudo and autologin. You can also open **Install Eagle OS** from the
-   live desktop. Remove the USB stick when prompted to reboot.
+   BIOS or UEFI boot, installs GRUB, and removes the live account, its
+   sudo rule and autologin. You can also open **Install Eagle OS** from
+   the live desktop. Remove the USB stick when prompted to reboot.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).
@@ -86,8 +89,9 @@ Full instructions: [Usage guide](docs/USAGE.md),
 ## Security posture
 
 - The installed system has a locked root account; administration is via
-  your own account in the `sudo` group. Live passwordless sudo and
-  autologin are removed by the installer.
+  your own account in the `sudo` group. The live session's public password
+  (`live`) is required for sudo and the Root Terminal; the installer
+  removes the live account, its sudo rule and autologin.
 - AppArmor profiles are loaded and UFW is enabled with a default-deny
   incoming policy (`sudo ufw status verbose`, `sudo aa-status`).
   Hardened sysctl defaults ship in the image.
@@ -127,8 +131,8 @@ bash scripts/smoke-test.sh
 or use the Makefile: `make lint`, `make kernel`, `make docker-iso`,
 `make iso`, `make smoke` (`make help` lists them). On GitHub, dispatch
 the build workflow with
-`gh workflow run build.yml -f target=all`, or push a `v*` tag to publish
-a release.
+`gh workflow run build.yml -f target=all`, or push a `v*` tag to trigger
+a build. The ISO is published as the `iso` artifact, not a release.
 
 ## License
 

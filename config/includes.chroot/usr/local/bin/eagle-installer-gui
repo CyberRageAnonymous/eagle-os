@@ -18,10 +18,10 @@ xset s off -dpms s noblank 2>/dev/null || true
 pkill -x light-locker 2>/dev/null || true
 
 if [ -t 0 ] && [ -t 1 ]; then
-    exec sudo -n /usr/local/bin/eagle-installer "$@"
+    exec sudo /usr/local/bin/eagle-installer "$@"
 fi
 
-printf -v install_cmd '%q ' sudo -n /usr/local/bin/eagle-installer "$@"
+printf -v install_cmd '%q ' sudo /usr/local/bin/eagle-installer "$@"
 
 # QTerminal is the default terminal.  The inner shell keeps the window open
 # after a failure and passes the installer's exit status through.
@@ -29,4 +29,4 @@ if command -v qterminal >/dev/null 2>&1; then
     exec qterminal -e bash -lc "$install_cmd; rc=\$?; echo; echo \"Installer finished (status \$rc).\"; read -r -p 'Press Enter to close...' _; exit \$rc"
 fi
 
-exec sudo -n /usr/local/bin/eagle-installer "$@"
+exec sudo /usr/local/bin/eagle-installer "$@"

@@ -60,8 +60,8 @@ with as little as 2 GB of RAM (4 GB recommended).
   the disk. It refuses to install onto the disk holding the live medium,
   requires backup confirmation and (in erase mode) typing the exact
   device path, writes `/etc/fstab` by UUID, installs GRUB, and removes
-  the live account's passwordless sudo and autologin. The root password
-  is locked; the user you create is the only login.
+  the live account, its temporary sudo rule and autologin. The root
+  password is locked; the user you create is the only login.
 - **Security toolkit.** A broad, Debian-based penetration-testing and
   forensics collection covering reconnaissance, web testing, sniffing,
   wireless, password attacks, exploitation, forensics, reverse
@@ -86,19 +86,17 @@ with as little as 2 GB of RAM (4 GB recommended).
 
 ## Installation
 
-1. Download the release assets from
-   https://github.com/CyberRageAnonymous/eagle-os/releases - the ISO
-   parts (`eagle-os-1.0-amd64.hybrid.iso.part-00`, `.part-01`, ...),
-   `eagle-os-1.0-amd64.hybrid.iso.sha256`, `READ-ME-FIRST.txt`, and the
-   `join-eagle-os.sh` / `join-eagle-os.bat` helper for your platform.
-   (GitHub limits a single asset to 2 GiB and the ISO is larger, so the
-   ISO is published as split parts; follow `READ-ME-FIRST.txt`.)
-2. Join the parts in order, then verify:
+1. Download the `iso` artifact from the newest successful
+   [Build Eagle OS run](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
+   It contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file.
+   GitHub Releases are not used because the ISO exceeds the 2 GiB
+   release-asset limit; the artifact is retained for 30 days.
+2. Verify:
    `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`
    (Windows: `certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256`,
-   compared with the published hash).
-3. Write the joined ISO to a USB stick (8 GB or larger) in DD/image
-   mode: balenaEtcher, Rufus in DD mode (not ISO mode), or `dd`.
+   compared with the value in the `.sha256` file).
+3. Write the ISO to a USB stick (8 GB or larger) in DD/image mode:
+   balenaEtcher, Rufus in DD mode (not ISO mode), or `dd`.
 4. Disable Secure Boot in firmware - it is not supported, because the
    custom kernel is unsigned - then boot the stick and choose
    **Try Eagle OS (live session)**, or
@@ -107,19 +105,18 @@ with as little as 2 GB of RAM (4 GB recommended).
 5. In install mode, create the user account and hostname first, then
    choose the disk. In Try mode the live session logs in automatically;
    if you log out or lock the screen, sign back in as `user` with
-   password `live`. Start **Install Eagle OS** from the desktop when you
-   are ready.
+   password `live`. `sudo` and the Root Terminal ask for that password.
+   Start **Install Eagle OS** from the desktop when you are ready.
 
 Full walkthrough: [USAGE.md](USAGE.md).
 
 ## Checksums
 
-SHA-256 for the joined ISO: see the attached
-`eagle-os-1.0-amd64.hybrid.iso.sha256` asset for this release.
+SHA-256 for the ISO: see `eagle-os-1.0-amd64.hybrid.iso.sha256` in the
+same `iso` artifact.
 
-The `.sha256` asset is generated when the release image is built and is
-also written into `READ-ME-FIRST.txt`. Always verify with
-`sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` (or
+The `.sha256` file is generated when the image is built. Always verify
+with `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` (or
 `certutil -hashfile ... SHA256` on Windows) before writing the image; the
 check must pass before the stick is written.
 

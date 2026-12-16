@@ -28,9 +28,11 @@ The authoritative package list is
 
 - You are the primary risk. These tools are dual-use: running an exploit,
   connecting to a target or opening a reverse-shell listener is your action.
-- A live session has no disk encryption and, by design, an autologin user with
-  passwordless `sudo`. Anyone with physical access to a running live system is
-  root. This is deliberate so the toolkit is usable without setup.
+- A live session has no disk encryption and, by design, an autologin user
+  with a public password (`live`). `sudo` and the Root Terminal ask for that
+  password. Anyone with physical access to a running live system can still
+  become root because the password is public; this is deliberate so the
+  toolkit is usable without setup.
 - The installer does not implement LUKS full-disk encryption. If an attacker
   with physical access to the powered-off disk is in your threat model,
   encrypt the disk before or after installation (for example with the Debian
@@ -50,7 +52,7 @@ The authoritative package list is
 | root account | password locked, home `0700` | `sudo passwd -S root`, `ls -ld /root` |
 | SSH server | not installed | `ss -ltnp \| grep :22` |
 | auditd | enabled when installed | `systemctl status auditd` |
-| Password quality | `libpam-pwquality` enforces at least 12 characters, three character classes, and no run of four identical characters | `sudo cat /etc/security/pwquality.conf` |
+| Password quality | `libpam-pwquality` requires at least 8 characters and rejects the username; class, repeat and dictionary checks are disabled, matching Kali's usable-password policy | `sudo cat /etc/security/pwquality.conf` |
 
 ### Kernel and network hardening
 
@@ -135,8 +137,8 @@ release signing yet in v1.0.
 | | Live session | Installed system |
 | --- | --- | --- |
 | Root password | locked | locked |
-| Live user | autologin, passwordless sudo | removed by the installer |
-| Your account | - | `sudo` group, password (minimum 12 characters) |
+| Live user | autologin, password-required sudo (`live`) | removed by the installer |
+| Your account | - | `sudo` group, password (minimum 8 characters) |
 | Persistence | none (not implemented) | changes persist |
 | Firewall/AppArmor/sysctl | same defaults, applied from the squashfs | same defaults on disk |
 | SSH server | not installed | not installed |

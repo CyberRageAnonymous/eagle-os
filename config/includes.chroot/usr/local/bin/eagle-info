@@ -172,6 +172,7 @@ if [ "$BOOT_GREETING" -eq 1 ]; then
     printf '%sEagle OS%s%s\n' "$AMBER" "$RESET" "${OS_VERSION:+ $OS_VERSION}"
     printf '%sRun eagle-info for system details.%s\n' "$CYAN" "$RESET"
     if [ -d /run/live/medium ]; then
+        printf '%sLive password: live (sudo / Root Terminal)%s\n' "$MUTED" "$RESET"
         printf '%sInstall to disk: sudo eagle-installer%s\n' "$MUTED" "$RESET"
     fi
     exit 0

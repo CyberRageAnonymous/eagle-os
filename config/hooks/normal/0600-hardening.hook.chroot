@@ -129,10 +129,18 @@ fi
 
 # --- password quality (only if the PAM module is installed) ----------------
 if pkg_present libpam-pwquality; then
-    set_conf_kv /etc/security/pwquality.conf minlen 12
-    set_conf_kv /etc/security/pwquality.conf minclass 3
-    set_conf_kv /etc/security/pwquality.conf maxrepeat 3
-    log "configured pwquality (minlen=12, minclass=3, maxrepeat=3)"
+    # Kali-like policy for interactive password changes: require a usable
+    # length, but do not block a password because it resembles a dictionary
+    # word or lacks a character class.  The installer sets the first password
+    # with chpasswd -e, so this policy only affects later `passwd` runs.
+    set_conf_kv /etc/security/pwquality.conf minlen 8
+    set_conf_kv /etc/security/pwquality.conf minclass 0
+    set_conf_kv /etc/security/pwquality.conf maxrepeat 0
+    set_conf_kv /etc/security/pwquality.conf maxsequence 0
+    set_conf_kv /etc/security/pwquality.conf dictcheck 0
+    set_conf_kv /etc/security/pwquality.conf usercheck 1
+    set_conf_kv /etc/security/pwquality.conf enforcing 1
+    log "configured pwquality (minlen=8, no class/dictionary blocks, username rejected)"
 fi
 
 log "hardening hook finished"

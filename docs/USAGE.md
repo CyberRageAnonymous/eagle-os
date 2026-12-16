@@ -42,48 +42,27 @@ release signing is not yet implemented.
 
 ## Download and verify
 
-Downloads are published on the GitHub Releases page:
+The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which is larger than
+GitHub's 2 GiB release-asset limit. It is therefore **not** attached to a
+GitHub Release. Until the Eagle OS download site is live, successful
+builds publish the image as a GitHub Actions artifact:
 
-- Releases: https://github.com/CyberRageAnonymous/eagle-os/releases
+- Workflow:
+  https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml
+- Artifact: `iso`, containing `eagle-os-1.0-amd64.hybrid.iso` and
+  `eagle-os-1.0-amd64.hybrid.iso.sha256`; retained for 30 days.
 
-GitHub limits a single release asset to 2 GiB, and the hybrid ISO is
-about 2.3-2.5 GiB. The v1.0 release therefore does **not** attach the ISO
-as a single file. Download all of the following from the release page:
-
-- `eagle-os-1.0-amd64.hybrid.iso.part-00`,
-  `eagle-os-1.0-amd64.hybrid.iso.part-01`, and any further
-  `.part-*` files listed for the release
-- `eagle-os-1.0-amd64.hybrid.iso.sha256`
-- `READ-ME-FIRST.txt` - read this first; it is the authoritative
-  instruction for the assets actually attached to that release
-- `join-eagle-os.sh` (Linux/macOS) or `join-eagle-os.bat` (Windows) -
-  helper scripts that join the parts for you
-
-Keep all parts in the same folder before joining them. If a future
-release is under 2 GiB, a single
-`eagle-os-1.0-amd64.hybrid.iso` plus its `.sha256` file may be attached
-instead; in that case follow `READ-ME-FIRST.txt` and skip the join step.
-Do not assume any particular release is a single-file download.
-
-### Join the parts
-
-Linux/macOS (or run `./join-eagle-os.sh`):
+Open the newest successful run on the Actions page and download the
+`iso` artifact, or use the GitHub CLI:
 
 ```bash
-cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso
-```
-
-Windows, in `cmd.exe` (or run `join-eagle-os.bat`), joining **all** parts
-in order - the example shows two parts; add `.part-02`, and so on, with
-`+` between every part:
-
-```bat
-copy /b eagle-os-1.0-amd64.hybrid.iso.part-00+eagle-os-1.0-amd64.hybrid.iso.part-01 eagle-os-1.0-amd64.hybrid.iso
+gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
+gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 ```
 
 ### Verify the checksum
 
-Verify the joined ISO before writing it to USB.
+Verify the ISO before writing it to USB.
 
 Linux/macOS:
 
@@ -92,8 +71,8 @@ sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
 ```
 
 The command must print `OK` for `eagle-os-1.0-amd64.hybrid.iso`. If it
-reports a missing or mismatching file, a part is missing, out of order,
-or corrupted: re-download the parts and join them again.
+reports a missing or mismatching file, the download is incomplete or
+corrupted: download the artifact again.
 
 Windows (`cmd.exe`):
 
@@ -101,21 +80,19 @@ Windows (`cmd.exe`):
 certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256
 ```
 
-Compare the printed hash with the hash published for the release (in
-`eagle-os-1.0-amd64.hybrid.iso.sha256` and in `READ-ME-FIRST.txt`). They
-must match exactly. If they do not, do not write the image; download the
-parts again.
+Compare the printed hash with the value in
+`eagle-os-1.0-amd64.hybrid.iso.sha256`. They must match exactly. If they
+do not, do not write the image; download the artifact again.
 
 ## Create the USB stick
 
 Writing the image overwrites the whole USB stick. Back up anything on it
-first. You need a stick of 8 GB or larger; the joined ISO is about
-2.3-2.5 GiB.
+first. You need a stick of 8 GB or larger; the ISO is about 2.3-2.6 GiB.
 
 ### balenaEtcher (recommended GUI, all platforms)
 
 1. Install balenaEtcher from https://www.balena.io/etcher/
-2. Choose "Flash from file" and select the joined
+2. Choose "Flash from file" and select
    `eagle-os-1.0-amd64.hybrid.iso`.
 3. Select your USB stick as the target. Double-check that it is not a
    hard disk.
@@ -123,7 +100,7 @@ first. You need a stick of 8 GB or larger; the joined ISO is about
 
 ### Rufus on Windows (DD mode, not ISO mode)
 
-1. Open Rufus, select the joined ISO, and select your USB stick.
+1. Open Rufus, select the ISO, and select your USB stick.
 2. When Rufus asks how to write the image, choose **DD mode**. Do not
    use ISO mode: ISO mode rewrites the partition layout, and the hybrid
    BIOS/UEFI image must be written byte-for-byte.
@@ -209,10 +186,10 @@ order, and Secure Boot are the usual causes.
 - The live session logs in automatically as `user` and goes straight to
   the XFCE desktop. If you log out or lock the screen, sign back in with
   password `live`. This account exists only for the live session.
-- `sudo` for the live user needs no password. This is a live-session
-  convenience only; the installer removes it (see below), together with
-  the autologin drop-in, so the installed system always asks for the
-  password.
+- `sudo` and the **Root Terminal** ask for that live password (`live`),
+  just like Kali's live session. The installer removes the live account,
+  its sudo rule and the autologin drop-in, so the installed system always
+  asks for the password of the account you created.
 - The desktop is XFCE. An **Install Eagle OS** shortcut is on the desktop
   and in the applications menu. Firefox ESR is installed.
 - In a terminal, `eagle-info` prints a summary of the system, kernel,
@@ -263,10 +240,11 @@ that holds the running live medium. The steps, in order, are:
 1. **Welcome and account.** The installer explains that it is
    destructive, then asks for the user account and hostname first, like
    Kali. Enter a username (default `user`) and its password twice.
-   Passwords must be at least 12 characters and use three of: lowercase,
-   uppercase, digits, symbols. The account is created with a home
-   directory and is added to the `sudo` group; the root password is
-   locked. The hostname defaults to `eagle-os`.
+   Passwords must be at least 8 characters; a longer mix of letters,
+   digits and symbols is safer, and the password must not contain the
+   username. The account is created with a home directory and is added
+   to the `sudo` group; the root password is locked. The hostname
+   defaults to `eagle-os`.
 2. **Back up confirmation.** Confirm that you have backed up your data
    before anything on the disk is changed.
 3. **Select target disk.** Choose the disk from the list (for example
@@ -309,7 +287,7 @@ that holds the running live medium. The steps, in order, are:
    Leave the machine alone until it finishes.
 10. **Boot loader and cleanup.** The installer writes `/etc/fstab` by
     UUID, applies the hostname and creates the account you entered first,
-    removes live-only state (the passwordless sudo rule, live autologin,
+    removes live-only state (the live sudo rule, live autologin,
     the live machine-id is reset to an empty file so the installed system
     generates its own, console autologin drop-ins, live-tools, live-boot
     and live-config; the live `user` account is removed, and recreated
@@ -333,9 +311,9 @@ RAID or Intel RST storage mode in firmware - see
 1. Remove the USB stick and boot from the installed disk.
 2. The GRUB menu offers Eagle OS. Log in with the username and password
    you chose during installation.
-3. `sudo` now prompts for **your** password. There is no passwordless
-   sudo and no autologin on the installed system, and the root password
-   is locked, so use your own account with `sudo` for administration.
+3. `sudo` now prompts for **your** password. There is no autologin on
+   the installed system, and the root password is locked, so use your
+   own account with `sudo` for administration.
 4. Set your own locale, keyboard layout, and time zone in XFCE Settings
    if the defaults (English (US), US keyboard, UTC) do not match your
    region.
@@ -410,10 +388,11 @@ can be installed on a running system with `sudo apt install <package>`.
   for users, bright blue/red for root). Edit the system defaults in
   `/etc/xdg/qterminal.org/qterminal.ini`; personal changes go to
   `~/.config/qterminal.org/qterminal.ini`.
-- **Everyday tools:** **Root Terminal** (`sudo -i` inside QTerminal),
+- **Everyday tools:** **Root Terminal** (`sudo -k -i` inside QTerminal),
   **PowerShell 7** (`pwsh` inside QTerminal), **Notepad** (Mousepad) and
-  the usual Xfce utilities are in the Whisker menu. Root Terminal uses
-  your own sudo password; the live `user` has passwordless sudo.
+  the usual Xfce utilities are in the Whisker menu. Root Terminal always
+  asks for the current account's password; in the live session that is
+  `live`.
 
 Settings changed in the live session are lost on reboot. Settings on the
 installed system are saved in your home directory.
@@ -443,9 +422,8 @@ The detailed version of this section is
   `ip link`) and whether the kernel asked for missing firmware
   (`dmesg | grep -i firmware`). Install the matching firmware package
   from Debian `non-free-firmware` if needed.
-- **Checksum mismatch:** the joined ISO is corrupt or incomplete.
-  Re-download all `.part-*` files, join them again, and re-verify before
-  writing the stick.
+- **Checksum mismatch:** the ISO is corrupt or incomplete.
+  Re-download the `iso` artifact and re-verify before writing the stick.
 - **USB stick does not boot:** re-check the checksum, write mode (DD
   mode for Rufus), boot order in the firmware boot menu, UEFI-versus-BIOS
   entry, and that Secure Boot is disabled.

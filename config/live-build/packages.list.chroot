@@ -10,6 +10,7 @@ tzdata
 sudo
 bash-completion
 ca-certificates
+openssl
 curl
 wget
 rsync

@@ -123,15 +123,13 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 # --- Live user sudo rights -------------------------------------------------
-mkdir -p /etc/sudoers.d
-cat > /etc/sudoers.d/eagle-live <<'EOF'
-user ALL=(ALL) NOPASSWD: ALL
-EOF
-chmod 0440 /etc/sudoers.d/eagle-live
-if command -v visudo >/dev/null 2>&1; then
-    visudo -cf /etc/sudoers.d/eagle-live >/dev/null 2>&1 || true
-fi
-log "installed sudoers rule for the live user"
+# live-config puts the live user in the sudo group (see
+# /etc/live/config.conf.d/eagle.conf), and Debian's stock /etc/sudoers gives
+# that group full sudo access.  Do NOT add a NOPASSWD rule: the Root Terminal
+# and the desktop installer must ask for the live password, like Kali.
+# Remove a stale rule left by an older image or an incremental build.
+rm -f /etc/sudoers.d/eagle-live
+log "live user sudo requires the live password"
 
 # --- Xfce appearance ------------------------------------------------------
 XFCE_XML_DIR=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml

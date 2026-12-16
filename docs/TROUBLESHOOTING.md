@@ -12,9 +12,9 @@ Check these in order:
    supported in this release. If firmware refuses the image, enter the
    UEFI setup, disable Secure Boot, save, and try again. Do not look for
    a signed variant of this release; there is none.
-2. **Checksum.** Verify the joined ISO before writing it (see
+2. **Checksum.** Verify the ISO before writing it (see
    [USAGE.md](USAGE.md#download-and-verify)). If verification fails,
-   re-download all `.part-*` files, join them again, and verify again.
+   re-download the `iso` artifact and verify again.
 3. **Wrong write mode.** The image is a hybrid BIOS/UEFI ISO and must be
    written in DD/image mode with balenaEtcher, `dd`, or Rufus in DD mode
    - not copied as a single file onto an existing filesystem, and not
@@ -153,22 +153,17 @@ live desktop or installer is slow:
 - On an installed system, add a disk swap file if you need one; the
   installer does not create one, and zram remains the first swap device.
 
-## Checksum mismatch after joining the parts
+## Checksum mismatch after download
 
 `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` must print `OK`.
 If it does not:
 
-- Make sure **all** `.part-*` files from the release were downloaded
-  into the same folder; a missing part means a truncated ISO.
-- Join the parts in order. On Linux/macOS,
-  `cat eagle-os-1.0-amd64.hybrid.iso.part-* > eagle-os-1.0-amd64.hybrid.iso`
-  sorts the parts correctly. On Windows, join every part in order with
-  `copy /b` (see [USAGE.md](USAGE.md#download-and-verify)), or run the
-  supplied `join-eagle-os.bat` / `join-eagle-os.sh` helper.
-- If a future release attaches a single ISO instead of parts, follow
-  `READ-ME-FIRST.txt` from that release and skip joining.
-- Re-download any part that is still corrupt, then re-verify. Do not
-  write a stick from an ISO whose checksum does not match.
+- Make sure the complete `iso` artifact was downloaded and extracted; a
+  missing or partial file means a truncated ISO.
+- Re-download the artifact from the same workflow run, then re-verify. Do
+  not write a stick from an ISO whose checksum does not match.
+- If the artifact itself is missing, trigger a new build or use the newest
+  successful run on the Actions page. Artifacts are retained for 30 days.
 
 ## The install entry skips the installer
 
@@ -249,14 +244,12 @@ Log out and back in (or reboot) for the changes to apply. In the live
 session such changes only affect the current session, because changes
 are not persistent.
 
-## How do I verify the ISO and join split parts?
+## How do I verify the ISO?
 
-See [USAGE.md](USAGE.md#download-and-verify). In short: download every
-`.part-*` file plus `eagle-os-1.0-amd64.hybrid.iso.sha256` (and
-`READ-ME-FIRST.txt`), join the parts into
-`eagle-os-1.0-amd64.hybrid.iso`, then run
-`sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` on Linux/macOS or
-`certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256` on Windows and
+See [USAGE.md](USAGE.md#download-and-verify). In short: download the `iso`
+artifact (it contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256`),
+then run `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` on Linux/macOS
+or `certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256` on Windows and
 compare with the published hash. Only then write the USB stick.
 
 ## Where are the logs?

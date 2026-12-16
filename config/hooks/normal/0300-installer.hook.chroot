@@ -10,6 +10,24 @@ for helper in /usr/local/bin/eagle-*; do
     [ -e "$helper" ] || continue
     chmod +x "$helper"
 done
+# live-config executes every component directly.  Keep the password-required
+# sudo component executable even if the build copied it without its mode.
+if [ -f /usr/lib/live/config/0041-eagle-sudo-password ]; then
+    chmod 0755 /usr/lib/live/config/0041-eagle-sudo-password
+    log "installed password-required live sudo component"
+fi
+# Keep the pre-seeded password-required rule valid and non-writable; it stops
+# live-config's 0040-sudo from installing a NOPASSWD rule at boot.
+if [ -f /etc/sudoers.d/live ]; then
+    chmod 0440 /etc/sudoers.d/live
+    if command -v visudo >/dev/null 2>&1; then
+        if visudo -cf /etc/sudoers.d/live >/dev/null 2>&1; then
+            log "validated password-required live sudoers rule"
+        else
+            log "WARNING: visudo rejected /etc/sudoers.d/live"
+        fi
+    fi
+fi
 
 # --- Installer documentation ----------------------------------------------
 mkdir -p /usr/share/eagle/installer

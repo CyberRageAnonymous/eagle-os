@@ -109,7 +109,7 @@ concurrency group per ref.
 | 2 | `kernel` | Free disk space, install build deps, restore `out/kernel` from cache, build on cache miss, upload `kernel-debs` artifact (30-day retention) |
 | 3 | `iso` | Needs `kernel`; skipped when dispatch target is `kernel`; download `kernel-debs`, run `scripts/docker-build.sh`, upload `iso` artifact (`.iso` + `.sha256`) |
 | 4 | Smoke test | Inside the ISO job: install `qemu-system-x86` and `ovmf`, run `scripts/smoke-test.sh` (BIOS) and `scripts/uefi-smoke-test.sh` (UEFI), and upload the `smoke-test-logs` artifact (14-day retention) |
-| 5 | Release | Tag builds only (`refs/tags/v*`): split the ISO into 1900 MB parts, write a checksum and publish with `gh release create` using `docs/RELEASE_NOTES.md` |
+| 5 | Download | No GitHub Release is created: the ISO exceeds the 2 GiB release-asset limit. Users download the `iso` artifact from stage 3. The planned website will serve the latest image from the same build pipeline. |
 
 The kernel cache key combines the series, the exact version (blank on
 dispatch = the pinned `6.12.121`) and the hashes of
@@ -247,8 +247,11 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   from the target), places the
   installer, Firefox and terminal launchers on the desktop, sets default
   applications, enables NetworkManager, Bluetooth and CUPS socket
-  activation, and installs the live sudoers rule
-  `user ALL=(ALL) NOPASSWD: ALL`.
+  activation. The live user's groups come from
+  `/etc/live/config.conf.d/eagle.conf`; live-config's `0040-sudo` writes a
+  NOPASSWD rule, and the shipped `0041-eagle-sudo-password` component
+  replaces it with a password-required rule. `sudo` and the Root Terminal
+  therefore ask for the live password (`live`).
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
   Security** menu, its submenus and one launcher per installed security tool.
   Command-line tools open a QTerminal with their help text; Wireshark, Zenmap,
@@ -339,7 +342,7 @@ The sanitization step is important for the installed system: it removes
 `/etc/sudoers.d/live`, `/etc/sudoers.d/eagle-live`, `/var/lib/live` and the
 live `machine-id`, and comments out any LightDM autologin lines. An installed
 user therefore gets normal password-based sudo through the `sudo` group, not
-the live session's passwordless rule.
+the live session's temporary sudo rule.
 
 ## Low-resource design
 

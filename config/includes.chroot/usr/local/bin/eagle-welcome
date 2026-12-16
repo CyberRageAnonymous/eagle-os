@@ -8,7 +8,7 @@ set -u
 sleep 4
 
 if command -v notify-send >/dev/null 2>&1; then
-    notify-send -i eagle-menu -a "Eagle OS" -t 12000 \
+    notify-send -i eagle-menu -a "Eagle OS" -t 20000 \
         "Eagle OS 1.0 (Genesis) - live session" \
-        "Welcome. Open the eagle menu at the top-left. Install Eagle OS from the desktop icon when you are ready."
+        "Welcome. The live session password is: live (needed for sudo and the Root Terminal). Install Eagle OS from the desktop icon when you are ready."
 fi
