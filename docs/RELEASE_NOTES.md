@@ -97,8 +97,10 @@ RAM (4 GB recommended).
 ## Installation
 
 1. Download the `iso` artifact from the newest successful
-   [Build Eagle OS run](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
-   It contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file.
+   [Build Eagle OS run](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml),
+   or use the link published on the website after the build is
+   approved with the **Publish approved build** workflow. The artifact
+   contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file.
    GitHub Releases are not used because the ISO exceeds the 2 GiB
    release-asset limit; the artifact is retained for 30 days.
 2. Verify:

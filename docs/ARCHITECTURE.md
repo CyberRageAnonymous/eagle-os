@@ -115,8 +115,9 @@ eagle-os/
 ## Build pipeline
 
 `.github/workflows/build.yml` runs on `workflow_dispatch` and on tags matching
-`v*`. The workflow has `contents: write` permission and uses a non-cancelling
-concurrency group per ref.
+`v*`. The workflow has read-only permissions (`contents: read`) and uses a
+non-cancelling concurrency group per ref. Publishing to the website is a
+separate, manually approved workflow (`publish.yml`).
 
 | Stage | Job | What it does |
 | --- | --- | --- |
@@ -124,7 +125,7 @@ concurrency group per ref.
 | 2 | `kernel` | Free disk space, install build deps, restore `out/kernel` from cache, build on cache miss, upload `kernel-debs` artifact (30-day retention) |
 | 3 | `iso` | Needs `kernel`; skipped when dispatch target is `kernel`; download `kernel-debs`, run `scripts/docker-build.sh`, upload `iso` artifact (`.iso` + `.sha256`) |
 | 4 | Smoke test | Inside the ISO job: install `qemu-system-x86` and `ovmf`, run `scripts/smoke-test.sh` (BIOS) and `scripts/uefi-smoke-test.sh` (UEFI), and upload the `smoke-test-logs` artifact (14-day retention) |
-| 5 | Download | No GitHub Release is created: the ISO exceeds the 2 GiB release-asset limit. Users download the `iso` artifact from stage 3. The planned website will serve the latest image from the same build pipeline. |
+| 5 | Download | No GitHub Release is created: the ISO exceeds the 2 GiB release-asset limit. Users download the `iso` artifact from stage 3. `publish.yml` updates the `website` branch manifest only for an owner-approved run, so the site download section lists approved builds and links to the artifact (or an external URL supplied at approval). |
 
 The kernel cache key combines the series, the exact version (blank on
 dispatch = the pinned `6.12.121`) and the hashes of

@@ -228,9 +228,15 @@ gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 
 To build on demand, run the workflow manually (`workflow_dispatch`) with
 `target=all` or `target=iso`. Pushing a `v*` tag still triggers a build, but
-it no longer creates a release. The planned Eagle OS website will serve the
-latest image from the same build pipeline; until then, the Actions artifact
-is the supported download.
+it does not create a release.
+
+To publish one approved run on the website, dispatch **Publish approved
+build** (`publish.yml`) with that `run_id` and approve the `release`
+environment deployment. The workflow verifies the run on `main`, reads the
+exact ISO size and checksum from the `iso` artifact with small range
+requests, runs the website checks, and commits `data/latest.json` to the
+`website` branch. Optional `download_url` points the site button at external
+storage when available. Test builds stay out of the site until approved.
 
 ## How to bump the kernel series
 

@@ -28,9 +28,9 @@ for the artwork sources.
 
 The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which exceeds GitHub's
 2 GiB release-asset limit. It is therefore **not** a GitHub Release
-asset, and there is no release page or download website for it. Every
-successful build publishes the image as a GitHub Actions artifact from
-the "Build Eagle OS" workflow:
+asset, and there is no release page for it. Every successful build
+publishes the image as a GitHub Actions artifact from the "Build Eagle
+OS" workflow:
 
 1. Open the
    [Build Eagle OS workflow](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
@@ -50,6 +50,13 @@ With the GitHub CLI:
 gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
 gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 ```
+
+The website source lives on the `website` branch. Test builds are not
+published automatically: the repository owner runs the
+**Publish approved build** workflow with the chosen run ID and approves
+the protected `release` environment, which updates the site's
+`data/latest.json` manifest. The site's download button links to that
+approved `iso` artifact (or an external URL supplied at approval time).
 
 Requirements: amd64 PC, BIOS or UEFI, Secure Boot **disabled** (the
 custom kernel is unsigned and Secure Boot is not supported), 2 GB RAM
