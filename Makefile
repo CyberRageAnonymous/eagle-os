@@ -15,7 +15,7 @@ help:
 	@printf '  make kernel      Build the custom Linux kernel (host, needs build deps)\n'
 	@printf '  make docker-iso  Build the ISO in a Debian trixie container (needs docker)\n'
 	@printf '  make iso         Build the ISO directly (needs root + live-build deps)\n'
-	@printf '  make smoke       Boot the built ISO in QEMU and wait for login\n'
+	@printf '  make smoke       Boot the built ISO in QEMU and wait for the installer\n'
 	@printf '  make clean       Remove build artifacts\n\n'
 	@printf 'CI: push to GitHub or run "gh workflow run build.yml"\n'
 

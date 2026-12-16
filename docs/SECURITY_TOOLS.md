@@ -29,7 +29,7 @@ client, `curl`, `wget` and `jq`.
 | Host hardening | `apparmor`, `apparmor-profiles`, `apparmor-utils`, `ufw`, `auditd`, `debsums`, `libpam-pwquality` |
 
 This is a curated set, not a mirror of the full Kali archive. It covers the
-workflows most people need on a live image; additional tools can be installed
+workflows most people need on this image; additional tools can be installed
 from the Debian or Kali repositories as described below.
 
 All of the command-line tools above have launchers under **Applications >
@@ -129,7 +129,7 @@ msfconsole
 ```
 
 For the database-backed workflow, start PostgreSQL and initialize the
-database. The live image disables PostgreSQL at boot, so start it on demand:
+database. The image disables PostgreSQL at boot, so start it on demand:
 
 ```bash
 sudo systemctl start postgresql
@@ -142,7 +142,7 @@ jurisdiction.
 
 ## Installing more tools on a system
 
-On the installed system (or a networked live session), use apt:
+On the installed system, use apt:
 
 ```bash
 sudo apt-get update
@@ -194,4 +194,4 @@ a tool needs a kernel module (for example packet-capture or driver modules).
    `bash scripts/smoke-test.sh`.
 
 See [BUILD.md](BUILD.md) for the build workflow and
-[USAGE.md](USAGE.md) for using the live session and installer.
+[USAGE.md](USAGE.md) for using the installer and the installed system.

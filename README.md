@@ -2,11 +2,19 @@
 
 **Built to fly.**
 
-Eagle OS 1.0 "Genesis" is a live and installable, fully English XFCE
-system based on Debian 13 (trixie), with a custom
-`6.12.121-eagle` kernel, a guided terminal installer, and a broad
-penetration-testing and forensics toolkit. It targets modest hardware:
-2 GB of RAM is usable, 4 GB is recommended.
+Eagle OS 1.0 "Genesis" is an install-only, fully English XFCE system
+based on Debian 13 (trixie), with a custom `6.12.121-eagle` kernel, a
+guided terminal installer, and a broad penetration-testing and forensics
+toolkit. It targets modest hardware: 2 GB of RAM is usable, 4 GB is
+recommended.
+
+The ISO does not boot a live desktop. Its first boot screen stays
+visible for 30 seconds and offers **Install Eagle OS** as the default
+entry; if you do nothing, the installer starts automatically after
+30 seconds. There are no live-session entries and no "Try Eagle OS"
+entry. The system on the boot medium exists only internally to run the
+text (whiptail) installer: the live account is locked and LightDM is
+disabled on the boot medium.
 
 The default wallpaper is the cobalt "cobalt-halo" artwork (six supplied
 wallpapers plus the generated `eagle-wallpaper.png` default alias ship
@@ -19,14 +27,16 @@ for the artwork sources.
 ## Download
 
 The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which exceeds GitHub's
-2 GiB release-asset limit. It is therefore **not** attached to a GitHub
-Release. Until the Eagle OS download site is live, every successful build
-publishes the image as a GitHub Actions artifact:
+2 GiB release-asset limit. It is therefore **not** a GitHub Release
+asset, and there is no release page or download website for it. Every
+successful build publishes the image as a GitHub Actions artifact from
+the "Build Eagle OS" workflow:
 
 1. Open the
    [Build Eagle OS workflow](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
-2. Select the newest successful run and download the `iso` artifact. It
-   contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file and is
+2. Select the newest successful run and download the `iso` artifact from
+   the workflow run page's Artifacts section. It is a zip containing
+   `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256` file, and is
    retained for 30 days.
 3. Verify the checksum before writing the image:
 
@@ -41,9 +51,6 @@ gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
 gh run download <run-id> -R CyberRageAnonymous/eagle-os -n iso
 ```
 
-A polished download site is planned; it will serve the latest image from
-the same build pipeline.
-
 Requirements: amd64 PC, BIOS or UEFI, Secure Boot **disabled** (the
 custom kernel is unsigned and Secure Boot is not supported), 2 GB RAM
 minimum (4 GB recommended), and an 8 GB or larger USB stick (a good
@@ -56,21 +63,84 @@ USB 3 stick is strongly recommended).
    `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`.
 2. **Write USB and boot.** Write the ISO to a USB stick in DD/image mode
    (balenaEtcher, Rufus in DD mode - not ISO mode - or `dd`), disable
-   Secure Boot in firmware, and boot the stick. Choose
-   **Try Eagle OS (live session)** to try it, or
-   **Install Eagle OS on this computer** to start the installer on the
-   text console before the live desktop appears. The live login is
-   `user` / `live`; sudo and the Root Terminal ask for that password.
-   Live changes are not persistent.
-3. **Install.** The boot-menu installer starts with the user account and
-   hostname, then asks for the disk: back up first - the installer is
-   destructive. It offers whole-disk erase or an existing partition,
-   BIOS or UEFI boot, installs GRUB, and removes the live account, its
-   sudo rule and autologin. You can also open **Install Eagle OS** from
-   the live desktop. Remove the USB stick when prompted to reboot.
+   Secure Boot in firmware, and boot the stick. The first boot screen
+   always stays visible for 30 seconds (BIOS/isolinux and UEFI/GRUB)
+   and offers **Install Eagle OS** as the default entry. Press Enter to
+   start immediately, or do nothing and the installer starts
+   automatically after 30 seconds. There is no live desktop or live
+   login to try first.
+3. **Install.** Follow the Kali-like installer prompts: Welcome,
+   Language, keyboard layout, time zone, hostname, domain, user account,
+   backup confirmation, target disk, installation mode, EFI system
+   partition handling on UEFI, filesystem, and an installation summary
+   to confirm. Back up first - the installer is destructive. For
+   whole-disk mode you must type the exact device path to confirm the
+   erase. When installation completes, remove the USB stick when asked
+   and press Enter to reboot.
+
+Cancelling any prompt before writing changes shows "Installation
+cancelled" and reboots the machine; there is no fallback to a desktop.
+A failed installation shows the log at
+`/var/log/eagle-installer.log` and asks you to reboot and retry.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).
+
+## Boot menu
+
+The first boot screen is always visible for 30 seconds on BIOS
+(isolinux) and UEFI (GRUB). **Install Eagle OS** is the default entry
+on both, so leaving the machine alone starts the installer
+automatically. There are no live-session entries, no "Try Eagle OS"
+entry, and no "safe graphics" entry.
+
+Utility entries live in a **Utilities** submenu, which differs by
+firmware:
+
+| Firmware | Utilities submenu |
+| --- | --- |
+| BIOS (isolinux) | Hardware Detection Tool, Boot from the first hard disk |
+| UEFI (GRUB) | UEFI Firmware Settings, Verify integrity of the boot medium |
+
+## Installer at a glance
+
+The installer runs directly from the boot medium as a text (whiptail)
+program, in this order:
+
+1. Welcome
+2. Language (English)
+3. Keyboard layout (`us`, `gb`, `de`, `fr`, `es`, `it`, `ru`, `tr`, `ir`)
+4. Time zone (UTC, Asia/Tehran, Europe/London, Europe/Berlin,
+   Europe/Paris, Europe/Madrid, Europe/Rome, Europe/Moscow,
+   Europe/Istanbul, America/New_York, America/Chicago, America/Denver,
+   America/Los_Angeles, Asia/Tokyo, Australia/Sydney)
+5. Hostname
+6. Domain (optional; leave blank for none)
+7. User account: username, full name, and password
+8. Backup confirmation
+9. Target disk
+10. Installation mode: "Guided - use the entire disk" (erase) or
+    "Manual - use an existing partition"
+11. ESP handling on UEFI machines
+12. Filesystem choice (`ext4` or `btrfs`)
+13. Installation summary - language, keyboard, time zone, hostname,
+    domain, user, root login locked (use sudo), disk, mode, filesystem,
+    and boot mode - then confirmation. For whole-disk mode, type the
+    device path to confirm the erase.
+14. Progress, then a completion message asking you to remove the USB
+    stick and press Enter to reboot.
+
+Passwords must be at least 8 characters and at most 128 characters,
+with no forced character classes; the password must not contain or
+equal the username. The password is set on the target system directly,
+so the target system's PAM complexity settings cannot reject it.
+
+The installer applies your language/locale, keyboard layout, time zone,
+and hostname/domain choices to the installed system, creates your user
+(with the full name you entered) and adds it to the `sudo` group, and
+removes live-only artifacts from the installed system (the live
+account, autologin, the live sudo rule, installer launchers/services,
+machine-id, and live-boot configs).
 
 ## Features
 
@@ -78,33 +148,38 @@ Full instructions: [Usage guide](docs/USAGE.md),
 | --- | --- |
 | Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR, Kali-style QTerminal (Kali-Dark, Fira Code, two-line prompt) |
 | Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
-| Installer | Guided terminal installer: starts before the live desktop from the boot menu, user account and hostname first, whole-disk or existing-partition, UEFI or BIOS GRUB, `ext4`/`btrfs`, live-state cleanup |
+| Installer | Guided text (whiptail) installer that runs directly from the boot medium - no live desktop: language, keyboard, time zone, hostname/domain, and user account prompts first, backup confirmation, whole-disk erase ("Guided") or existing-partition ("Manual") mode, UEFI ESP handling, BIOS or UEFI GRUB, `ext4`/`btrfs`, installation summary before anything is written, and live-state cleanup |
 | Everyday tools | Root Terminal, PowerShell 7, Notepad/Mousepad, Firefox ESR, Thunar, Galculator and the Xfce utilities |
 | Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends. PowerShell 7 is installed from the same pinned source and uses Debian's ICU 76 |
 | Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
-| Boot | One hybrid ISO: isolinux (BIOS) and GRUB (UEFI) with the same top-level menu - Try live, Install, safe graphics, Utilities (BIOS: HDT, medium check, local boot; UEFI: firmware settings, medium check); Plymouth splash |
+| Boot | One hybrid install-only ISO: isolinux (BIOS) and GRUB (UEFI) first boot screens stay visible for 30 seconds with **Install Eagle OS** as the default entry (no live or safe-graphics entries); Utilities submenu (BIOS: Hardware Detection Tool, Boot from the first hard disk; UEFI: UEFI Firmware Settings, Verify integrity of the boot medium); Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
 
 ## Security posture
 
-- The installed system has a locked root account; administration is via
-  your own account in the `sudo` group. The live session's public password
-  (`live`) is required for sudo and the Root Terminal; the installer
-  removes the live account, its sudo rule and autologin.
+- The installed system has a locked root account; administration uses
+  the password of the account you created during installation via
+  `sudo` (password required, no NOPASSWD). The **Root Terminal** on the
+  installed desktop runs `sudo -k -i` and likewise prompts for your
+  user's password. On the boot medium there is no login at all: the
+  live account is locked, LightDM is disabled, and the medium only runs
+  the installer - the installer removes live-only artifacts (the live
+  account, autologin, and the live sudo rule) from the installed system.
 - AppArmor profiles are loaded and UFW is enabled with a default-deny
   incoming policy (`sudo ufw status verbose`, `sudo aa-status`).
   Hardened sysctl defaults ship in the image.
 - No SSH server is installed, so no remote-login service listens by
   default.
-- The custom kernel is unsigned: Secure Boot must remain disabled, and
-  downloads are verified by SHA-256 checksum only (no release signing
-  yet in v1.0).
+- The custom kernel is unsigned: Secure Boot is not supported, so boot
+  with Secure Boot disabled (or in Setup Mode/CSM as appropriate for
+  your firmware) and keep it that way on the installed system. Downloads
+  are verified by SHA-256 checksum only (no release signing yet in v1.0).
 
 ## Documentation
 
-- [Usage guide](docs/USAGE.md) - download, USB, live session,
-  installation, first boot, updates, recovery
+- [Usage guide](docs/USAGE.md) - download, USB writing, boot menu,
+  installation, first boot on the installed system, updates, recovery
 - [Troubleshooting](docs/TROUBLESHOOTING.md) - boot, graphics, VM mouse,
   Wi-Fi firmware, installer, checksum, and low-RAM problems
 - [Release notes](docs/RELEASE_NOTES.md) - 1.0 "Genesis" highlights and

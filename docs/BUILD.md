@@ -165,14 +165,15 @@ bash scripts/uefi-smoke-test.sh  # boots the ISO through OVMF (UEFI)
 
 The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2` and a
 file-backed serial console, then waits up to `BOOT_TIMEOUT` seconds (default
-600) for the `eagle-os login:` prompt. A kernel panic fails immediately; a
-timeout on success is expected because QEMU is left running. Logs go to
+600) for `EAGLE-INSTALLER-READY`, the marker the installer prints to the console
+and serial port when it starts. A kernel panic fails immediately; a timeout on
+success is expected because QEMU is left running. Logs go to
 `out/smoke-test.log`.
 
-`uefi-smoke-test.sh` boots the same image through OVMF and waits for the
-`Linux version` banner on the serial console (default 300 s), failing on an
-OVMF exception or kernel panic. It needs the `ovmf` package and is the check
-that catches UEFI-only handoff regressions.
+`uefi-smoke-test.sh` boots the same image through OVMF and waits for the same
+`EAGLE-INSTALLER-READY` marker on the serial console (default 600 s), failing
+on an OVMF exception or kernel panic. It needs the `ovmf` package and is the
+check that catches UEFI-only handoff regressions.
 
 ## GitHub Actions dispatch
 
@@ -296,32 +297,33 @@ splash no longer shows the old numerals.
 
 ### Boot menus
 
-The BIOS and UEFI boot menus share the same four top-level entries and the
-same 10-second timeout, after which the default entry boots (their
-**Utilities** submenus differ):
+The BIOS and UEFI boot menus are install-only and share a 30-second timeout,
+after which the default **Install Eagle OS** entry boots. There is no
+live-session or safe-graphics entry; the **Utilities** submenus differ:
 
 | Entry | Behaviour |
 | --- | --- |
-| **Try Eagle OS (live session)** | Default entry; boots the live system with `quiet splash` |
-| **Install Eagle OS on this computer** | Starts the installer on tty1 before LightDM, then starts the live desktop only if the installer is cancelled |
-| **Try Eagle OS (safe graphics)** | Live session with fallback graphics options (`nomodeset` and related parameters) |
-| **Utilities** | Sub-menu. Both: verify the boot medium. BIOS only: Hardware Detection Tool, boot from the first hard disk. UEFI only: UEFI Firmware Settings. |
+| **Install Eagle OS** | Default entry; boots with `eagle.installer=1` and starts the text installer on tty1 |
+| **Utilities** | Sub-menu. BIOS: Hardware Detection Tool, boot from the first hard disk. UEFI: UEFI Firmware Settings, verify the boot medium (the check reboots after a successful verification). |
 
 On BIOS systems the menu is the isolinux vesamenu
 (`config/bootloaders/isolinux/`, common templates in
 `config/bootloaders/syslinux_common/`): `vesamenu.c32` is the default
 driver, the splash SVG `config/branding/syslinux/splash.svg` is staged by
 `config/live-build/build.sh` into `config/bootloaders/splash.svg` and
-rendered, and the timeout is 10 seconds. On UEFI systems the menu is GRUB with the
-theme staged from `config/branding/grub/theme.txt` (plus
-`background.png`, the default wallpaper described above); the GRUB theme
-also shows the timeout progress. The installed system's GRUB menu is a
-separate, plain menu written by the installer (timeout 5, `quiet splash`)
-and does not use the live boot entries.
+rendered, and the timeout is 30 seconds (`timeout 300`). On UEFI systems the
+menu is GRUB with the theme staged from `config/branding/grub/theme.txt`
+(plus `background.png`, the default wallpaper described above);
+`config/hooks/normal/0800-menu.hook.binary` rewrites the generated GRUB menu
+with `set timeout=30` and `set default=0`. The installed system's GRUB menu is
+a separate, plain menu written by the installer (timeout 5, `quiet splash`)
+and does not use the boot-menu entries.
 
 If you rename a boot entry, rename it in both the isolinux/syslinux
 templates and the GRUB configuration, and update
 [USAGE.md](USAGE.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) to match.
+`config/live-build/build.sh` asserts that the install-only menus are present
+(`Install Eagle OS`, `eagle.installer=1`, no `Try Eagle OS`).
 
 Then rebuild the ISO. The hooks treat every branding source as optional, so a
 missing file degrades gracefully instead of failing the build.
@@ -340,7 +342,7 @@ missing file degrades gracefully instead of failing the build.
 | Lint reports non-ASCII bytes | A non-English or smart-quote character slipped into a source file | Replace it with plain ASCII; documentation must be English and ASCII only |
 | Lint reports legacy product identity strings | Old branding text remains in a doc or SVG (comments, titles, `<desc>`, visible text nodes or taglines) | Replace with "Eagle OS" / "Built to fly."; the grep also matches HTML-encoded ampersand text, and any numerals rendered into the boot splash SVG must be redesigned so the image itself is correct |
 | Smoke test fails with a kernel panic | Broken kernel/config | Inspect `out/smoke-test.log`, fix the fragment and rebuild the kernel |
-| Smoke test never sees `eagle-os login:` | Boot hangs before login or serial console is silent | Check `out/smoke-test.log` tail, confirm the kernel and initrd are in the ISO, raise `BOOT_TIMEOUT` and retry |
+| Smoke test never sees `EAGLE-INSTALLER-READY` | Boot hangs before the installer starts, or the serial console is silent | Check `out/smoke-test.log` tail, confirm the kernel, initrd and `eagle-installer.service` are in the ISO, raise `BOOT_TIMEOUT` and retry |
 
 Build logs in CI are in the Actions run page; locally the kernel script logs to
 stdout, the ISO script logs to stdout, and the QEMU boot log is

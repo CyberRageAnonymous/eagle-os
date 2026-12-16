@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Eagle OS - UEFI (OVMF) smoke test for the built ISO.
 #
-# Boots the ISO through OVMF and waits until the live system reaches its
-# login prompt on the serial console.  This catches UEFI-only regressions
-# (missing EFI stub, bad GRUB handoff, OVMF exception) that the BIOS smoke
-# test cannot see.  The normal boot arguments use "quiet splash", so the
-# kernel banner is intentionally not printed; the login prompt is the
-# reliable end-to-end signal.
+# Boots the install-only ISO through OVMF and waits for the installer marker
+# on the serial console. This catches UEFI-only regressions (missing EFI
+# stub, bad GRUB handoff, OVMF exception) that the BIOS smoke test cannot see;
+# with "quiet splash" the marker is the only reliable end-to-end signal.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -91,10 +89,8 @@ qemu_pid=$!
 deadline=$((SECONDS + BOOT_TIMEOUT))
 result=""
 while :; do
-    # With "quiet splash" the kernel banner never reaches the serial console,
-    # so a login prompt (or the kernel banner on a non-quiet boot) is the
-    # end-to-end success signal.
-    if grep -qE "Linux version|login: " "$LOG" 2>/dev/null; then
+    # The installer prints this marker on /dev/ttyS0 before whiptail starts.
+    if grep -qE "EAGLE-INSTALLER-READY" "$LOG" 2>/dev/null; then
         result="pass"
         break
     fi
@@ -114,12 +110,12 @@ while :; do
 done
 
 if [ "$result" = "pass" ]; then
-    echo "PASS: the UEFI boot reached the live system login prompt"
-    grep -E "Linux version|login: " "$LOG" | tail -n1
+    echo "PASS: the UEFI boot started the Eagle OS installer"
+    grep -E "EAGLE-INSTALLER-READY" "$LOG" | tail -n1
     exit 0
 fi
 
-echo "FAIL: UEFI boot did not reach the live system login prompt ($result)" >&2
+echo "FAIL: UEFI boot did not start the Eagle OS installer ($result)" >&2
 echo "----- last 120 serial log lines -----" >&2
 tail -n 120 "$LOG" >&2 || true
 if [ -s "$QEMU_LOG" ]; then

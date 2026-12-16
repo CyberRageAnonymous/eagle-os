@@ -1,12 +1,12 @@
 [Unit]
-Description=Eagle OS installer (boot menu install mode)
+Description=Eagle OS installer (boot-menu install medium)
 Documentation=file:///usr/share/eagle/installer/README.txt
-ConditionKernelCommandLine=eagle.installer=1
+# Only run from the boot medium: on an installed system /run/live/medium
+# does not exist, so the unit stays disabled there.
 ConditionPathExists=/run/live/medium
-After=local-fs.target systemd-vconsole-setup.service
+After=local-fs.target systemd-vconsole-setup.service live-config.service
 Before=getty@tty1.service display-manager.service
 Conflicts=getty@tty1.service
-# The live desktop must not start while the installer owns the console.
 
 [Service]
 Type=oneshot

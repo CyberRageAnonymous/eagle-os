@@ -1,14 +1,10 @@
 #!/bin/bash
 # 0800-menu.hook.binary
 #
-# live-build generates boot/grub/grub.cfg from a template that hard-codes
-# "Live system (eagle)" labels and has no install entry.  Rewrite the menu so
-# BIOS and UEFI users see the same clear choices as the isolinux menu, and so
-# the install entry boots the live session with eagle.installer=1.
-#
-# The kernel and initrd paths, and the kernel command lines, are taken from
-# the generated file: findiso=${iso_path} and every live-boot argument must be
-# preserved exactly.
+# live-build generates boot/grub/grub.cfg with "Live system" labels; rewrite
+# it to offer one install entry plus utilities. BIOS users get the same menu
+# from isolinux. Keep the kernel and initrd paths and the whole kernel
+# command line from the generated file, findiso=${iso_path} included.
 set -euo pipefail
 
 GRUB_CFG="boot/grub/grub.cfg"
@@ -18,8 +14,8 @@ GRUB_CFG="boot/grub/grub.cfg"
 }
 
 mapfile -t linux_lines < <(grep -E '^[[:space:]]*linux[[:space:]]+/live/vmlinuz' "$GRUB_CFG" || true)
-[ "${#linux_lines[@]}" -ge 2 ] || {
-    echo "0800-menu: expected at least two live kernel lines in $GRUB_CFG" >&2
+[ "${#linux_lines[@]}" -ge 1 ] || {
+    echo "0800-menu: expected a live kernel line in $GRUB_CFG" >&2
     exit 1
 }
 
@@ -35,36 +31,19 @@ strip_linux() {
 }
 
 live_append="$(printf '%s\n' "${linux_lines[0]}" | strip_linux)"
-failsafe_append="$(printf '%s\n' "${linux_lines[1]}" | strip_linux)"
-if [ "${#linux_lines[@]}" -ge 3 ]; then
-    verify_append="$(printf '%s\n' "${linux_lines[2]}" | strip_linux)"
-else
-    # No third kernel line: reuse the normal boot arguments so the verify
-    # entry keeps findiso and every live-boot option, then add the check.
-    verify_append="$live_append"
-    case " $verify_append " in
-        *" verify-checksums "*) ;;
-        *) verify_append="$verify_append verify-checksums" ;;
-    esac
-fi
+verify_append="$live_append"
+case " $verify_append " in
+    *" verify-checksums "*) ;;
+    *) verify_append="$verify_append verify-checksums" ;;
+esac
 
 {
     echo 'source /boot/grub/config.cfg'
     echo 'set default=0'
-    echo 'set timeout=10'
+    echo 'set timeout=30'
     echo
-    echo 'menuentry "Try Eagle OS (live session)" --hotkey=t {'
-    echo "    linux $kernel $live_append"
-    echo "    initrd $initrd"
-    echo '}'
-    echo
-    echo 'menuentry "Install Eagle OS on this computer" --hotkey=i {'
+    echo 'menuentry "Install Eagle OS" --hotkey=i {'
     echo "    linux $kernel $live_append eagle.installer=1"
-    echo "    initrd $initrd"
-    echo '}'
-    echo
-    echo 'menuentry "Try Eagle OS (safe graphics)" --hotkey=s {'
-    echo "    linux $kernel $failsafe_append"
     echo "    initrd $initrd"
     echo '}'
     echo
@@ -81,4 +60,4 @@ fi
     echo '}'
 } > "$GRUB_CFG"
 
-echo "0800-menu: rewrote the GRUB menu (Try / Install / Safe graphics / Utilities)"
+echo "0800-menu: rewrote the GRUB menu (install-only)"

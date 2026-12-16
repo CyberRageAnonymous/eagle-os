@@ -1,17 +1,25 @@
 # Eagle OS 1.0 "Genesis" - usage guide
 
-Eagle OS 1.0 "Genesis" is a live and installable operating system based on
+Eagle OS 1.0 "Genesis" is an install-only operating system based on
 Debian 13 (trixie). It provides an XFCE desktop, a custom
 `6.12.121-eagle` kernel, a guided terminal installer, and a broad
 penetration-testing and forensics toolkit. It is intended for people who
 want a ready-to-use Debian desktop on modest hardware, and for security
-practitioners who want their tools available in a live session or on an
-installed system. The image is fully in English (US keyboard, UTC time,
-`en_US.UTF-8` locale).
+practitioners who want their tools available on an installed system.
 
-This guide covers downloading the image, writing it to USB, trying the
-live session, installing to disk, updating the installed system, and
-recovering from common problems. Build instructions are in
+The ISO never boots a live desktop. Its first boot screen always stays
+visible for 30 seconds and offers **Install Eagle OS** as the default
+entry; if you do nothing, the installer starts automatically. The
+filesystem on the boot medium exists only internally to run the text
+(whiptail) installer - the live account is locked and LightDM is
+disabled on the boot medium, so there is no live login to sign into.
+The installer applies your language (English), keyboard layout, and
+time zone choices to the installed system.
+
+This guide covers downloading the image, writing it to USB, the boot
+menu, installing to disk, the first boot of the installed system,
+everyday use (sudo, updates, tools, wallpapers), and recovering from
+common problems. Build instructions are in
 [BUILD.md](BUILD.md); problem-specific detail is in
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -20,40 +28,43 @@ recovering from common problems. Build instructions are in
 | Item | Requirement |
 | --- | --- |
 | Computer | amd64 (x86-64) PC with legacy BIOS or UEFI firmware |
-| Secure Boot | Must be **disabled** in firmware (see below) |
-| RAM | 2 GB minimum; 4 GB recommended |
+| Secure Boot | **Not supported** - boot with Secure Boot disabled (see below) |
+| RAM | 2 GB minimum (usable); 4 GB recommended |
 | USB stick | 8 GB or larger; a good USB 3 stick is strongly recommended |
-| Disk (for installation) | At least 10 GiB for existing-partition mode; a whole disk for erase mode |
-| Network | Optional for the live session; needed for updates after installation |
+| Disk (for installation) | At least 10 GiB for existing-partition mode; a whole disk for Guided (erase) mode |
+| Network | Needed for updates after installation |
 
-Live-media write speed matters on a 2 GB machine: the live system runs
-from the USB stick, so a slow stick makes the desktop noticeably slower.
-For virtual machines use at least 2 GB RAM and 2 vCPUs (see
-[TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the pointing-device note).
+USB write speed matters on a 2 GB machine: the installer runs from the
+USB stick and copies the system from it, so a slow stick makes
+installation noticeably slower. For virtual machines use at least 2 GB
+RAM and 2 vCPUs (see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the
+pointing-device note).
 
 ### Secure Boot is not supported
 
-The custom kernel is unsigned, so firmware with Secure Boot enabled will
-reject it. This is expected behaviour for this release, not a defect in
-your download. Disable Secure Boot in the UEFI firmware settings before
-booting the USB stick, and keep it disabled on the installed system.
-There is no signed kernel or signed boot chain in this release, and
-release signing is not yet implemented.
+The custom `6.12.121-eagle` kernel is unsigned, so firmware with Secure
+Boot enabled will reject it. This is expected behaviour for this
+release, not a defect in your download. Disable Secure Boot in the UEFI
+firmware settings before booting the USB stick (or use Setup Mode/CSM
+as appropriate for your firmware), and keep Secure Boot disabled on the
+installed system. There is no signed kernel or signed boot chain in
+this release, and release signing is not yet implemented.
 
 ## Download and verify
 
 The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which is larger than
-GitHub's 2 GiB release-asset limit. It is therefore **not** attached to a
-GitHub Release. Until the Eagle OS download site is live, successful
-builds publish the image as a GitHub Actions artifact:
+GitHub's 2 GiB release-asset limit, so it is **not** a GitHub Release
+asset. There is no release page and no download website for this image.
+Every successful build of the "Build Eagle OS" workflow publishes the
+image as a GitHub Actions artifact:
 
 - Workflow:
   https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml
-- Artifact: `iso`, containing `eagle-os-1.0-amd64.hybrid.iso` and
-  `eagle-os-1.0-amd64.hybrid.iso.sha256`; retained for 30 days.
+- Artifact: `iso` (a zip containing `eagle-os-1.0-amd64.hybrid.iso` and
+  `eagle-os-1.0-amd64.hybrid.iso.sha256`); retained for 30 days.
 
-Open the newest successful run on the Actions page and download the
-`iso` artifact, or use the GitHub CLI:
+Open the newest successful run on the Actions page, go to the Artifacts
+section, and download the `iso` artifact, or use the GitHub CLI:
 
 ```bash
 gh run list -R CyberRageAnonymous/eagle-os --workflow build.yml --limit 5
@@ -74,7 +85,7 @@ The command must print `OK` for `eagle-os-1.0-amd64.hybrid.iso`. If it
 reports a missing or mismatching file, the download is incomplete or
 corrupted: download the artifact again.
 
-Windows (`cmd.exe`):
+Windows (`cmd.exe`, after unzipping the artifact):
 
 ```bat
 certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256
@@ -140,12 +151,11 @@ name twice before pressing Enter.
 ### Ventoy
 
 Ventoy boots ISO files from a data partition instead of overwriting a
-stick with the image. It can be used to try the live session, but it is
-not the tested writing method for Eagle OS, and behaviour (boot times,
-firmware compatibility, installer device detection) can differ from a
-direct DD write. For installation, and for any machine that does not
-boot the stick, write the image directly with balenaEtcher, Rufus (DD
-mode), or `dd` as described above.
+stick with the image. It is not the tested writing method for Eagle OS,
+and behaviour (boot times, firmware compatibility, installer device
+detection) can differ from a direct DD write. For installation, and for
+any machine that does not boot the stick, write the image directly with
+balenaEtcher, Rufus (DD mode), or `dd` as described above.
 
 ## Boot the USB stick
 
@@ -162,36 +172,194 @@ mode), or `dd` as described above.
 3. **Make sure Secure Boot is disabled.** If the stick is rejected, the
    boot menu entry disappears, or firmware reports a security violation,
    enter the UEFI setup (often Del, F2, or via the boot menu), find the
-   Secure Boot option, and disable it, then save and retry. The custom
+   Secure Boot option, and disable it (or use Setup Mode/CSM as
+   appropriate for your firmware), then save and retry. The custom
    kernel is unsigned and will not boot with Secure Boot enabled.
-4. The Eagle OS boot menu appears. It waits 10 seconds and then boots
-   the default entry. Press Enter to boot immediately.
+4. The Eagle OS first boot screen appears and stays visible for
+   30 seconds. Press Enter to start the installer immediately, or do
+   nothing and the installer starts automatically when the timeout
+   expires.
 
-The BIOS (isolinux) and UEFI (GRUB) menus offer the same top-level
-choices (only the **Utilities** submenu differs):
+### Boot menu entries
 
-| Menu entry | What it does |
-| --- | --- |
-| **Try Eagle OS (live session)** | Default. Boots the live system with the normal kernel options (`quiet splash`). Use this first. |
-| **Install Eagle OS on this computer** | Runs the installer on the text console before the live desktop. It asks for the user account and hostname first, then the disk. |
-| **Try Eagle OS (safe graphics)** | Boots the live system with fallback graphics options (`nomodeset` and related parameters). Use this if the normal entry gives a black screen or a corrupted display. |
-| **Utilities** | Sub-menu with medium verification and recovery helpers rather than a normal boot: UEFI firmware settings on UEFI, and the Hardware Detection Tool plus boot-from-first-hard-disk on BIOS. |
+The BIOS (isolinux) and UEFI (GRUB) first boot screens offer the same
+default entry. There are no live-session entries, no "Try Eagle OS"
+entry, and no "safe graphics" entry, because the medium boots straight
+into the installer. Selecting **Install Eagle OS** (the default), or
+letting the 30 seconds run out, starts the text installer. There is no
+live desktop and no login on the boot medium.
+
+Utility entries are in a **Utilities** submenu, which differs by
+firmware:
+
+| Menu | Entry | What it does |
+| --- | --- | --- |
+| BIOS (isolinux) | **Install Eagle OS** | Default. Runs the text installer. |
+| BIOS (isolinux) | **Utilities > Hardware Detection Tool** | Hardware detection utility. |
+| BIOS (isolinux) | **Utilities > Boot from the first hard disk** | Boots from the first hard disk instead of the USB stick. |
+| UEFI (GRUB) | **Install Eagle OS** | Default. Runs the text installer. |
+| UEFI (GRUB) | **Utilities > UEFI Firmware Settings** | Reboots into the UEFI firmware setup. |
+| UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** | Verifies the integrity of the boot medium, then reboots. |
+
+If the screen stays black after the boot menu, the graphics driver may
+be the problem. There is no safe-graphics boot entry on this
+install-only image; instead, edit the **Install Eagle OS** boot entry
+in GRUB (press `e`) to add the `nomodeset` kernel parameter, or press
+`Tab` on the BIOS menu to edit the command line and add `nomodeset`, and
+boot again.
+See the troubleshooting section below.
 
 If nothing boots, work through the steps in
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md): checksum, write mode, boot
 order, and Secure Boot are the usual causes.
 
-## Try the live session
+## Install Eagle OS to disk
 
-- The live session logs in automatically as `user` and goes straight to
-  the XFCE desktop. If you log out or lock the screen, sign back in with
-  password `live`. This account exists only for the live session.
-- `sudo` and the **Root Terminal** ask for that live password (`live`),
-  just like Kali's live session. The installer removes the live account,
-  its sudo rule and the autologin drop-in, so the installed system always
-  asks for the password of the account you created.
-- The desktop is XFCE. An **Install Eagle OS** shortcut is on the desktop
-  and in the applications menu. Firefox ESR is installed.
+> **Warning:** installation is destructive. Back up your data first.
+> Guided mode erases every partition on the selected disk, and Manual
+> mode erases the contents of the selected partition. Do not remove the
+> USB stick or power off while the installer runs.
+
+The installer is the only purpose of the boot medium: the filesystem on
+the stick exists only internally to run this text (whiptail) installer,
+the live account on the medium is locked, and LightDM is disabled
+there, so there is no desktop to install from and nothing to log into.
+Boot the stick, press Enter at the first boot screen (or wait out the
+30 seconds), and the installer starts. It refuses to install onto the
+disk that holds the running boot medium. Read each prompt carefully;
+the steps, in order, are:
+
+1. **Welcome.** The installer explains that it is destructive.
+2. **Language.** Choose the language. The offered language is English.
+3. **Keyboard layout.** Choose one of: `us`, `gb`, `de`, `fr`, `es`,
+   `it`, `ru`, `tr`, `ir`.
+4. **Time zone.** Choose one of: UTC, Asia/Tehran, Europe/London,
+   Europe/Berlin, Europe/Paris, Europe/Madrid, Europe/Rome,
+   Europe/Moscow, Europe/Istanbul, America/New_York, America/Chicago,
+   America/Denver, America/Los_Angeles, Asia/Tokyo, Australia/Sydney.
+5. **Hostname.** Enter the hostname for the installed system.
+6. **Domain (optional).** Leave it blank for no domain.
+7. **User account.** Enter a username, your full name, and a password
+   (typed twice). Passwords must be at least 8 characters and at most
+   128 characters long, with no forced character classes; a longer mix
+   of letters, digits and symbols is safer. The password must not
+   contain or equal the username. The password is set on the target
+   system directly, so the target system's PAM complexity settings
+   cannot reject it. The account is created with a home directory and
+   your full name, and is added to the `sudo` group; the root account
+   stays locked on the installed system.
+8. **Backup confirmation.** Confirm that you have backed up your data
+   before anything on the disk is changed.
+9. **Select target disk.** Choose the disk from the list (for example
+   `/dev/sda` or `/dev/nvme0n1`). Loop, zram, optical, and RAM devices
+   are not offered.
+10. **Installation mode.** Choose either:
+    - **Guided - use the entire disk** - erases the selected disk and
+      installs Eagle OS on it, or
+    - **Manual - use an existing partition** - installs on an existing
+      partition, which becomes `/`. Its contents will be erased. The
+      partition must be at least 10 GiB and must not be an EFI, BIOS
+      boot, Microsoft reserved or swap partition. Other partitions on
+      the disk are left in place.
+11. **ESP handling (UEFI machines).** The installer handles the EFI
+    system partition (ESP) according to the mode you picked:
+    - Guided mode: a new 512 MB EFI system partition is created
+      automatically on the selected disk.
+    - Manual mode: enter an existing `vfat` EFI system partition on the
+      selected disk (a candidate is pre-filled). Because that partition
+      is kept, the installer asks before replacing its fallback boot
+      loader (`EFI/BOOT/BOOTX64.EFI`) - that file may belong to another
+      operating system.
+
+    Boot mode follows how the machine booted: if the machine booted in
+    UEFI mode, the installed system uses UEFI boot; if it booted in
+    legacy BIOS mode, the installed system uses BIOS boot. On a GPT
+    disk, BIOS boot needs a 1 MB `ef02` BIOS boot partition; Guided mode
+    creates one automatically. In Manual mode on a GPT disk without one,
+    GRUB installation will fail - add an `ef02` partition first (for
+    example with `gdisk`), or use Guided mode.
+12. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
+    the root partition.
+13. **Installation summary.** Check the summary screen before
+    confirming: language, keyboard layout, time zone, hostname, domain,
+    user, root login locked (use sudo), disk, mode, filesystem, and
+    boot mode. Then confirm.
+    - Guided mode: read the warning, confirm, then type the exact
+      device path (for example `/dev/sda`) when asked. If the typed path
+      does not match, nothing is changed and the installer stops.
+    - Manual mode: confirm that the contents of the selected partition
+      will be erased.
+14. **Partitioning and formatting.** The installer writes the partition
+    table if needed, formats the partitions, and mounts the target
+    system.
+15. **Copying.** The system is copied to the disk while a progress bar
+    runs. This can take several minutes, especially from a slow USB
+    stick on a 2 GB machine. Leave the machine alone until it finishes.
+16. **Boot loader and cleanup.** The installer:
+    - writes `/etc/fstab` by UUID;
+    - applies your language/locale, keyboard layout, time zone, and
+      hostname/domain choices;
+    - creates the user account (with your full name) and adds it to the
+      `sudo` group, with the root account locked;
+    - removes live-only artifacts from the installed system: the live
+      account, autologin, the live sudo rule, installer
+      launchers/services, machine-id (reset to an empty file so the
+      installed system generates its own), and live-boot configs;
+    - regenerates the initramfs and verifies that it contains no
+      live-boot components;
+    - then installs GRUB. On UEFI it writes the removable fallback
+      loader and, when the firmware permits it, adds an `Eagle OS`
+      NVRAM boot entry.
+17. **Installation complete.** The installer tells you installation is
+    complete and asks you to remove the USB stick and press Enter to
+    reboot. Remove the stick so the firmware boots from the disk you
+    installed to.
+
+Two exits are worth knowing about before you start:
+
+- **Cancelling** any prompt before changes are written shows an
+  "Installation cancelled" message and reboots the machine. There is no
+  fallback to a desktop on the boot medium; boot the USB stick again to
+  retry.
+- A **failed installation** shows the log at
+  `/var/log/eagle-installer.log` and asks you to reboot and retry. Boot
+  the USB stick again to try once more.
+
+Installing next to another operating system is done at your own risk; the
+installer does not check for, or configure menu entries for, other
+systems. If the installer cannot see the target disk at all, check for
+RAID or Intel RST storage mode in firmware - see
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## First boot after installation
+
+1. Remove the USB stick and boot from the installed disk.
+2. The GRUB menu offers Eagle OS; boot it. The LightDM greeter then
+   appears and asks for your password - there is no autologin on the
+   installed system. Log in with the username and password you chose
+   during installation.
+3. You land on the XFCE desktop (in English, with the keyboard layout
+   and time zone you picked in the installer already applied), with
+   QTerminal, the security tools menu (**Applications > Eagle
+   Security**), and the six supplied wallpapers (default: the cobalt
+   "cobalt-halo" artwork).
+4. Administration is via `sudo`: `sudo` prompts for **your** password
+   (password required, no NOPASSWD). The root account is locked, so use
+   your own account with `sudo` - see the next section. You can change
+   locale, keyboard layout, or time zone later in XFCE Settings if you
+   need to.
+
+## Using the installed system
+
+### sudo and the Root Terminal
+
+- The root account is locked on the installed system. To administer the
+  machine, use the account you created during installation, which is in
+  the `sudo` group: `sudo` asks for that account's password.
+- The **Root Terminal** in the applications menu runs `sudo -k -i`
+  inside QTerminal, so it always prompts for your user's password
+  before giving you a root shell. Close the window to leave the root
+  shell.
 - In a terminal, `eagle-info` prints a summary of the system, kernel,
   memory, disks, and network addresses.
 - Connect to a network from the NetworkManager icon in the panel (top
@@ -206,117 +374,11 @@ order, and Secure Boot are the usual causes.
   `firmware-realtek`, `firmware-atheros`, `firmware-brcm80211`, and
   more). If no networks appear, see
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-- Security and forensics tools are already installed; see "Security
-  tools" below and [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
-- **Changes are not persistent.** The live system runs from the USB
-  stick with a RAM overlay. Files, settings, and installed packages made
-  in the live session are lost on reboot. Install to disk to keep them.
+
 - On a 2 GB machine the desktop is usable but not roomy: keep the number
   of open applications small. Compressed swap (zram) and an
   out-of-memory guard are configured by default, and 4 GB of RAM is
-  noticeably more comfortable. Close heavy applications before running
-  the installer.
-
-## Install Eagle OS to disk
-
-> **Warning:** installation is destructive. Back up your data first.
-> Whole-disk mode erases every partition on the selected disk, and
-> existing-partition mode erases the contents of the selected partition.
-> Do not remove the USB stick or power off while the installer runs.
-
-Start the installer from the desktop icon **Install Eagle OS**, from the
-boot menu entry **Install Eagle OS on this computer**, or in a terminal:
-
-```bash
-sudo eagle-installer
-```
-
-The installer is a terminal (`whiptail`) program. The boot-menu entry
-runs it on tty1 before LightDM starts; the desktop icon and
-`sudo eagle-installer` start the same program inside a QTerminal. It asks
-a series of questions; read each one. It refuses to install onto the disk
-that holds the running live medium. The steps, in order, are:
-
-1. **Welcome and account.** The installer explains that it is
-   destructive, then asks for the user account and hostname first, like
-   Kali. Enter a username (default `user`) and its password twice.
-   Passwords must be at least 8 characters; a longer mix of letters,
-   digits and symbols is safer, and the password must not contain the
-   username. The account is created with a home directory and is added
-   to the `sudo` group; the root password is locked. The hostname
-   defaults to `eagle-os`.
-2. **Back up confirmation.** Confirm that you have backed up your data
-   before anything on the disk is changed.
-3. **Select target disk.** Choose the disk from the list (for example
-   `/dev/sda` or `/dev/nvme0n1`). Loop, zram, optical, and RAM devices
-   are not offered.
-4. **Installation mode.** Choose either:
-   - **Erase the whole disk and install Eagle OS**, or
-   - **Use an existing partition as /**. Select the root partition when
-     asked; its contents will be erased. The partition must be at least
-     10 GiB and must not be an EFI, BIOS boot, Microsoft reserved or swap
-     partition.
-5. **Boot mode (UEFI machines).** The installer recommends UEFI boot.
-   - Erase mode: a new 512 MB EFI system partition is created
-     automatically on the selected disk.
-   - Partition mode: enter an existing `vfat` EFI system partition on the
-     selected disk (a candidate is pre-filled). Because that partition is
-     kept, the installer asks before replacing its fallback boot loader
-     (`EFI/BOOT/BOOTX64.EFI`) - that file may belong to another operating
-     system.
-   Choosing BIOS boot instead is possible, but the installer warns that a
-   UEFI-only machine may refuse to start the result.
-
-   If the machine booted in legacy BIOS mode, the installed system uses
-   BIOS boot. On a GPT disk, BIOS boot needs a 1 MB `ef02` BIOS boot
-   partition; erase mode creates one automatically. In partition mode on
-   a GPT disk without one, GRUB installation will fail - add an `ef02`
-   partition first (for example with `gdisk`), or use erase mode.
-6. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
-   the root partition.
-7. **Final confirmation.** Erase mode: read the warning, confirm, then
-   type the exact device path (for example `/dev/sda`) when asked. If the
-   typed path does not match, nothing is changed and the installer stops.
-   Partition mode: select the partition to use as `/`, then confirm that
-   its contents will be erased. Other partitions on the disk are left in
-   place.
-8. **Partitioning and formatting.** The installer writes the partition
-   table if needed, formats the partitions, and mounts the target system.
-9. **Copying.** The live system is copied to the disk. This can take
-   several minutes, especially from a slow USB stick on a 2 GB machine.
-   Leave the machine alone until it finishes.
-10. **Boot loader and cleanup.** The installer writes `/etc/fstab` by
-    UUID, applies the hostname and creates the account you entered first,
-    removes live-only state (the live sudo rule, live autologin,
-    the live machine-id is reset to an empty file so the installed system
-    generates its own, console autologin drop-ins, live-tools, live-boot
-    and live-config; the live `user` account is removed, and recreated
-    under the name and password you chose if you kept the default),
-    regenerates the initramfs and verifies that it contains no live-boot
-    components, then installs GRUB. On UEFI it writes the removable
-    fallback loader and, when the firmware permits it, adds an `Eagle OS`
-    NVRAM boot entry.
-11. **Reboot.** The installer asks whether to reboot now. Remove the USB
-    stick before or during the reboot so the firmware boots from the
-    disk you installed to.
-
-Installing next to another operating system is done at your own risk; the
-installer does not check for, or configure menu entries for, other
-systems. If the installer cannot see the target disk at all, check for
-RAID or Intel RST storage mode in firmware - see
-[TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-
-### First boot after installation
-
-1. Remove the USB stick and boot from the installed disk.
-2. The GRUB menu offers Eagle OS. Log in with the username and password
-   you chose during installation.
-3. `sudo` now prompts for **your** password. There is no autologin on
-   the installed system, and the root password is locked, so use your
-   own account with `sudo` for administration.
-4. Set your own locale, keyboard layout, and time zone in XFCE Settings
-   if the defaults (English (US), US keyboard, UTC) do not match your
-   region.
+  noticeably more comfortable.
 
 ### Updates and security checks
 
@@ -352,6 +414,7 @@ third-party drivers or kernel modules.
 Eagle OS ships a broad, Debian-based penetration-testing and forensics
 toolkit, plus Metasploit Framework from a strictly pinned Kali source
 (`metasploit-framework`, pinned so Kali does not replace Debian packages).
+All tools are grouped under **Applications > Eagle Security**.
 Categories include:
 
 | Category | Examples |
@@ -388,30 +451,25 @@ can be installed on a running system with `sudo apt install <package>`.
   for users, bright blue/red for root). Edit the system defaults in
   `/etc/xdg/qterminal.org/qterminal.ini`; personal changes go to
   `~/.config/qterminal.org/qterminal.ini`.
-- **Everyday tools:** **Root Terminal** (`sudo -k -i` inside QTerminal),
-  **PowerShell 7** (`pwsh` inside QTerminal), **Notepad** (Mousepad) and
-  the usual Xfce utilities are in the Whisker menu. Root Terminal always
-  asks for the current account's password; in the live session that is
-  `live`.
+- **Everyday tools:** **Root Terminal** (`sudo -k -i` inside QTerminal;
+  it prompts for your user's password), **PowerShell 7** (`pwsh` inside
+  QTerminal), **Notepad** (Mousepad) and the usual Xfce utilities are
+  in the Whisker menu.
 
-Settings changed in the live session are lost on reboot. Settings on the
-installed system are saved in your home directory.
-
-## Persistence
-
-Persistence is **not implemented**. There is no persistence partition or
-overlay saved to the USB stick: everything done in the live session is
-discarded on reboot. Install to disk to keep files, settings, and
-packages.
+Settings changed on the installed system are saved in your home
+directory.
 
 ## Troubleshooting
 
 The detailed version of this section is
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The short answers:
 
-- **Black screen after the boot menu:** reboot and choose
-  **Try Eagle OS (safe graphics)**. If that reaches the desktop and you
-  install from there, add `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in
+- **Black screen after the boot menu:** there is no safe-graphics boot
+  entry on this install-only image. Edit the **Install Eagle OS** entry
+  in GRUB to add `nomodeset` to the kernel command line (on BIOS, use
+  the equivalent fallback option the boot menu offers) and boot again.
+  If the installed system reaches the desktop but boots to a black
+  screen afterwards, add `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in
   `/etc/default/grub` on the installed system and run
   `sudo update-grub`.
 - **Mouse seems stuck in a virtual machine:** the virtual mouse is
@@ -428,20 +486,29 @@ The detailed version of this section is
   mode for Rufus), boot order in the firmware boot menu, UEFI-versus-BIOS
   entry, and that Secure Boot is disabled.
 - **Secure Boot rejection:** expected with the unsigned custom kernel.
-  Disable Secure Boot in firmware setup; do not search for a signed
-  image for this release.
+  Disable Secure Boot in firmware setup (or use Setup Mode/CSM as
+  appropriate); do not search for a signed image for this release.
+- **Installer cancelled and the machine rebooted:** expected. Cancelling
+  any prompt before changes are written reboots the machine - there is
+  no desktop to fall back to on the boot medium. Boot the USB stick again
+  to restart the installer.
+- **Installation failed:** the installer shows the log at
+  `/var/log/eagle-installer.log` and asks you to reboot and retry. Check
+  the log for the failing step, fix the cause (disk, partition, ESP), and
+  boot the USB stick again.
 - **Installer cannot see the disk:** switch firmware storage settings
   from RAID / Intel RST mode to AHCI/NVMe mode if they are set that way,
-  then reboot the live session and check `lsblk`. A disk in RAID mode is
-  not visible as a plain block device to the installer.
-- **Low memory:** 2 GB is the minimum; close applications, prefer the
-  safe-graphics entry only if needed, use a fast USB 3 stick for the
-  live medium, and consider 4 GB of RAM. Do not run heavy upgrades in the
-  live session.
+  then boot the install medium again and retry the installation. A disk
+  in RAID mode is not visible as a plain block device to the installer.
+- **Low memory:** 2 GB is the minimum; 4 GB is noticeably more
+  comfortable. Use a fast USB 3 stick so the installer copy step is
+  quicker, and run heavy upgrades on the installed system rather than
+  expecting the boot medium to do other work.
 
 ## Recovery and uninstalling
 
-If the installed system will not boot, boot the live USB again, open a
+If the installed system will not boot, boot any Linux rescue medium
+(not the Eagle OS install medium, which only runs the installer), open a
 terminal, and repair the installed system from a chroot:
 
 ```bash
@@ -457,34 +524,39 @@ sudo chroot /mnt /bin/bash
 Inside the chroot you can reinstall the boot loader (`grub-install ...`
 followed by `update-grub`), edit `/etc/default/grub`, or reset a user
 password with `passwd <user>`. Exit, unmount with
-`sudo umount -R /mnt`, remove the USB stick, and reboot. The installer
-log is at `/var/log/eagle-installer.log` on the live system and on the
-installed disk.
+`sudo umount -R /mnt`, remove the rescue medium, and reboot. If an
+installation failed, the installer points you to its log at
+`/var/log/eagle-installer.log`.
 
 To remove Eagle OS, boot any other installation or recovery medium,
 back up anything you still need from the Eagle OS partitions **first**,
 then delete or reformat those partitions with that medium's tools. The
-live USB stick is unaffected by installation: re-writing it (or simply
-reformatting it in another operating system) removes the live image from
-the stick.
+USB stick is unaffected by installation: re-writing it (or simply
+reformatting it in another operating system) removes the install image
+from the stick.
 
-## Keyboard, locale, and time zone defaults
+## Keyboard, locale, and time zone
 
-| Setting | Default |
+The installer asks for these and applies them to the installed system:
+
+| Setting | Installer choices |
 | --- | --- |
-| Locale | `en_US.UTF-8` |
-| Keyboard layout | `us` (pc105) |
-| Time zone | `UTC` |
-| Hostname (installed) | `eagle-os` (change during installation) |
+| Language / locale | English |
+| Keyboard layout | `us`, `gb`, `de`, `fr`, `es`, `it`, `ru`, `tr`, `ir` |
+| Time zone | UTC, Asia/Tehran, Europe/London, Europe/Berlin, Europe/Paris, Europe/Madrid, Europe/Rome, Europe/Moscow, Europe/Istanbul, America/New_York, America/Chicago, America/Denver, America/Los_Angeles, Asia/Tokyo, Australia/Sydney |
+| Hostname | Your choice at the hostname prompt |
+| Domain | Optional; blank for none |
 
-Change them in XFCE Settings, or from the command line on the installed
-system:
+Change them later in XFCE Settings, or from the command line on the
+installed system:
 
 ```bash
 sudo dpkg-reconfigure keyboard-configuration
 sudo dpkg-reconfigure tzdata
 sudo update-locale LANG=en_US.UTF-8
 ```
+
+Adjust the locale argument to the language you actually want.
 
 See also: [README](../README.md),
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md),

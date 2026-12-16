@@ -1,0 +1,21 @@
+#!/bin/sh
+# 0042-eagle-lock-live-user
+#
+# The medium never offers a login, so lock the live account and root as soon
+# as user-setup has created them. The installer runs as root from
+# eagle-installer.service and needs neither password.
+set -e
+
+. /usr/lib/live/init-config.sh
+
+if id "$LIVE_USERNAME" >/dev/null 2>&1; then
+    if ! passwd -l "$LIVE_USERNAME"; then
+        echo "0042-eagle-lock-live-user: could not lock $LIVE_USERNAME" >&2
+        exit 1
+    fi
+fi
+
+# live-config already sets a locked root hash, but make the intent explicit.
+passwd -l root >/dev/null 2>&1 || true
+
+exit 0

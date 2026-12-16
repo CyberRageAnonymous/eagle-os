@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Eagle OS - QEMU smoke test for the built ISO.
 #
-# Boots the live ISO headlessly over serial and waits for the login prompt.
-# Used by CI after the ISO job; can also be run locally.
+# Boots the install-only ISO headlessly over serial and waits for the
+# installer to announce itself.  Used by CI after the ISO job; can also be
+# run locally.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -19,9 +20,8 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 || {
 
 echo "Booting $iso (timeout ${BOOT_TIMEOUT}s)"
 set +e
-# Use a file-backed serial console instead of -nographic: the CI shell has no
-# controlling terminal, and QEMU's stdio monitor exits on stdin EOF, which used
-# to stop the VM a few seconds after ISOLINUX with status 0.
+# File-backed serial instead of -nographic: the CI shell has no controlling
+# terminal, and QEMU's stdio monitor exits on stdin EOF and stops the VM.
 timeout "$BOOT_TIMEOUT" qemu-system-x86_64 \
     -m 2048 \
     -smp 2 \
@@ -44,13 +44,13 @@ if grep -qE "Kernel panic|end Kernel panic" "$LOG"; then
     exit 1
 fi
 
-if grep -qE "eagle-os login:" "$LOG"; then
-    echo "PASS: the live system reached its login prompt"
-    grep -E "eagle-os login:" "$LOG" | tail -n1
+if grep -qE "EAGLE-INSTALLER-READY" "$LOG"; then
+    echo "PASS: the install-only image started the Eagle OS installer"
+    grep -E "EAGLE-INSTALLER-READY" "$LOG" | tail -n1
     exit 0
 fi
 
-echo "FAIL: login prompt was not reached within ${BOOT_TIMEOUT}s (QEMU status $status)" >&2
+echo "FAIL: the installer did not start within ${BOOT_TIMEOUT}s (QEMU status $status)" >&2
 echo "----- last 120 serial log lines -----" >&2
 tail -n 120 "$LOG" >&2 || true
 if [ -s "$LOG.qemu" ]; then

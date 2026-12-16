@@ -1,6 +1,7 @@
 #!/bin/bash
 # 0200-desktop.hook.chroot
-# Desktop and live session polish for Eagle OS.
+# The boot medium never starts LightDM; these packages and defaults are here
+# so the installer can copy a complete XFCE system to the target disk.
 set -e
 
 log() { printf '[0200-desktop] %s\n' "$*"; }
@@ -13,20 +14,10 @@ greeter-session=lightdm-gtk-greeter
 user-session=xfce
 EOF
 
-# The live session logs in automatically as the live user.  The drop-in has
-# "autologin" in its name on purpose: the installer removes every
-# /etc/lightdm/lightdm.conf.d/*autologin* file from the target, so an
-# installed system always shows the greeter and asks for the password.
-mkdir -p /etc/lightdm/lightdm.conf.d
-cat > /etc/lightdm/lightdm.conf.d/99-eagle-live-autologin.conf <<'EOF'
-[Seat:*]
-autologin-user=user
-autologin-user-timeout=0
-autologin-session=xfce
-EOF
-chmod 0644 /etc/lightdm/lightdm.conf.d/99-eagle-live-autologin.conf
+# No autologin drop-in: the medium never starts LightDM and an installed
+# system must always ask for a password.  Clear any stale one.
+rm -f /etc/lightdm/lightdm.conf.d/*autologin* 2>/dev/null || true
 
-# Theme the greeter when the greeter configuration directory is available.
 GREETER_DIR=/etc/lightdm/lightdm-gtk-greeter.conf.d
 mkdir -p "$GREETER_DIR"
 cat > "$GREETER_DIR/50-eagle.conf" <<'EOF'
@@ -45,21 +36,11 @@ icon-theme-name=Papirus-Dark
 EOF
 log "configured LightDM"
 
-# --- Desktop launchers for the live user ----------------------------------
+# --- Desktop launchers for the installed user -----------------------------
+# No installer launcher on the desktop: the installed system must not offer
+# to install itself again.
 mkdir -p /etc/skel/Desktop
-cat > /etc/skel/Desktop/eagle-installer.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=Install Eagle OS
-Comment=Install Eagle OS to a disk
-Exec=/usr/local/bin/eagle-installer-gui
-Icon=drive-harddisk
-Terminal=false
-Categories=System;
-Keywords=install;setup;disk;
-EOF
-chmod 0755 /etc/skel/Desktop/eagle-installer.desktop
+rm -f /etc/skel/Desktop/eagle-installer.desktop
 
 cat > /etc/skel/Desktop/eagle-firefox.desktop <<'EOF'
 [Desktop Entry]
@@ -123,13 +104,10 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 # --- Live user sudo rights -------------------------------------------------
-# live-config puts the live user in the sudo group (see
-# /etc/live/config.conf.d/eagle.conf), and Debian's stock /etc/sudoers gives
-# that group full sudo access.  Do NOT add a NOPASSWD rule: the Root Terminal
-# and the desktop installer must ask for the live password, like Kali.
-# Remove a stale rule left by an older image or an incremental build.
+# The account is locked by 0042, so nobody can log in; just drop a stale
+# password-free rule left by an older image.
 rm -f /etc/sudoers.d/eagle-live
-log "live user sudo requires the live password"
+log "live account is locked; no live desktop"
 
 # --- Xfce appearance ------------------------------------------------------
 XFCE_XML_DIR=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml

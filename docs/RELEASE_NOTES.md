@@ -3,9 +3,11 @@
 Built to fly.
 
 Eagle OS 1.0 "Genesis" is the first release of a Debian 13 (trixie),
-amd64, XFCE live and installable system with a custom kernel, a guided
-terminal installer, and a broad security toolkit. It targets machines
-with as little as 2 GB of RAM (4 GB recommended).
+amd64, XFCE install-only system with a custom kernel, a guided terminal
+installer, and a broad security toolkit. Like Kali Linux's installer image,
+the USB stick always installs to a disk: there is no live session and no
+"try before install" mode. It targets machines with as little as 2 GB of
+RAM (4 GB recommended).
 
 ## Highlights
 
@@ -26,7 +28,7 @@ with as little as 2 GB of RAM (4 GB recommended).
   failing if any BMI/ADX instruction remains. It also verifies at build
   time that USB host controllers, USB HID, PS/2 mouse and touchpad
   drivers, and I2C HID are built in - a kernel that cannot see a
-  keyboard, mouse, touchpad, or the live USB stick itself must fail the
+  keyboard, mouse, touchpad, or the boot USB stick itself must fail the
   build rather than ship.
 - **XFCE polish.** XFCE 4 with LightDM, Arc Dark / Papirus Dark,
   PipeWire, Firefox ESR, a preconfigured 28-pixel panel with the Whisker
@@ -35,9 +37,9 @@ with as little as 2 GB of RAM (4 GB recommended).
   two-line prompt. Root Terminal, PowerShell 7 and Notepad are one click
   away. Qt applications such as Wireshark follow the GTK theme, and
   Firefox ships with conservative defaults for 2 GB machines (no
-  telemetry, no sponsored tiles, reduced animation). The boot menu offers
-  a safe-graphics entry for machines whose graphics hardware needs
-  fallback modesetting.
+  telemetry, no sponsored tiles, reduced animation). The desktop is
+  copied to the target by the installer; the boot medium itself never
+  starts it.
 - **Security menu.** The toolkit is no longer terminal-only: every tool
   has a launcher under **Applications > Eagle Security**, grouped into
   Recon and Scanning, Web and Exploitation, Passwords, Wireless,
@@ -45,23 +47,29 @@ with as little as 2 GB of RAM (4 GB recommended).
   Tunnels, and Firewall and Hardening. CLI entries open a terminal with
   the tool's help text and a ready shell; graphical tools (Wireshark,
   Zenmap, Gufw, ClamTK, Metasploit) start directly.
-- **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus offer the same
-  top-level entries with a 10-second timeout: **Try Eagle OS (live
-  session)** (default), **Install Eagle OS on this computer** (starts
-  the installer on the text console before the live desktop), **Try
-  Eagle OS (safe graphics)**, and **Utilities** (medium verification on
-  both; Hardware Detection Tool and boot-from-first-hard-disk on BIOS,
-  UEFI Firmware Settings on UEFI).
-- **Installer.** A guided terminal installer (`eagle-installer`, also
-  available as the desktop icon **Install Eagle OS** in a Try session)
-  supporting whole-disk erase or an existing partition as `/`, for
-  either UEFI or BIOS boot. The boot-menu entry runs it on tty1 before
-  LightDM starts; it asks for the user account and hostname first, then
-  the disk. It refuses to install onto the disk holding the live medium,
-  requires backup confirmation and (in erase mode) typing the exact
-  device path, writes `/etc/fstab` by UUID, installs GRUB, and removes
-  the live account, its temporary sudo rule and autologin. The root
-  password is locked; the user you create is the only login.
+- **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus are install-only
+  and stay visible for 30 seconds: **Install Eagle OS** is the default
+  entry, and **Utilities** holds the Hardware Detection Tool and
+  boot-from-first-hard-disk (BIOS), or UEFI Firmware Settings and medium
+  verification (UEFI). There is no live-session or safe-graphics entry.
+- **Installer.** A guided terminal installer (`eagle-installer`) that runs
+  on tty1 before any display manager, asking first for language (English),
+  keyboard layout, time zone, hostname/domain and your user account, then
+  for the target disk - the same order as Kali. It supports whole-disk
+  erase or an existing partition as `/`, for either UEFI or BIOS boot. It
+  refuses to install onto the disk holding the boot medium, requires backup
+  confirmation and (in erase mode) typing the exact device path, writes
+  `/etc/fstab` by UUID, installs GRUB, and removes the locked live account,
+  its defence-in-depth sudo rule and any autologin. The root password is
+  locked; the user you create is the only login. Cancelling reboots the
+  machine, because there is no live desktop to fall back to.
+- **Account safety.** The boot medium creates a live account only so
+  live-config can run; it is locked immediately, LightDM is disabled on the
+  medium, and there is no autologin. The installed system shows the LightDM
+  greeter, locks root, and gives your user password-based sudo. The
+  password policy is deliberately usable, matching Kali: at least 8
+  characters, no required character classes, no dictionary check, and the
+  username is rejected.
 - **Security toolkit.** A broad, Debian-based penetration-testing and
   forensics collection covering reconnaissance, web testing, sniffing,
   wireless, password attacks, exploitation, forensics, reverse
@@ -74,15 +82,17 @@ with as little as 2 GB of RAM (4 GB recommended).
 - **Hardening.** Locked root account, AppArmor profiles loaded, UFW
   firewall enabled with a default-deny incoming policy (check with
   `sudo ufw status verbose` and `sudo aa-status`), tuned sysctl
-  defaults, no SSH server installed, and no passwordless sudo or
+  defaults, no SSH server installed, no live login (locked account,
+  LightDM disabled on the medium), and no passwordless sudo or
   autologin on the installed system.
 - **Low-RAM design.** Compressed zram swap (zstd, 50% of RAM), one
   `earlyoom` out-of-memory policy (systemd-oomd is masked so it cannot
   kill whole desktop cgroups), a small volatile journal, TLP power
-  tuning, socket-activated CUPS, and trimmed boot services keep the live
-  session usable on 2 GB. Bounded systemd stop timeouts prevent a single
-  wedged service from holding shutdown for minutes. Broad Xorg drivers,
-  Wi-Fi/GPU firmware, and extra filesystems widen laptop support.
+  tuning, socket-activated CUPS, and trimmed boot services keep the
+  installer and the installed desktop usable on 2 GB. Bounded systemd
+  stop timeouts prevent a single wedged service from holding shutdown for
+  minutes. Broad Xorg drivers, Wi-Fi/GPU firmware, and extra filesystems
+  widen laptop support.
 
 ## Installation
 
@@ -98,15 +108,14 @@ with as little as 2 GB of RAM (4 GB recommended).
 3. Write the ISO to a USB stick (8 GB or larger) in DD/image mode:
    balenaEtcher, Rufus in DD mode (not ISO mode), or `dd`.
 4. Disable Secure Boot in firmware - it is not supported, because the
-   custom kernel is unsigned - then boot the stick and choose
-   **Try Eagle OS (live session)**, or
-   **Install Eagle OS on this computer** to start the installer on the
-   text console before the live desktop.
-5. In install mode, create the user account and hostname first, then
-   choose the disk. In Try mode the live session logs in automatically;
-   if you log out or lock the screen, sign back in as `user` with
-   password `live`. `sudo` and the Root Terminal ask for that password.
-   Start **Install Eagle OS** from the desktop when you are ready.
+   custom kernel is unsigned - then boot the stick. The boot menu stays
+   visible for 30 seconds and **Install Eagle OS** is the default entry;
+   choose it, or on UEFI use **Utilities > Verify integrity of the boot
+   medium** first (the check reboots when it passes).
+5. The installer asks for language, keyboard layout, time zone,
+   hostname/domain and your user account first, then the target disk.
+   There is no live session: the USB stick always installs to a disk, and
+   cancelling a question reboots the machine.
 
 Full walkthrough: [USAGE.md](USAGE.md).
 
@@ -128,14 +137,15 @@ check must pass before the stick is written.
 - **No release signing yet.** Downloads are verified with the published
   SHA-256 checksum only; there is no signed release or signed kernel in
   this version.
-- **Low-RAM guidance.** 2 GB RAM is usable for the live session and the
-  installed desktop, but 4 GB is recommended. The live system runs from
-  the USB stick, so a slow stick makes a 2 GB machine feel slower; use a
-  good USB 3 stick. In virtual machines use at least 2 GB RAM and
-  2 vCPUs, and enable a USB tablet (absolute pointing) device if the
-  mouse seems stuck.
-- **No persistence in the live session.** Changes made while running
-  from USB are lost on reboot. Install to disk to keep them.
+- **Low-RAM guidance.** 2 GB RAM is usable for the installer and the
+  installed desktop, but 4 GB is recommended. The installer runs from the
+  USB stick and copies the whole system to disk, so a slow stick makes a
+  2 GB machine feel slower; use a good USB 3 stick. In virtual machines use
+  at least 2 GB RAM and 2 vCPUs; enable a USB tablet (absolute pointing)
+  device if the mouse seems stuck in the installed desktop.
+- **Install-only medium.** There is no live session and no persistence:
+  the USB stick exists to install Eagle OS to a disk, and every change
+  belongs on the installed system.
 - **Manual updates.** Automatic apt timers are disabled in the image;
   run `sudo apt update && sudo apt upgrade` on the installed system.
   Archive kernel updates do not replace the custom `-eagle` kernel.
@@ -146,14 +156,14 @@ check must pass before the stick is written.
 
 ## Upgrade and installation note
 
-There is no in-place upgrade path from a live session: live changes are
-not persistent, so "upgrading" a running live system means installing
-to disk. On an already installed Eagle OS system, use
-`sudo apt update && sudo apt upgrade` for package updates; a future
-Eagle OS release with a new custom kernel is a fresh installation
-(back up your data first), not an apt upgrade. NVIDIA proprietary
-drivers are not bundled; the open drivers and Mesa are included, and
-Secure Boot must stay disabled for third-party kernel modules.
+There is no live session to upgrade: the USB stick only installs, so every
+Eagle OS release is a fresh installation to disk. On an already installed
+Eagle OS system, use `sudo apt update && sudo apt upgrade` for package
+updates; a future Eagle OS release with a new custom kernel is a fresh
+installation (back up your data first), not an apt upgrade. NVIDIA
+proprietary drivers are not bundled; the open drivers and Mesa are
+included, and Secure Boot must stay disabled for third-party kernel
+modules.
 
 Source: https://github.com/CyberRageAnonymous/eagle-os - build
 instructions in [BUILD.md](BUILD.md).

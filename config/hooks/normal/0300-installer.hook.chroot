@@ -1,6 +1,7 @@
 #!/bin/bash
 # 0300-installer.hook.chroot
-# Installer runtime polish for Eagle OS.
+# The boot medium runs the text installer only; XFCE stays in the image
+# because the installer copies it to the target disk.
 set -e
 
 log() { printf '[0300-installer] %s\n' "$*"; }
@@ -10,14 +11,17 @@ for helper in /usr/local/bin/eagle-*; do
     [ -e "$helper" ] || continue
     chmod +x "$helper"
 done
-# live-config executes every component directly.  Keep the password-required
-# sudo component executable even if the build copied it without its mode.
-if [ -f /usr/lib/live/config/0041-eagle-sudo-password ]; then
-    chmod 0755 /usr/lib/live/config/0041-eagle-sudo-password
-    log "installed password-required live sudo component"
-fi
-# Keep the pre-seeded password-required rule valid and non-writable; it stops
-# live-config's 0040-sudo from installing a NOPASSWD rule at boot.
+
+# live-config runs every component directly, so these must stay executable.
+for component in 0041-eagle-sudo-password 0042-eagle-lock-live-user; do
+    if [ -f "/usr/lib/live/config/$component" ]; then
+        chmod 0755 "/usr/lib/live/config/$component"
+        log "installed live-config component $component"
+    fi
+done
+
+# Keep the password-required rule valid and non-writable: 0040-sudo skips
+# its NOPASSWD rewrite when this file already exists.
 if [ -f /etc/sudoers.d/live ]; then
     chmod 0440 /etc/sudoers.d/live
     if command -v visudo >/dev/null 2>&1; then
@@ -36,21 +40,24 @@ Eagle OS installer
 ====================
 
 How to install
- 1. Boot the USB stick and choose "Install Eagle OS on this computer" in the
-    boot menu. The installer starts on the text console before the live
-    desktop and asks for the user account first, like Kali.
- 2. Then choose the target disk, boot mode and filesystem. Read every
-    warning carefully.
- 3. In erase mode, type the device path at the final confirmation.
- 4. Wait for the system copy, the initramfs regeneration and the boot
-    loader steps to finish.
- 5. If you prefer the live session, choose "Try Eagle OS (live session)"
-    instead and open the "Install Eagle OS" desktop icon when ready.
+ 1. Boot the USB stick. The install-only menu offers "Install Eagle OS";
+    choose it, or wait 30 seconds for the default entry.
+ 2. The installer asks for the language, keyboard layout, time zone,
+    hostname/domain and your user account, like Kali.
+ 3. Choose the target disk, the partitioning mode and the filesystem.
+    Read every warning carefully.
+ 4. In whole-disk mode, type the device path at the final confirmation.
+ 5. Wait for the system copy, the initramfs regeneration and the boot
+    loader steps to finish. Remove the USB stick when the installer asks
+    you to reboot.
+
+There is no live session. The USB stick always installs to a disk.
 
 Warnings
- - Choosing the erase option destroys every partition on the selected disk.
+ - Choosing the whole-disk option destroys every partition on the selected
+   disk.
  - Back up your data before you start.
- - Do not unplug the live medium or power off while the installation runs.
+ - Do not unplug the USB stick or power off while the installation runs.
  - Installing next to another operating system is done at your own risk.
 EOF
 
@@ -60,57 +67,25 @@ if [ -e /etc/calamares ]; then
     log "removed /etc/calamares"
 fi
 
-mkdir -p /usr/share/applications
-cat > /usr/share/applications/eagle-installer.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=Install Eagle OS
-Comment=Install Eagle OS to a disk
-Exec=/usr/local/bin/eagle-installer-gui
-Icon=drive-harddisk
-Terminal=false
-Categories=System;
-Keywords=install;setup;disk;
-EOF
-chmod 0644 /usr/share/applications/eagle-installer.desktop
+# No desktop installer launcher on the medium; clear a stale copy.
+rm -f /usr/share/applications/eagle-installer.desktop
 
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database -q /usr/share/applications || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -q -t -f /usr/share/icons/Papirus-Dark || true
+# The installer owns the console, so there must be no auto-logged-in shell
+# on tty1-tty6.
+if [ -e /usr/lib/systemd/system-generators/live-config-getty-generator ]; then
+    rm -f /usr/lib/systemd/system-generators/live-config-getty-generator
+    log "removed the live-config getty autologin generator"
 fi
 
-# --- Live boot greeting ----------------------------------------------------
-cat > /etc/systemd/system/eagle-live-info.service <<'EOF'
-[Unit]
-Description=Show Eagle OS live boot information
-ConditionPathExists=/run/live/medium
-ConditionKernelCommandLine=!eagle.installer=1
-
-[Service]
-Type=oneshot
-ExecStart=-/usr/local/bin/eagle-info --boot-greeting
-StandardOutput=tty
-StandardError=tty
-TTYPath=/dev/tty1
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-mkdir -p /etc/systemd/system/multi-user.target.wants
-ln -sf ../eagle-live-info.service \
-    /etc/systemd/system/multi-user.target.wants/eagle-live-info.service
-log "installed eagle-live-info.service"
+# Drop the old live greeting service if an earlier build left it behind.
+rm -f /etc/systemd/system/eagle-live-info.service
+rm -f /etc/systemd/system/multi-user.target.wants/eagle-live-info.service
 
 # --- Boot-time installer ---------------------------------------------------
-# The install boot entry passes eagle.installer=1.  This oneshot unit owns
-# tty1 and is ordered before the display manager, so the installer runs
-# before any live desktop appears.  If the user cancels, the unit exits and
-# LightDM starts the normal live session.
+# The unit owns tty1 on every boot from the medium and runs before the
+# display manager; if the user cancels, the installer reboots the machine.
 if [ -f /etc/systemd/system/eagle-installer.service ]; then
+    mkdir -p /etc/systemd/system/multi-user.target.wants
     ln -sf ../eagle-installer.service \
         /etc/systemd/system/multi-user.target.wants/eagle-installer.service
     log "enabled boot-time eagle-installer.service"

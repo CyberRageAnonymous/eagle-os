@@ -1,9 +1,10 @@
 # Security policy and defaults
 
-Eagle OS is a Debian 13 (trixie) live and installable XFCE distribution aimed
-at penetration testing, forensics and everyday desktop use. This document
-describes what is hardened by default, what is intentionally permissive, and
-how to report a vulnerability.
+Eagle OS is a Debian 13 (trixie) install-only XFCE distribution aimed
+at penetration testing, forensics and everyday desktop use. The USB
+medium always installs to a disk; it never opens a live desktop. This
+document describes what is hardened by default, what is intentionally
+permissive, and how to report a vulnerability.
 
 The authoritative package list is
 `config/live-build/packages-security.list.chroot`; the hardening files live in
@@ -28,11 +29,11 @@ The authoritative package list is
 
 - You are the primary risk. These tools are dual-use: running an exploit,
   connecting to a target or opening a reverse-shell listener is your action.
-- A live session has no disk encryption and, by design, an autologin user
-  with a public password (`live`). `sudo` and the Root Terminal ask for that
-  password. Anyone with physical access to a running live system can still
-  become root because the password is public; this is deliberate so the
-  toolkit is usable without setup.
+- The boot medium has no disk encryption. It creates a live account only
+  because live-config needs one, locks it immediately, and never starts
+  LightDM, so there is no live login and no autologin. Any sudo rule for
+  that account is defence in depth and requires a password; it is never
+  NOPASSWD.
 - The installer does not implement LUKS full-disk encryption. If an attacker
   with physical access to the powered-off disk is in your threat model,
   encrypt the disk before or after installation (for example with the Debian
@@ -75,9 +76,12 @@ namespaces for their sandboxes and `gdb`/`strace` need to attach to processes.
 
 ## Deliberately permissive choices for a pentesting distro
 
-- **Passwordless sudo and autologin on the live image.** Set up by
-  `0200-desktop.hook.chroot`; the installer removes both from the installed
-  system (`sanitize_live_artifacts` in `eagle-installer`).
+- **A live account and a password-required sudo rule on the boot medium.**
+  live-config creates the account at boot and the shipped `0042` component
+  locks it; LightDM is disabled on the medium by its condition drop-in. The
+  sudo rule written by `0041-eagle-sudo-password` (replacing live-config's
+  NOPASSWD rule) is defence in depth only. The installer removes both from
+  the installed system (`sanitize_live_artifacts` in `eagle-installer`).
 - **Outgoing traffic is allowed.** Tooling needs to reach targets, package
   mirrors, VPNs and `tor`.
 - **No mandatory-access-control confinement of user-run tools.** AppArmor
@@ -132,20 +136,20 @@ sudo dmesg | grep -i taint      # check for out-of-tree/unsigned module taints
 Downloads are verified by SHA-256 checksum (`sha256sum -c`); there is no
 release signing yet in v1.0.
 
-## Live vs installed differences
+## Boot medium vs installed system
 
-| | Live session | Installed system |
+| | Boot medium | Installed system |
 | --- | --- | --- |
 | Root password | locked | locked |
-| Live user | autologin, password-required sudo (`live`) | removed by the installer |
+| Live user | created by live-config, locked (no login) | removed by the installer |
+| Graphical login | LightDM disabled | LightDM greeter, password required |
 | Your account | - | `sudo` group, password (minimum 8 characters) |
-| Persistence | none (not implemented) | changes persist |
+| Persistence | none (install-only) | changes persist |
 | Firewall/AppArmor/sysctl | same defaults, applied from the squashfs | same defaults on disk |
 | SSH server | not installed | not installed |
 
-The live filesystem runs from a read-only squashfs with an overlay, so
-hardening you change at runtime disappears on reboot unless you use
-persistence or install the system.
+The boot medium runs from a read-only squashfs with an overlay, so hardening
+you change at runtime disappears on reboot; install the system to keep it.
 
 ## Reporting a vulnerability
 
@@ -154,7 +158,7 @@ default, the installer, or a shipped configuration), report it privately to
 the project maintainer or through the repository's issue tracker rather than
 opening a public issue with exploit details. Include:
 
-- the Eagle OS version and whether you are on the live image or an installed
+- the Eagle OS version and whether you are on the boot medium or an installed
   system,
 - the affected file or package,
 - reproduction steps and the expected vs. actual behaviour.

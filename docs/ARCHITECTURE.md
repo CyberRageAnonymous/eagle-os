@@ -6,8 +6,9 @@ repository. For commands, see [BUILD.md](BUILD.md); for end-user steps, see
 
 ## System layers
 
-The image is a standard live-build "live" system with a custom kernel and a
-branding layer on top:
+The image is a standard live-build system (it still boots through live-boot)
+with a custom kernel and a branding layer on top. It is install-only: the
+medium always starts the text installer and never opens a live desktop.
 
 ```
 +---------------------------------------------------------------+
@@ -27,32 +28,40 @@ branding layer on top:
 
 1. Firmware boots isolinux (legacy BIOS) or GRUB (UEFI) from the hybrid ISO.
    The menu templates are in `config/bootloaders/syslinux_common/`,
-   `config/bootloaders/isolinux/` and `config/bootloaders/grub-pc/`; both
-   bootloaders show a 10-second menu: **Try Eagle OS (live session)**
-   (default), **Install Eagle OS on this computer** (boots with
-   `eagle.installer=1`), **Try Eagle OS (safe graphics)** and a
-   **Utilities** submenu (HDT, medium verification and local boot on
-   isolinux; UEFI Firmware Settings and medium verification on GRUB).  The installer entry is implemented for GRUB by
+   `config/bootloaders/isolinux/` and `config/bootloaders/grub-pc/`. Both
+   bootloaders show an install-only menu with a 30-second timeout:
+   **Install Eagle OS** is the default entry and boots with
+   `eagle.installer=1`, and a **Utilities** submenu holds HDT and
+   boot-from-first-hard-disk on isolinux, or UEFI Firmware Settings and
+   medium verification on GRUB. There is no live-session or
+   safe-graphics entry. The GRUB entry is implemented by
    `config/hooks/normal/0800-menu.hook.binary`, which rewrites the generated
    `grub.cfg` while preserving live-build's kernel command line.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
-   `config/live-build/build.sh`.
-3. live-boot mounts the xz-compressed `filesystem.squashfs` through an overlay;
-   live-config creates the live user and applies the locale, keyboard and
-   timezone defaults.
-4. On the **Install** entry, `eagle-installer.service` (enabled at
-   `multi-user.target`, ordered `Before=getty@tty1.service` and
-   `Before=display-manager.service`) takes over tty1 and runs the installer
-   before any graphical session.  If the user cancels, the unit exits and
-   LightDM starts the normal live desktop.  On the **Try** entry the service
-   condition is false.
-5. Plymouth draws the boot splash; after the installer exits or is skipped,
-   LightDM starts and the XFCE session appears.
+   `config/live-build/build.sh` (it includes `live-config.noautologin`).
+3. live-boot mounts the xz-compressed `filesystem.squashfs` through an
+   overlay; live-config creates the live user and applies the locale,
+   keyboard and timezone defaults. The shipped `0042-eagle-lock-live-user`
+   component then locks the live user and root, so the medium offers no
+   login.
+4. `eagle-installer.service` is enabled at `multi-user.target`, gated by
+   `ConditionPathExists=/run/live/medium`, ordered after
+   `live-config.service` and before `getty@tty1.service` and
+   `display-manager.service`, and conflicts with `getty@tty1`. It takes
+   over tty1 and runs the installer. A LightDM
+   drop-in (`ConditionKernelCommandLine=!boot=live` and
+   `ConditionPathExists=!/run/live/medium`) keeps the display manager
+   stopped on the boot medium while it starts normally on the installed
+   system.
+5. Plymouth draws the boot splash. Cancelling the installer reboots the
+   machine, because there is no live desktop to fall back to.
 
-The smoke test verifies the live boot path: `scripts/smoke-test.sh` boots the
-ISO in QEMU over serial and waits for the `eagle-os login:` prompt. Install
-mode is exercised by the boot-menu installer itself and by manual VM testing.
+The smoke test verifies the install-only path: `scripts/smoke-test.sh` boots
+the ISO in QEMU over serial and waits for `EAGLE-INSTALLER-READY`, which the
+installer writes to `/dev/console` and `/dev/ttyS0` at startup;
+`scripts/uefi-smoke-test.sh` does the same through OVMF. Manual VM testing
+covers the rest of the installer.
 
 ## Source tree
 
@@ -66,20 +75,26 @@ eagle-os/
 |   |-- hooks/normal/
 |   |   |-- 0100-branding.hook.chroot identity, theme, hostname, GRUB config
 |   |   |-- 0150-initramfs.hook.chroot create missing initrd images
-|   |   |-- 0200-desktop.hook.chroot  LightDM, sudoers, launchers, defaults
+|   |   |-- 0200-desktop.hook.chroot  LightDM, launchers, defaults, no autologin
 |   |   |-- 0250-security-menu.hook.chroot Eagle Security menu and launchers
 |   |   |-- 0275-terminal.hook.chroot QTerminal, Kali-Dark, Kali prompt
-|   |   |-- 0300-installer.hook.chroot installer runtime, boot installer unit
+|   |   |-- 0300-installer.hook.chroot installer runtime, live account, boot unit
 |   |   |-- 0400-locale.hook.chroot   en_US.UTF-8, UTC, US keyboard
 |   |   |-- 0500-performance.hook.chroot zram, earlyoom, power services
 |   |   |-- 0600-hardening.hook.chroot firewall, AppArmor, auditd, sysctl
 |   |   |-- 0700-customization.hook.chroot Xfce and terminal defaults
-|   |   `-- 0800-menu.hook.binary     GRUB Try/Install menu rewrite
-|   |-- includes.chroot/usr/local/bin/
-|   |   |-- eagle-info                system summary tool
-|   |   |-- eagle-installer           guided disk installer (whiptail)
-|   |   |-- eagle-installer-gui       QTerminal launcher used by the desktop
-|   |   `-- eagle-welcome             live-session welcome notification
+|   |   `-- 0800-menu.hook.binary     GRUB install-only menu rewrite
+|   |-- includes.chroot/
+|   |   |-- etc/systemd/system/
+|   |   |   |-- eagle-installer.service        boot-time installer unit
+|   |   |   `-- lightdm.service.d/
+|   |   |       `-- 50-eagle-live.conf         no LightDM on the boot medium
+|   |   |-- usr/lib/live/config/
+|   |   |   |-- 0041-eagle-sudo-password       password-required live sudo
+|   |   |   `-- 0042-eagle-lock-live-user      lock the live user and root
+|   |   `-- usr/local/bin/
+|   |       |-- eagle-info                    system summary tool
+|   |       `-- eagle-installer               guided disk installer (whiptail)
 |   |-- kernel/fragment.config        CONFIG_* overrides for the kernel
 |   `-- live-build/
 |       |-- build.sh                  live-build orchestration
@@ -214,8 +229,8 @@ Key `lb config` options:
 | `--image-name` / `--iso-*` | `eagle-os`, "Eagle OS", publisher URL, volume `EAGLE_OS` |
 | `--linux-packages` / `--linux-flavours` | derived custom kernel package and `eagle` flavour |
 | `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
-| `--bootappend-live` | `boot=live components quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
-| `--bootappend-live-failsafe` | same base plus `noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal` |
+| `--bootappend-live` | `boot=live components live-config.noautologin quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
+| `--bootappend-live-failsafe` | `boot=live components loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0` (no boot-menu entry uses it now) |
 | `--apt-indices` / `--checksums` / `--compression` | `false` / `sha256` / `xz` |
 | `--debootstrap-options` | `--variant=minbase` |
 | `--apt-recommends` | `false` when the installed live-build supports it |
@@ -242,16 +257,17 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   exist, and a kernel installed in the same apt run can otherwise end up with
   no `/boot/initrd.img-*`.
 - `0200-desktop.hook.chroot`: configures LightDM (GTK greeter, XFCE session,
-  themed greeter; a `99-eagle-live-autologin.conf` drop-in logs the live
-  session in as `user`, and the installer removes every `*autologin*` drop-in
-  from the target), places the
-  installer, Firefox and terminal launchers on the desktop, sets default
-  applications, enables NetworkManager, Bluetooth and CUPS socket
-  activation. The live user's groups come from
-  `/etc/live/config.conf.d/eagle.conf`; live-config's `0040-sudo` writes a
-  NOPASSWD rule, and the shipped `0041-eagle-sudo-password` component
-  replaces it with a password-required rule. `sudo` and the Root Terminal
-  therefore ask for the live password (`live`).
+  themed greeter) and deliberately writes no autologin drop-in (it removes any
+  stale `*autologin*` file), places the Firefox and terminal launchers on the
+  installed user's desktop (there is no installer launcher), sets default
+  applications, enables NetworkManager, Bluetooth and CUPS socket activation,
+  and writes the Xfce appearance defaults. The live user's groups come from
+  `/etc/live/config.conf.d/eagle.conf`; the shipped
+  `0041-eagle-sudo-password` component replaces live-config's NOPASSWD rule
+  with a password-required one, and `0042-eagle-lock-live-user` locks the
+  account, so that sudo rule is only defence in depth. The XFCE and LightDM
+  packages stay installed so the installer can copy a complete desktop to the
+  target.
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
   Security** menu, its submenus and one launcher per installed security tool.
   Command-line tools open a QTerminal with their help text; Wireshark, Zenmap,
@@ -263,19 +279,21 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   colour scheme, Fira Code font) and appends the Kali two-line prompt to
   `/etc/skel/.bashrc` and `/root/.bashrc`. The prompt glyphs are written as
   bash `$'\uXXXX'` escapes to keep the repository ASCII-only.
-- `0300-installer.hook.chroot`: makes `eagle-*` tools executable, writes the
-  installer README, removes Calamares config, registers the desktop entry, and
-  enables `eagle-installer.service` for the boot-menu Install entry. The
-  service owns tty1 and runs before `display-manager.service`, so no live
-  desktop appears first. `eagle-live-info.service` is skipped in install mode
-  and prints the boot greeting only in a normal live session.
+- `0300-installer.hook.chroot`: makes the `eagle-*` helpers and the `0041` /
+  `0042` live-config components executable, validates the password-required
+  live sudoers rule, writes the installer README, removes Calamares and stale
+  live-session files (the `eagle-live-info.service` enablement and the
+  installer desktop entry), and enables `eagle-installer.service`. The service
+  owns tty1 and runs before `display-manager.service`; LightDM is disabled on
+  the boot medium by its condition drop-in, and cancelling the installer
+  reboots.
 - `0400-locale.hook.chroot`: generates `en_US.UTF-8`, sets `LANG` and
   `LANGUAGE`, links `/etc/localtime` to UTC, writes `/etc/timezone`, and sets
   the US pc105 keyboard layout.
 - `0500-performance.hook.chroot`: configures zram compressed swap, a single
   earlyoom policy (systemd-oomd is masked), TLP, the low-RAM sysctl/journald
   limits and systemd stop timeouts, and disables boot-time services that are
-  not needed on a live medium (ModemManager, ClamAV daemons, standalone
+  not needed on the boot medium (ModemManager, ClamAV daemons, standalone
   wpa_supplicant, CUPS daemon in favour of socket activation).
 - `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
   AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
@@ -283,9 +301,9 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
 - `0700-customization.hook.chroot`: mirrors the shipped Xfce and terminal
   defaults into the skeleton profile and refreshes desktop caches.
 - `0800-menu.hook.binary`: runs after the binary stage and rewrites the
-  generated `boot/grub/grub.cfg` into the Try/Install/safe-graphics/Utilities
-  menu, preserving live-build's kernel command line (`findiso` and every
-  live-boot argument).
+  generated `boot/grub/grub.cfg` into the install-only menu (Install Eagle OS,
+  Utilities submenu, 30-second timeout), preserving live-build's kernel command
+  line (`findiso` and every live-boot argument).
 
 Branding source files are treated as optional by the hooks, so a missing asset
 degrades gracefully instead of failing a build.
@@ -308,45 +326,59 @@ degrades gracefully instead of failing a build.
 ## Installer design
 
 `config/includes.chroot/usr/local/bin/eagle-installer` is a destructive,
-interactive `whiptail` script. It refuses to run outside a live session (it
-checks `/run/live/medium`) and re-executes through `sudo` if needed. Its main
-flow:
+interactive `whiptail` script. It refuses to run outside the live boot
+environment (it checks `/run/live/medium`) and re-executes through `sudo` if
+needed. Its main flow:
 
-1. Pick a disk from `lsblk` (loop, zram, optical and RAM devices are hidden)
-   and refuse the disk that holds the running live medium.
-2. Choose `erase` (whole disk) or `partition` (existing partition as `/`).
+1. Welcome, then language (English, `en_US.UTF-8`), keyboard layout, time
+   zone, hostname and optional domain, and the first user account (username,
+   full name, password). The password must be 8-128 characters, must not be
+   blank and must not contain or equal the username; class and dictionary
+   checks are intentionally not applied, matching Kali.
+2. Confirm that the data has been backed up.
+3. Pick a disk from `lsblk` (loop, zram, optical and RAM devices are hidden)
+   and refuse the disk that holds the running boot medium.
+4. Choose `erase` (whole disk) or `partition` (existing partition as `/`).
    Erase requires reading every warning and typing the exact device path.
-3. Optionally choose UEFI when `/sys/firmware/efi` exists; erase mode creates a
-   512 MB EFI system partition, BIOS mode creates a 1 MB BIOS boot partition.
-   Partition mode can reuse an existing vfat EFI partition.
-4. Choose `ext4` (default) or `btrfs`; format the root (and a fresh ESP) with
+5. Confirm the boot mode. On UEFI firmware, choose UEFI (recommended) or BIOS;
+   in partition mode UEFI asks for an existing vfat EFI system partition.
+   Erase mode creates a 512 MB EFI system partition for UEFI or a 1 MB BIOS
+   boot partition for BIOS.
+6. Choose `ext4` (default) or `btrfs`; format the root (and a fresh ESP) with
    labels `eagle-root` / `eagle-ESP`.
-5. Partitioning uses `sgdisk` (new GPT, `ef00`/`ef02` boot partition, `8300`
+7. Partitioning uses `sgdisk` (new GPT, `ef00`/`ef02` boot partition, `8300`
    root), followed by `partprobe` and `udevadm settle`.
-6. Copy the system with `rsync -aHAX --info=progress2`, excluding virtual
+8. Review the installation summary, then take the destructive confirmations.
+9. Copy the system with `rsync -aHAX --info=progress2`, excluding virtual
    filesystems, `/live`, `/boot/efi`, `/target` and the installer log. If the
-   target has no kernel, copy `vmlinuz`/`initrd` from the live medium.
-7. Bind pseudo filesystems, write `/etc/fstab` by UUID (`defaults,noatime`,
-   plus the ESP at `/boot/efi`), set the hostname and create the first user
-   (added to the `sudo` group, root password locked).
-8. Sanitize live-only state, write the target `/etc/default/grub`, purge
-   live-boot packages (best effort) and update initramfs, then install GRUB in
-   a `chroot`: `grub-install --target=x86_64-efi --efi-directory=/boot/efi
-   --removable` for UEFI, or `grub-install --target=i386-pc <disk>` for BIOS,
-   followed by `update-grub`.
-9. Offer to reboot. All output is appended to
-   `/var/log/eagle-installer.log`; failures display that log in a textbox and
-   the EXIT trap always unmounts `/target`.
+   target has no kernel, copy `vmlinuz`/`initrd` from the boot medium.
+10. Bind pseudo filesystems, write `/etc/fstab` by UUID (`defaults,noatime`,
+    plus the ESP at `/boot/efi`), then finalize the target: apply locale,
+    keyboard, time zone, hostname and domain; create the user with the full
+    name in the `sudo` group and lock root; remove live artifacts and
+    autologin; generate a fresh machine-id; install GRUB in a `chroot`
+    (`grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable`
+    for UEFI, or `grub-install --target=i386-pc <disk>` for BIOS) and run
+    `update-grub`; write the target defaults; regenerate the initramfs.
+11. Show a completion message asking to remove the USB stick and reboot. All
+    output is appended to `/var/log/eagle-installer.log`; failures display
+    that log in a textbox, and cancelling a question shows a message and
+    reboots the machine, because there is no live desktop to fall back to.
+    The EXIT trap always unmounts `/target`.
+
+The user password is hashed with `openssl passwd -6` and written with
+`chpasswd -e` inside the chroot, so the target's PAM policy cannot reject a
+password the installer already accepted.
 
 The sanitization step is important for the installed system: it removes
 `/etc/sudoers.d/live`, `/etc/sudoers.d/eagle-live`, `/var/lib/live` and the
 live `machine-id`, and comments out any LightDM autologin lines. An installed
 user therefore gets normal password-based sudo through the `sudo` group, not
-the live session's temporary sudo rule.
+the boot medium's temporary sudo rule.
 
 ## Low-resource design
 
-The image targets roughly 2 GB of RAM and a small live footprint. Measures that
+The image targets roughly 2 GB of RAM and a small boot footprint. Measures that
 are implemented in this repository:
 
 - `minbase` debootstrap variant, `--apt-recommends false` when supported,
@@ -359,7 +391,7 @@ are implemented in this repository:
   free memory and 90% free swap, SIGKILL at 5% and 80%, avoids the desktop
   session processes and prefers browsers as victims.
 - `journald` runs with `Storage=volatile` and a 32 MB runtime cap, so logs stay
-  in RAM and never grow on the live medium.
+  in RAM and never grow on the boot medium.
 - TLP applies conservative AC/battery profiles, while `thermald` and
   `irqbalance` handle thermal throttling and interrupt distribution.
 - apt daily timers, `man-db.timer`, `e2scrub_all.timer`, Avahi and
@@ -367,15 +399,13 @@ are implemented in this repository:
   and background wakeups. PostgreSQL, pulled in by Metasploit, is also disabled
   at boot; start it on demand with `systemctl start postgresql` for `msfdb`.
 - XFCE compositing is disabled by default in `xfwm4.xml`, the panel is a
-  single 32 px bar, and session restore is off.
-- A fail-safe boot entry adds `noswap`, `nosmp`, `nolapic`, `noapic`,
-  `nomodeset` and `vga=normal` for weak or problematic graphics hardware.
+  single 28 px bar, and session restore is off.
 - Only the kernel image package is staged; debug symbols and headers are kept
   out of the ISO.
 
-zram is the only swap on the live system; the installer does not create a disk
-swap file. Changes made in a live session are discarded on reboot because there
-is no persistence layer.
+zram is the only swap while the installer runs; the installer does not create a
+disk swap file on the target. There is no persistence layer, so changes made to
+the boot medium are discarded on reboot.
 
 ## Hardware compatibility
 

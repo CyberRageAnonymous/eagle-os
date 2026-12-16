@@ -1,6 +1,7 @@
 #!/bin/bash
 # eagle-installer - interactive disk installer for Eagle OS
-# Copies the running live system to a disk, then configures boot and users.
+# Copies the running system from the boot medium to a disk, then configures
+# boot and users.
 
 set -Eeuo pipefail
 
@@ -14,8 +15,13 @@ ROOT_FS="ext4"
 USE_UEFI=0
 FORMAT_ESP=0
 HOSTNAME_VALUE="eagle-os"
+DOMAIN_VALUE=""
+LANGUAGE_VALUE="en_US.UTF-8"
+KEYBOARD_LAYOUT="us"
+TIMEZONE_VALUE="UTC"
 KERNEL_VER=""
 INSTALL_USER=""
+USER_FULLNAME="Eagle OS User"
 USER_PASSWORD=""
 LIVE_USER=$(getent passwd 1000 2>/dev/null | cut -d: -f1 || true)
 if [ -z "$LIVE_USER" ] || [ "$LIVE_USER" = "root" ]; then
@@ -28,13 +34,10 @@ fi
 export NCURSES_NO_UTF8_ACS=1
 
 # Branded whiptail palette: charcoal background, silver text, cobalt buttons.
-#
-# The boot installer runs on the Linux console (TERM=linux, 8/16 colours).
-# Newt maps 256-colour names modulo the terminal's colour count there, so a
-# "color234" background becomes bright green.  Use only the 16 ANSI colours
-# on such terminals, and keep the richer palette for real 256-colour
-# terminals such as QTerminal.  Never inherit a palette from the environment:
-# an inherited palette was the cause of the bright green install screen.
+# On the Linux console newt maps 256-colour names modulo the terminal's 8/16
+# colours, so use only the 16 ANSI colours there and keep the richer palette
+# for real 256-colour terminals such as QTerminal. Never inherit a palette
+# from the environment.
 newt_colors=$(tput colors 2>/dev/null || printf '8')
 case "$newt_colors" in
     ''|*[!0-9]*) newt_colors=8 ;;
@@ -93,7 +96,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 if [ ! -d "$MEDIUM" ]; then
-    printf 'This is not a live session (%s is missing).\n' "$MEDIUM" >&2
+    printf 'This installer must run from the Eagle OS boot medium (%s is missing).\n' "$MEDIUM" >&2
     exit 1
 fi
 
@@ -108,12 +111,20 @@ done
 mkdir -p "$(dirname "$LOG_FILE")"
 : >> "$LOG_FILE"
 
+# The CI smoke tests boot the ISO headlessly and look for this marker on the
+# serial console to confirm the installer started.
+for _console in /dev/console /dev/ttyS0; do
+    if [ -w "$_console" ]; then
+        printf '\nEAGLE-INSTALLER-READY\n' > "$_console" 2>/dev/null || true
+    fi
+done
+
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"; }
 
 msg() { whiptail --title "$1" --msgbox "$2" 20 78 || true; }
 # A UI redraw must never abort a destructive operation (set -e is active).
 info() { whiptail --title "$1" --infobox "$2" 10 70 || true; }
-inputbox() { whiptail --title "$1" --inputbox "$2" 0 0 "${3:-}" 3>&1 1>&2 2>&3; }
+inputbox() { whiptail --title "$1" --inputbox "$2" 12 72 "${3:-}" 3>&1 1>&2 2>&3; }
 # passwordbox needs explicit dimensions: whiptail's auto-size (0 0) drops the
 # prompt text entirely for password fields.
 passwordbox() { whiptail --title "$1" --passwordbox "$2" 12 72 3>&1 1>&2 2>&3; }
@@ -122,14 +133,25 @@ yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
 fail() {
     log "ERROR: $*"
     whiptail --title "Installation failed" --textbox "$LOG_FILE" 22 78 || true
+    whiptail --title "Installation failed" --msgbox \
+        "The installer stopped. The log is also at /var/log/eagle-installer.log.
+
+Press Enter to reboot and try again." 14 70 || true
+    sync
+    reboot
     exit 1
 }
 
-# Cancelling a question before anything has been written is not a failure.
-# Exit successfully so the boot-menu unit releases tty1 and LightDM can start
-# the live desktop, and so the desktop launcher closes without an error.
+# Cancelling before anything has been written is not a failure; reboot
+# instead of leaving the user at a console with no login.
 cancel_install() {
     log "cancelled by the user at: $*"
+    whiptail --title "Installation cancelled" --msgbox \
+        "No changes have been made.
+
+The installer will reboot. Remove the USB stick to boot an installed system." 14 70 || true
+    sync
+    reboot
     exit 0
 }
 
@@ -165,6 +187,12 @@ on_error() {
     set +e
     log "Unexpected failure (exit $rc) near line $line"
     whiptail --title "Installation failed" --textbox "$LOG_FILE" 22 78 || true
+    whiptail --title "Installation failed" --msgbox \
+        "The installer stopped. The log is also at /var/log/eagle-installer.log.
+
+Press Enter to reboot and try again." 14 70 || true
+    sync
+    reboot
     exit "$rc"
 }
 trap 'on_error "$?" "$LINENO"' ERR
@@ -424,9 +452,9 @@ mount_target() {
 
 copy_system() {
     local rc=0 needed avail progress_file pct rpid
-    # Catch an undersized target before a long copy fails halfway through.
-    # du sees the whole live root through the overlay and stays on that
-    # filesystem; the 5% + 1 GiB headroom covers metadata and logs.
+    # Catch an undersized target before a long copy fails halfway. du sees
+    # the whole root through the overlay; the 5% + 1 GiB headroom covers
+    # metadata and logs.
     needed=$(du -sx -B1 / 2>/dev/null | awk '{ print $1; exit }')
     avail=$(df -B1 --output=avail "$TARGET" 2>/dev/null | tail -n 1 | tr -d ' ')
     if [[ "$needed" =~ ^[0-9]+$ ]] && [[ "$avail" =~ ^[0-9]+$ ]] &&
@@ -461,8 +489,8 @@ copy_system() {
     if [ "$rc" -eq 24 ]; then
         log "rsync reported vanished source files (exit 24); continuing"
     fi
-    # rsync excludes the directories themselves, so recreate the standard
-    # writable/scratch directories the chroot needs during configuration.
+    # rsync skips the excluded directories themselves, so recreate the ones
+    # the chroot needs during configuration.
     install -d -m 1777 "$TARGET/tmp"
     install -d -m 0755 "$TARGET/mnt" "$TARGET/media" \
         "$TARGET/var/cache/apt/archives/partial"
@@ -522,9 +550,8 @@ ensure_kernel() {
         log "installed /boot/vmlinuz-$KERNEL_VER from $source_kernel"
     fi
 
-    # This is a temporary fallback: the live initramfs is always replaced by a
-    # freshly generated one in regenerate_initramfs before the boot loader is
-    # installed.
+    # Temporary: regenerate_initramfs replaces this initrd before the boot
+    # loader is installed.
     if [ ! -e "$TARGET/boot/initrd.img-$KERNEL_VER" ] && [ -n "$source_initrd" ]; then
         if cp -a "$source_initrd" "$TARGET/boot/initrd.img-$KERNEL_VER"; then
             log "staged /boot/initrd.img-$KERNEL_VER from $source_initrd"
@@ -544,15 +571,13 @@ mount_pseudo() {
     for dir in dev proc sys; do
         mount --make-rslave "$TARGET/$dir" || true
     done
-    # Give the target a private, empty /run.  Bind-mounting the live /run
-    # would expose the live session's systemd, D-Bus and machine-id to chroot
-    # package scripts, and writes from inside the chroot would corrupt the
-    # running live system.
+    # Give the target a private, empty /run: bind-mounting the medium's /run
+    # would expose its systemd and machine-id to chroot package scripts, and
+    # chroot writes would corrupt the running system.
     mkdir -p "$TARGET/run"
     mount -t tmpfs -o mode=0755,size=64m tmpfs "$TARGET/run"
-    # /etc/resolv.conf is often a symlink into /run on NetworkManager
-    # systems.  Replace the link with a real file so DNS works inside the
-    # chroot and the target keeps a usable configuration.
+    # resolv.conf is often a symlink into /run; give the target a real file so
+    # DNS works inside the chroot.
     rm -f "$TARGET/etc/resolv.conf"
     cp -f /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
 }
@@ -595,6 +620,61 @@ write_fstab() {
     log "wrote /etc/fstab"
 }
 
+ask_language() {
+    local choice
+    choice=$(whiptail --title "Language" --menu \
+        "Eagle OS 1.0 is English-only. Choose the system language:" \
+        14 70 4 \
+        "en_US.UTF-8" "English (United States)" 3>&1 1>&2 2>&3) ||
+        cancel_install "language"
+    LANGUAGE_VALUE=$choice
+    log "language set to $LANGUAGE_VALUE"
+}
+
+ask_keyboard() {
+    local choice
+    choice=$(whiptail --title "Keyboard" --menu \
+        "Choose the keyboard layout for the installed system:" \
+        20 74 12 \
+        "us" "English (US)" \
+        "gb" "English (UK)" \
+        "de" "German" \
+        "fr" "French" \
+        "es" "Spanish" \
+        "it" "Italian" \
+        "ru" "Russian" \
+        "tr" "Turkish" \
+        "ir" "Persian" 3>&1 1>&2 2>&3) ||
+        cancel_install "keyboard layout"
+    KEYBOARD_LAYOUT=$choice
+    log "keyboard layout set to $KEYBOARD_LAYOUT"
+}
+
+ask_timezone() {
+    local choice
+    choice=$(whiptail --title "Time zone" --menu \
+        "Choose the time zone for the installed system:" \
+        20 74 12 \
+        "UTC" "Coordinated Universal Time" \
+        "Asia/Tehran" "Iran" \
+        "Europe/London" "United Kingdom" \
+        "Europe/Berlin" "Germany" \
+        "Europe/Paris" "France" \
+        "Europe/Madrid" "Spain" \
+        "Europe/Rome" "Italy" \
+        "Europe/Moscow" "Russia" \
+        "Europe/Istanbul" "Turkey" \
+        "America/New_York" "US Eastern" \
+        "America/Chicago" "US Central" \
+        "America/Denver" "US Mountain" \
+        "America/Los_Angeles" "US Pacific" \
+        "Asia/Tokyo" "Japan" \
+        "Australia/Sydney" "Australia" 3>&1 1>&2 2>&3) ||
+        cancel_install "time zone"
+    TIMEZONE_VALUE=$choice
+    log "time zone set to $TIMEZONE_VALUE"
+}
+
 ask_hostname() {
     local value
     while :; do
@@ -614,23 +694,78 @@ Use letters, digits and '-', starting and ending with a letter or digit."
     log "hostname set to $HOSTNAME_VALUE"
 }
 
+ask_domain() {
+    local value
+    while :; do
+        value=$(inputbox "Domain name" \
+            "Enter the domain name (leave blank if this system is not in a domain):" "") ||
+            cancel_install "domain name"
+        value=${value#.}
+        value=${value%.}
+        if [ -z "$value" ]; then
+            DOMAIN_VALUE=""
+            break
+        fi
+        if [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$ ]]; then
+            DOMAIN_VALUE=$value
+            break
+        fi
+        msg "Invalid domain" "$value is not a valid domain name.
+Use letters, digits, '-' and '.', with each label starting and ending with a letter or digit."
+    done
+    log "domain set to ${DOMAIN_VALUE:-none}"
+}
+
 apply_hostname() {
     printf '%s\n' "$HOSTNAME_VALUE" > "$TARGET/etc/hostname"
     {
         printf '127.0.0.1\tlocalhost\n'
-        printf '127.0.1.1\t%s\n' "$HOSTNAME_VALUE"
+        if [ -n "$DOMAIN_VALUE" ]; then
+            printf '127.0.1.1\t%s.%s %s\n' \
+                "$HOSTNAME_VALUE" "$DOMAIN_VALUE" "$HOSTNAME_VALUE"
+        else
+            printf '127.0.1.1\t%s\n' "$HOSTNAME_VALUE"
+        fi
         printf '::1\t\tlocalhost ip6-localhost ip6-loopback\n'
     } > "$TARGET/etc/hosts"
-    log "set the target hostname to $HOSTNAME_VALUE"
+    log "set the target hostname to $HOSTNAME_VALUE${DOMAIN_VALUE:+.$DOMAIN_VALUE}"
+}
+
+apply_locale() {
+    {
+        printf 'LANG=%s\n' "$LANGUAGE_VALUE"
+        printf 'LANGUAGE=en_US:en\n'
+        printf 'LC_ALL=%s\n' "$LANGUAGE_VALUE"
+    } > "$TARGET/etc/default/locale"
+    log "set the target locale to $LANGUAGE_VALUE"
+}
+
+apply_keyboard() {
+    cat > "$TARGET/etc/default/keyboard" <<EOF
+XKBMODEL="pc105"
+XKBLAYOUT="$KEYBOARD_LAYOUT"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+    log "set the target keyboard layout to $KEYBOARD_LAYOUT"
+}
+
+apply_timezone() {
+    if [ ! -e "$TARGET/usr/share/zoneinfo/$TIMEZONE_VALUE" ]; then
+        log "warning: $TIMEZONE_VALUE is missing from the target; using UTC"
+        TIMEZONE_VALUE=UTC
+    fi
+    ln -sfn "/usr/share/zoneinfo/$TIMEZONE_VALUE" "$TARGET/etc/localtime"
+    printf '%s\n' "$TIMEZONE_VALUE" > "$TARGET/etc/timezone"
+    log "set the target time zone to $TIMEZONE_VALUE"
 }
 
 password_ok() {
     local pw=$1 user=$2
-    # Kali's installer deliberately does not block on password "classes".
-    # Enforce only the rules that matter for a usable account: a reasonable
-    # length, no blank password, and no password containing the username.
-    # The initial password is written with chpasswd -e below, so a strict PAM
-    # dictionary check can never trap the user in a rejection loop.
+    # Only the rules that matter: a reasonable length, no blank password, no
+    # password containing the username. chpasswd -e writes the hash directly,
+    # so a stricter PAM check in the target cannot reject it later.
     [ "${#pw}" -ge 8 ] || return 1
     [ "${#pw}" -le 128 ] || return 1
     [ -n "${pw//[[:space:]]/}" ] || return 1
@@ -670,6 +805,18 @@ Use lowercase letters, digits, '-' and '_', starting with a letter."
     done
     INSTALL_USER=$username
     while :; do
+        fullname=$(inputbox "User account" \
+            "Enter the full name for $username:" "Eagle OS User") ||
+            cancel_install "user full name"
+        if [[ "$fullname" == *:* ]]; then
+            msg "Invalid name" "The full name must not contain a colon."
+            continue
+        fi
+        [ -n "$fullname" ] || fullname="Eagle OS User"
+        USER_FULLNAME=$fullname
+        break
+    done
+    while :; do
         password=$(passwordbox "User password" \
             "Enter the password for $username (at least 8 characters; a longer mix of letters, digits and symbols is safer).") ||
             cancel_install "user password"
@@ -695,12 +842,9 @@ create_user() {
     if [ -z "$INSTALL_USER" ] || [ -z "$USER_PASSWORD" ]; then
         fail "The user account details were not collected."
     fi
-    # The copied live filesystem contains the account live-config created at
-    # boot, and its session is still running (visible through the bind-mounted
-    # /proc).  userdel refuses to remove an account with running processes
-    # unless -f is used, so a plain userdel fails and the later useradd aborts
-    # after the disk has been erased.  Only ever touch the live user account,
-    # never a system account, and never hide a real failure.
+    # The copied filesystem still contains the account live-config created at
+    # boot, with processes visible through the bind-mounted /proc, so userdel
+    # needs -f. Only ever touch that regular user account, never a system one.
     live_uid=$(chroot "$TARGET" id -u "$LIVE_USER" 2>/dev/null || true)
     if [ -n "$live_uid" ]; then
         if [ "$LIVE_USER" = "root" ] || [ "$live_uid" -lt 1000 ]; then
@@ -726,14 +870,12 @@ create_user() {
     if [ -n "$group_list" ]; then
         group_args=(-G "$group_list")
     fi
-    if ! chroot "$TARGET" useradd -m -s /bin/bash "${group_args[@]}" \
-        "$INSTALL_USER" >> "$LOG_FILE" 2>&1; then
+    if ! chroot "$TARGET" useradd -m -s /bin/bash -c "$USER_FULLNAME" \
+        "${group_args[@]}" "$INSTALL_USER" >> "$LOG_FILE" 2>&1; then
         fail "Could not create the user $INSTALL_USER."
     fi
-    # Set the initial password as a pre-hashed value.  chpasswd -e writes it
-    # directly to /etc/shadow and does not run pam_pwquality, so a dictionary
-    # or policy check in the target can never reject a password the installer
-    # already accepted (the old chpasswd path could loop forever here).
+    # Write the password pre-hashed: chpasswd -e skips pam_pwquality, so a
+    # policy check in the target cannot reject what the installer accepted.
     password_hash=$(printf '%s' "$USER_PASSWORD" |
         openssl passwd -6 -salt "$(openssl rand -hex 8)" -stdin) ||
         fail "Could not hash the password for $INSTALL_USER."
@@ -752,10 +894,9 @@ configure_grub_defaults() {
         cmdline=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/p' \
             "$TARGET/etc/default/grub" | head -n 1)
     fi
-    # Keep the image's own arguments but drop live-session options: they are
-    # meaningless once installed and some of them confuse the boot.  Filter
-    # token by token: a regex with adjacent matches skips tokens next to one
-    # it already removed.
+    # Keep the image's own arguments but drop the live-boot options, which are
+    # meaningless once installed. Filter token by token: a regex with adjacent
+    # matches skips neighbours of a removed token.
     local -a tokens=() kept=()
     local token
     read -r -a tokens <<< "$cmdline" || true
@@ -769,14 +910,13 @@ configure_grub_defaults() {
     done
     cmdline="${kept[*]}"
     [ -n "$cmdline" ] || cmdline="quiet"
-    # Carry nomodeset from a safe-graphics live boot, otherwise the installed
-    # system can come back with the same black screen the user worked around.
+    # Carry nomodeset if it was added to the boot entry, otherwise the
+    # installed system can come back with the same black-screen problem.
     if grep -qw nomodeset /proc/cmdline &&
         [[ " $cmdline " != *" nomodeset "* ]]; then
         cmdline="${cmdline:+$cmdline }nomodeset"
     fi
-    # The live menu uses "quiet splash"; ensure the installed system keeps the
-    # branded Plymouth splash even if the base image only set "quiet".
+    # Keep the Plymouth splash even if the base image only set "quiet".
     if [[ " $cmdline " != *" splash "* ]]; then
         cmdline="${cmdline:+$cmdline }splash"
     fi
@@ -807,14 +947,12 @@ install_bootloader() {
     local partnum=""
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
-        # Partition mode asks for this confirmation before anything is
-        # formatted; whole-disk mode creates a fresh ESP.  Never prompt after
-        # the user's disk has already been overwritten.
+        # The confirmation already happened before anything was formatted or
+        # overwritten; never prompt again here.
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
             --bootloader-id=eagle-os --removable
         # The removable loader covers firmware that only follows the fallback
-        # path.  Also add a normal NVRAM entry when the firmware allows it,
-        # so firmware that prefers its boot order still offers Eagle OS.
+        # path; add an NVRAM entry too when the firmware allows it.
         partnum=$(lsblk -no PARTN "$ESP_PART" 2>/dev/null | head -n 1 | tr -d ' ')
         if [[ "$partnum" =~ ^[0-9]+$ ]] &&
             chroot "$TARGET" sh -c 'command -v efibootmgr >/dev/null 2>&1'; then
@@ -828,8 +966,8 @@ install_bootloader() {
 }
 
 install_policy_rc_d() {
-    # Package maintainer scripts must not talk to the running live system's
-    # systemd through the bind-mounted /run during the chroot cleanup.
+    # Package maintainer scripts must not reach the medium's systemd through
+    # the bind-mounted /run.
     cat > "$TARGET/usr/sbin/policy-rc.d" <<'EOF'
 #!/bin/sh
 exit 101
@@ -844,20 +982,18 @@ remove_policy_rc_d() {
 }
 
 sanitize_live_artifacts() {
-    # Files that live-config or the live session create at runtime must not
-    # survive on the installed system: passwordless sudo, autologin, live
-    # state, the installer launchers and the live machine-id.
+    # Things live-config creates at boot must not survive on the installed
+    # system: sudo rules, autologin, live state, launchers, machine-id.
     rm -f "$TARGET/etc/sudoers.d/live" "$TARGET/etc/sudoers.d/eagle-live"
     rm -rf "$TARGET/var/lib/live" "$TARGET/etc/live" "$TARGET/lib/live" \
         "$TARGET/usr/lib/live"
-    # Leave an empty machine-id; systemd generates a fresh one on the first
-    # real boot.  Running systemd-machine-id-setup here would copy the live
-    # session's /run/machine-id through the bind-mounted /run.
+    # Leave an empty machine-id: systemd fills it on first boot, and running
+    # systemd-machine-id-setup here would copy the medium's /run/machine-id.
     rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id"
     : > "$TARGET/etc/machine-id"
     chmod 0444 "$TARGET/etc/machine-id"
-    # Keep the D-Bus copy in sync instead of letting dbus generate a second,
-    # divergent id on first boot.
+    # Keep the D-Bus copy in sync so dbus cannot generate a second, divergent
+    # id on first boot.
     mkdir -p "$TARGET/var/lib/dbus"
     ln -sfn ../../../etc/machine-id "$TARGET/var/lib/dbus/machine-id"
 
@@ -874,23 +1010,20 @@ sanitize_live_artifacts() {
     rm -f "$TARGET/etc/systemd/system/eagle-live-info.service"
     rm -f "$TARGET/etc/systemd/system/multi-user.target.wants/eagle-live-info.service"
 
-    # live-config also writes console-getty autologin drop-ins and shell
-    # profile snippets.  Remove them explicitly rather than relying only on
-    # the package purge below.
+    # live-config also writes autologin drop-ins and profile snippets; remove
+    # them here instead of relying only on the package purge below.
     find "$TARGET/etc/systemd/system" -type f -name '*autologin*' \
         -delete 2>/dev/null || true
     rm -f "$TARGET"/etc/profile.d/zz-live-config_*.sh 2>/dev/null || true
 
-    # Remove any autologin keys written by live-config, whether they are in
-    # the main LightDM file or in a drop-in.
+    # Comment out autologin keys wherever live-config wrote them.
     if [ -d "$TARGET/etc/lightdm" ]; then
         grep -rlZ 'autologin' "$TARGET/etc/lightdm" 2>/dev/null |
             xargs -0 -r sed -i -E 's/^[[:space:]]*autologin/#autologin/' || true
         log "disabled live autologin in /etc/lightdm"
     fi
 
-    # Kali is only a build-time source for Metasploit and PowerShell; the
-    # installed system stays on Debian.
+    # Kali is a build-time source only; the installed system stays on Debian.
     rm -f "$TARGET"/etc/apt/sources.list.d/kali*
     rm -f "$TARGET"/etc/apt/preferences.d/kali*
     rm -f "$TARGET"/etc/apt/trusted.gpg.d/kali*
@@ -955,6 +1088,9 @@ regenerate_initramfs() {
 finalize_target() {
     install_policy_rc_d
     sanitize_live_artifacts
+    apply_locale
+    apply_keyboard
+    apply_timezone
     apply_hostname
     # Remove the installer launcher before the user is created, so that
     # useradd -m does not copy it into the new home directory.
@@ -965,33 +1101,58 @@ finalize_target() {
     purge_live_packages
     regenerate_initramfs
     install_bootloader
-    # --root=/ keeps this an offline operation and never contacts the live
-    # system's systemd through the shared D-Bus socket.
+    # --root=/ keeps this offline: never touch the medium's systemd over the
+    # shared D-Bus socket.
     run_target_optional systemctl --root=/ enable NetworkManager
     remove_policy_rc_d
     log "target configuration finished"
 }
 
 finish() {
-    local reboot_now=0
-    # Keep a copy of the log on the installed system for recovery, as the
-    # documentation promises.
+    # Keep a copy of the log on the installed system for recovery.
     if mountpoint -q "$TARGET"; then
         install -D -m 0640 "$LOG_FILE" "$TARGET/var/log/eagle-installer.log" \
             2>/dev/null || true
     fi
     sync
-    if yesno "Finished" "The installation is complete.
+    whiptail --title "Installation complete" --msgbox \
+        "Eagle OS is installed.
 
-Reboot now?"; then
-        reboot_now=1
-    fi
+Remove the USB stick, then press Enter to reboot." 14 70 || true
     unmount_target
     trap - EXIT
-    if [ "$reboot_now" -eq 1 ]; then
-        reboot
-    fi
+    sync
+    reboot
     exit 0
+}
+
+show_summary() {
+    local mode=$1 mode_text boot_text
+    case "$mode" in
+        erase) mode_text="Whole disk ($DISK)" ;;
+        partition) mode_text="Existing partition ($ROOT_PART)" ;;
+        *) mode_text=$mode ;;
+    esac
+    if [ "$USE_UEFI" -eq 1 ]; then
+        boot_text="UEFI"
+    else
+        boot_text="BIOS"
+    fi
+    yesno "Installation summary" "Eagle OS will be installed with these settings:
+
+Language: English (United States)
+Keyboard: $KEYBOARD_LAYOUT
+Time zone: $TIMEZONE_VALUE
+Hostname: $HOSTNAME_VALUE
+Domain: ${DOMAIN_VALUE:-(none)}
+User: $INSTALL_USER ($USER_FULLNAME)
+Root login: locked (use sudo)
+Disk: $DISK
+Mode: $mode_text
+Filesystem: $ROOT_FS
+Boot: $boot_text
+
+Start the installation?" 22 76
 }
 
 select_disk() {
@@ -1005,10 +1166,9 @@ select_disk() {
         live_source=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null |
             head -n 1 || true)
         if [ -n "$live_source" ]; then
-            # A loop-backed live medium (Ventoy, or an ISO file on a
-            # partition) has no PKNAME of its own; resolve the loop device to
-            # the disk that holds its backing file so erase mode cannot wipe
-            # the live medium.
+            # A loop-backed medium (Ventoy, or an ISO file on a partition) has
+            # no PKNAME; resolve the loop device to the disk holding its
+            # backing file so erase mode cannot wipe the medium.
             guard=0
             while [[ "$live_source" == /dev/loop* ]] && [ "$guard" -lt 8 ]; do
                 guard=$((guard + 1))
@@ -1044,31 +1204,37 @@ main() {
     whiptail --title "Eagle OS installer" --msgbox \
         "Welcome to the Eagle OS installer.
 
-The first step creates your user account and hostname. Then you will choose
-the disk that receives the live system.
+This USB stick installs Eagle OS to a disk. There is no live session.
 
-This tool is destructive: every question is a chance to stop. Read them.
+The installer asks for the language, keyboard, time zone, hostname and your
+user account first, then it asks for the target disk. Nothing is written
+until the final confirmation. Read every question carefully.
 " 22 78 || true
 
-    # Account details come first, like Kali: identity before disk questions.
-    ask_user
+    # Ask the harmless questions first; the destructive disk ones come last.
+    ask_language
+    ask_keyboard
+    ask_timezone
     ask_hostname
+    ask_domain
+    ask_user
 
     if ! yesno "Before you continue" "Back up your data first.
 
 Continue?"; then
-        exit 0
+        cancel_install "backup confirmation"
     fi
 
-    select_disk || exit 0
+    select_disk || cancel_install "disk selection"
 
     mode=$(whiptail --title "Installation mode" --menu \
-        "How should the disk be used?" 18 78 4 \
-        "erase" "Erase the whole disk and install Eagle OS" \
-        "partition" "Use an existing partition as /" 3>&1 1>&2 2>&3) || exit 0
+        "How should the disk be used?" 20 78 4 \
+        "erase" "Guided - use the entire disk" \
+        "partition" "Manual - use an existing partition" 3>&1 1>&2 2>&3) ||
+        cancel_install "installation mode"
 
     if [ "$mode" = "partition" ]; then
-        ROOT_PART=$(partition_menu "$DISK") || exit 0
+        ROOT_PART=$(partition_menu "$DISK") || cancel_install "root partition"
         typed=$(lsblk -no TYPE "$ROOT_PART" | head -n 1)
         if [ "$typed" != "part" ]; then
             fail "$ROOT_PART is not a partition."
@@ -1105,7 +1271,7 @@ This machine booted in UEFI mode, so this is the recommended choice." || rc=$?
                     while ! choose_existing_esp; do
                         if ! yesno "EFI partition" \
                             "Try again with another EFI system partition?"; then
-                            exit 0
+                            cancel_install "EFI system partition"
                         fi
                     done
                     # This ESP is preserved, so explain the fallback loader
@@ -1114,7 +1280,7 @@ This machine booted in UEFI mode, so this is the recommended choice." || rc=$?
 EFI/BOOT/BOOTX64.EFI on $ESP_PART.  An existing loader with that
 name will be replaced, which can affect another operating system.
 Continue?"; then
-                        exit 0
+                        cancel_install "boot loader confirmation"
                     fi
                 fi
                 ;;
@@ -1122,23 +1288,25 @@ Continue?"; then
                 USE_UEFI=0
                 if ! yesno "Warning" "A BIOS boot installation may not start on a UEFI-only machine.
 Install for BIOS boot anyway?"; then
-                    exit 0
+                    cancel_install "boot mode"
                 fi
                 ;;
             *)
-                exit 0
+                cancel_install "boot mode"
                 ;;
         esac
     fi
 
-    ROOT_FS=$(choose_fs) || exit 0
+    ROOT_FS=$(choose_fs) || cancel_install "filesystem"
+
+    show_summary "$mode" || cancel_install "installation summary"
 
     if [ "$mode" = "erase" ]; then
-        confirm_erase || exit 0
+        confirm_erase || cancel_install "erase confirmation"
         partition_disk
     else
         if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
-            exit 0
+            cancel_install "partition confirmation"
         fi
         check_bios_boot_partition
     fi

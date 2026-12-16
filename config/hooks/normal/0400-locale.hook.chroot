@@ -5,7 +5,7 @@ set -e
 
 log() { printf '[0400-locale] %s\n' "$*"; }
 
-# Generate en_US.UTF-8 so the live session and Xfce have a working locale.
+# Generate en_US.UTF-8 so the installer and Xfce have a working locale.
 if [ -f /etc/locale.gen ]; then
     sed -i 's/^# *en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
     if command -v locale-gen >/dev/null 2>&1; then
@@ -17,7 +17,6 @@ if command -v update-locale >/dev/null 2>&1; then
     update-locale LANG=en_US.UTF-8 LANGUAGE=en_US:en || true
 fi
 
-# UTC timezone and US keyboard.
 if [ -e /usr/share/zoneinfo/UTC ]; then
     ln -sf /usr/share/zoneinfo/UTC /etc/localtime || true
 fi
