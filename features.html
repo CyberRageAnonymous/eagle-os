@@ -70,11 +70,12 @@
         <h2>The installer is the whole first act.</h2>
         <p>Eagle OS does not boot a live desktop. The filesystem on the USB stick exists only to run the text installer, so there is no &ldquo;try before you install&rdquo; session, no live login, and no fallback desktop if you change your mind.</p>
         <ul class="checklist">
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span><strong>Install Eagle OS</strong> is the default entry on BIOS and UEFI, with a visible 30-second timeout.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span><strong>Install Eagle OS</strong> is the default entry on BIOS and UEFI, with a visible 30-second timeout. Both menus also offer <strong>Boot installed Eagle OS</strong> entries; UEFI makes that the default once an installation is detected.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The live account is locked and LightDM is disabled on the boot medium.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>There are no live-session, &ldquo;Try Eagle OS&rdquo;, or safe-graphics entries. Utilities have their own submenu.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The installer shows whether it detected a virtual machine or physical hardware, plus the boot medium and disk identity.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The installer removes live-only artifacts from the installed system: live account, autologin, live sudo rule, installer services and machine-id.</span></li>
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Cancelling before changes shows &ldquo;Installation cancelled&rdquo; and reboots; failures show the log path and ask you to retry.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Cancelling before changes shows &ldquo;Installation cancelled&rdquo; and powers off; failures show the log path, unmount the target, and power off.</span></li>
         </ul>
       </div>
       <div class="panel-card" data-reveal>
@@ -85,6 +86,7 @@
           <pre><span class="b">EAGLE OS 1.0  /  BOOT MENU</span>
 
   Install Eagle OS   <span class="g">&lt;- default</span>
+  Boot installed Eagle OS
   Utilities &gt;
 
 <span class="c">The installer starts automatically
@@ -257,23 +259,25 @@ ss -ltnp | grep :22</pre>
     <div class="section-head" data-reveal>
       <p class="section-kicker">Boot &amp; kernel</p>
       <h2>One ISO. Both firmware modes.</h2>
-      <p>A single hybrid image boots on BIOS (isolinux) and UEFI (GRUB). The first boot screen stays visible for 30 seconds with <strong>Install Eagle OS</strong> as the default on both. There are no live-session or safe-graphics entries.</p>
+      <p>A single hybrid image boots on BIOS (isolinux) and UEFI (GRUB). The first boot screen stays visible for 30 seconds with <strong>Install Eagle OS</strong> as the default on a fresh boot. Both menus also offer <strong>Boot installed Eagle OS</strong> entries, and UEFI defaults to it once an installation is detected. There are no live-session or safe-graphics entries.</p>
     </div>
     <div class="tool-category-grid">
       <article class="tool-category" data-reveal>
         <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg> BIOS (isolinux)</h3>
-        <p>Legacy firmware gets the same installer and a small utilities submenu.</p>
+        <p>Legacy firmware gets the same installer, installed-system entries, and a small utilities submenu.</p>
         <ul class="tool-chips">
           <li class="chip gui">Install Eagle OS (default)</li>
+          <li class="chip">Boot installed Eagle OS (first hard disk)</li>
+          <li class="chip">Boot installed Eagle OS (next BIOS boot device)</li>
           <li class="chip">Utilities &gt; Hardware Detection Tool</li>
-          <li class="chip">Utilities &gt; Boot from the first hard disk</li>
         </ul>
       </article>
       <article class="tool-category" data-reveal>
         <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-17v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg> UEFI (GRUB)</h3>
-        <p>UEFI firmware gets the same installer, plus firmware and integrity utilities.</p>
+        <p>UEFI firmware gets the same installer, a marker-aware installed-system entry, plus firmware and integrity utilities.</p>
         <ul class="tool-chips">
-          <li class="chip gui">Install Eagle OS (default)</li>
+          <li class="chip gui">Install Eagle OS (fresh boot default)</li>
+          <li class="chip">Boot installed Eagle OS (default when installed)</li>
           <li class="chip">Utilities &gt; UEFI Firmware Settings</li>
           <li class="chip">Utilities &gt; Verify integrity of the boot medium</li>
         </ul>
@@ -354,7 +358,7 @@ ss -ltnp | grep :22</pre>
           <tr><td>Desktop</td><td>XFCE, English; Firefox ESR, Thunar, Mousepad, Galculator, QTerminal, PowerShell 7</td></tr>
           <tr><td>Kernel</td><td><code>6.12.121-eagle</code>, custom unsigned build</td></tr>
           <tr><td>Installer</td><td>Guided text (whiptail) installer; install-only, no live desktop</td></tr>
-          <tr><td>Boot</td><td>Hybrid BIOS/UEFI ISO; 30-second visible menu; Install Eagle OS default; Utilities submenu</td></tr>
+          <tr><td>Boot</td><td>Hybrid BIOS/UEFI ISO; 30-second visible menu; Install Eagle OS default (fresh boot); Boot installed Eagle OS entries (UEFI default when installed); Utilities submenu</td></tr>
           <tr><td>Secure Boot</td><td>Not supported; disable it in firmware</td></tr>
           <tr><td>Memory</td><td>2 GB usable, 4 GB recommended; zram, earlyoom, TLP, small volatile journal</td></tr>
           <tr><td>Filesystems</td><td><code>ext4</code> or <code>btrfs</code>; Guided whole-disk or Manual existing-partition install</td></tr>

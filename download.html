@@ -216,13 +216,13 @@
       <div data-reveal>
         <div class="section-head">
           <p class="section-kicker">Installation</p>
-          <h2>Install, reboot, sign in.</h2>
-          <p>Insert the stick, disable Secure Boot, and boot the USB entry matching your firmware mode. The first boot screen stays visible for 30 seconds and defaults to <strong>Install Eagle OS</strong>.</p>
+          <h2>Install, detach, sign in.</h2>
+          <p>Insert the stick or attach the ISO to a VM, disable Secure Boot, and boot the USB or optical entry matching your firmware mode. The first boot screen stays visible for 30 seconds and defaults to <strong>Install Eagle OS</strong> on a fresh boot.</p>
         </div>
         <ol class="timeline">
           <li>
             <span class="timeline-num">01</span>
-            <div><h3>Boot the installer</h3><p>Select the UEFI or BIOS USB entry. Press Enter on <strong>Install Eagle OS</strong>, or do nothing and the installer starts after 30 seconds. Utilities live in their own submenu.</p></div>
+            <div><h3>Boot the installer</h3><p>Select the UEFI or BIOS USB (or VM optical) entry. Press Enter on <strong>Install Eagle OS</strong>, or do nothing and the installer starts after 30 seconds. Utilities live in their own submenu. The welcome screen shows whether the installer detected a virtual machine or physical hardware.</p></div>
           </li>
           <li>
             <span class="timeline-num">02</span>
@@ -230,14 +230,14 @@
           </li>
           <li>
             <span class="timeline-num">03</span>
-            <div><h3>Pick the target</h3><p>Back up first. Choose <strong>Guided - use the entire disk</strong> (type the device path to confirm the erase) or <strong>Manual - use an existing partition</strong>. Handle the UEFI ESP if asked, choose <code>ext4</code> or <code>btrfs</code>, and review the summary before anything is written.</p></div>
+            <div><h3>Pick the target</h3><p>Back up first. The disk screen shows the detected environment and each disk's size and model; a VM lists only disks attached to it. Choose <strong>Guided - use the entire disk</strong> (type the device path to confirm the erase) or <strong>Manual - use an existing partition</strong>. Handle the UEFI ESP if asked, choose <code>ext4</code> or <code>btrfs</code>, and review the summary before anything is written. An existing Eagle OS installation triggers a warning first.</p></div>
           </li>
           <li>
             <span class="timeline-num">04</span>
-            <div><h3>Finish and reboot</h3><p>When installation completes, remove the USB stick when asked and press Enter to reboot. Sign in at LightDM with the password you chose &mdash; there is no autologin.</p></div>
+            <div><h3>Finish and power off</h3><p>When installation completes, choose <strong>Power off</strong> (the default), detach the USB stick or virtual ISO, then start the machine again. In a VM, remove the ISO from the optical drive and keep the hard disk ahead of it in the boot order. If the installer menu appears anyway, choose <strong>Boot installed Eagle OS</strong> &mdash; UEFI selects it automatically once an installation is detected. Sign in at LightDM with the password you chose; there is no autologin.</p></div>
           </li>
         </ol>
-        <p class="release-note">Cancelling before changes are written shows &ldquo;Installation cancelled&rdquo; and reboots. A failed installation is logged at <code>/var/log/eagle-installer.log</code> and asks you to reboot and retry.</p>
+        <p class="release-note">Cancelling before changes are written shows &ldquo;Installation cancelled&rdquo; and powers the machine off. A failed installation logs to <code>/var/log/eagle-installer.log</code>, unmounts the target, and powers the machine off so it cannot loop back into the installer. Start the machine again to retry.</p>
       </div>
       <aside class="side-card" data-reveal>
         <h3>After installation</h3>
@@ -290,6 +290,10 @@
 <details class="faq-item">
   <summary>Can I use Ventoy?</summary>
   <div class="faq-body"><p>Ventoy is not the tested writing method for Eagle OS. Boot times, firmware compatibility and installer device detection can differ from a direct DD write. For installation, use balenaEtcher, Rufus in DD mode, or <code>dd</code>.</p></div>
+</details>
+<details class="faq-item">
+  <summary>I installed in a VM and it booted the installer menu again. What now?</summary>
+  <div class="faq-body"><p>The VM is still booting the ISO ahead of its hard disk. Power the VM off, detach the ISO from the virtual optical drive (VirtualBox: Settings &gt; Storage; VMware: VM &gt; Settings &gt; CD/DVD; QEMU / virt-manager: Disconnect or <code>virsh change-media</code>; Hyper-V: Media &gt; DVD Drive &gt; Eject), move the hard disk above the CD/DVD in the VM boot order, and start it again. The installer writes an <code>/etc/eagle-os/installed</code> marker on the target after installing GRUB: the UEFI menu then defaults to <strong>Boot installed Eagle OS</strong>, and BIOS offers <strong>Boot installed Eagle OS (first hard disk)</strong> and <strong>Boot installed Eagle OS (next BIOS boot device)</strong>. If the installer starts and says &ldquo;Eagle OS is already installed&rdquo;, do not continue &mdash; power off, detach the ISO, and start the VM again.</p></div>
 </details>
 <details class="faq-item">
   <summary>The screen is black after the boot menu. What now?</summary>

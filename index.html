@@ -154,7 +154,7 @@ apparmor module is loaded.</pre>
       <article class="card span-6" data-reveal>
         <span class="card-icon"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg></span>
         <h3>One ISO. Both firmware modes.</h3>
-        <p>A hybrid BIOS/UEFI image with a 30-second visible boot menu. <strong>Install Eagle OS</strong> is the default on both; utilities live in their own submenu. No live or safe-graphics entries.</p>
+        <p>A hybrid BIOS/UEFI image with a 30-second visible boot menu. <strong>Install Eagle OS</strong> is the default on a fresh boot; once installed, both menus offer <strong>Boot installed Eagle OS</strong> (the UEFI default when an installation is detected). Utilities live in their own submenu. No live or safe-graphics entries.</p>
         <a class="card-link" href="features.html#boot">Inspect the boot flow<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
       </article>
     </div>
@@ -362,19 +362,19 @@ root L  <span class="dim"># locked</span>
           </li>
           <li>
             <span class="timeline-num">02</span>
-            <div><h3>Boot the installer</h3><p>Disable Secure Boot, pick the UEFI or BIOS USB entry, and leave the 30-second menu alone &mdash; <strong>Install Eagle OS</strong> is the default. Utilities are optional.</p></div>
+            <div><h3>Boot the installer</h3><p>Disable Secure Boot, pick the UEFI or BIOS USB entry, and leave the 30-second menu alone &mdash; <strong>Install Eagle OS</strong> is the default. The installer tells you whether it detected a virtual machine or physical hardware. Utilities are optional.</p></div>
           </li>
           <li>
             <span class="timeline-num">03</span>
-            <div><h3>Make your choices</h3><p>Language (English), keyboard layout, time zone, hostname and domain, then your user account. Passwords are 8&ndash;128 characters and cannot contain the username.</p></div>
+            <div><h3>Make your choices</h3><p>Language (English), keyboard layout, time zone, hostname and domain, then your user account. Passwords are 8&ndash;128 characters and cannot contain the username. If an Eagle OS installation already exists, the installer warns before touching it.</p></div>
           </li>
           <li>
             <span class="timeline-num">04</span>
-            <div><h3>Choose the target</h3><p>Back up first. Guided mode erases the whole disk and asks you to type the device path; Manual mode uses an existing partition. Pick <code>ext4</code> or <code>btrfs</code> and review the summary.</p></div>
+            <div><h3>Choose the target</h3><p>Back up first. The disk screen shows the detected environment and each disk's identity; a VM lists only disks attached to it. Guided mode erases the whole disk and asks you to type the device path; Manual mode uses an existing partition. Pick <code>ext4</code> or <code>btrfs</code> and review the summary.</p></div>
           </li>
           <li>
             <span class="timeline-num">05</span>
-            <div><h3>Install and reboot</h3><p>The installer writes the system and removes live-only artifacts. Remove the USB stick when prompted, then press Enter to reboot.</p></div>
+            <div><h3>Finish and power off</h3><p>The completion screen offers <strong>Power off</strong> (recommended), <strong>Reboot now</strong>, and <strong>Show boot instructions</strong>. Detach the USB stick or virtual ISO, then start the machine again &mdash; if the installer menu reappears, choose <strong>Boot installed Eagle OS</strong>.</p></div>
           </li>
           <li>
             <span class="timeline-num">06</span>
@@ -387,12 +387,13 @@ root L  <span class="dim"># locked</span>
         <pre class="boot-screen"><span class="title">EAGLE OS 1.0  /  BOOT MENU</span>
 
 <span class="selected">  Install Eagle OS  </span>  <span class="dim">(default)</span>
+   Boot installed Eagle OS
    Utilities &gt;
 
 <span class="dim">Press Enter to install now.
 The installer starts automatically
 in 30 seconds.</span></pre>
-        <div class="boot-card-foot">Illustrative screen. The real menu is themed, stays visible for 30 seconds, and differs slightly between BIOS and UEFI utilities.</div>
+        <div class="boot-card-foot">Illustrative screen. The real menu is themed, stays visible for 30 seconds, and differs slightly between BIOS and UEFI. When an installation is detected, UEFI defaults to <strong>Boot installed Eagle OS</strong> after the timeout.</div>
       </aside>
     </div>
   </div>
