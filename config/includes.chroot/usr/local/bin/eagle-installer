@@ -184,7 +184,7 @@ detect_environment() {
     else
         ENV_DETAIL=""
     fi
-    log "environment: $ENV_LABEL${ENV_DETAIL:+ ($ENV_DETAIL)}"
+    log "environment: $ENV_LABEL${ENV_DETAIL:+ (model: $ENV_DETAIL)}"
 }
 
 # /run/live/medium is the ISO or USB filesystem. The device tells the finish
@@ -1569,7 +1569,8 @@ the disk you select, and all data on that disk will be destroyed."
     whiptail --title "Eagle OS installer" --msgbox \
 "Welcome to the Eagle OS installer.
 
-Detected environment: $ENV_LABEL${ENV_DETAIL:+ ($ENV_DETAIL)}
+Detected environment: $ENV_LABEL
+Machine model: ${ENV_DETAIL:-unknown}
 Boot medium: $MEDIUM_KIND
 
 $env_text
