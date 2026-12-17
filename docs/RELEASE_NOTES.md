@@ -49,20 +49,30 @@ RAM (4 GB recommended).
   Zenmap, Gufw, ClamTK, Metasploit) start directly.
 - **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus are install-only
   and stay visible for 30 seconds: **Install Eagle OS** is the default
-  entry, and **Utilities** holds the Hardware Detection Tool and
-  boot-from-first-hard-disk (BIOS), or UEFI Firmware Settings and medium
-  verification (UEFI). There is no live-session or safe-graphics entry.
+  on a fresh boot, and both menus offer **Boot installed Eagle OS**
+  entries (first hard disk / next BIOS boot device on BIOS; a GRUB
+  marker search that also becomes the default once an installation is
+  detected on UEFI). **Utilities** holds the Hardware Detection Tool
+  (BIOS), or UEFI Firmware Settings and medium verification (UEFI).
+  There is no live-session or safe-graphics entry.
 - **Installer.** A guided terminal installer (`eagle-installer`) that runs
   on tty1 before any display manager, asking first for language (English),
   keyboard layout, time zone, hostname/domain and your user account, then
-  for the target disk - the same order as Kali. It supports whole-disk
+  for the target disk - the same order as Kali. It detects whether it is
+  running in a virtual machine or on physical hardware, shows that along
+  with the boot medium and target disk identity, and warns before
+  overwriting an existing Eagle OS installation. It supports whole-disk
   erase or an existing partition as `/`, for either UEFI or BIOS boot. It
   refuses to install onto the disk holding the boot medium, requires backup
   confirmation and (in erase mode) typing the exact device path, writes
-  `/etc/fstab` by UUID, installs GRUB, and removes the locked live account,
-  its defence-in-depth sudo rule and any autologin. The root password is
-  locked; the user you create is the only login. Cancelling reboots the
-  machine, because there is no live desktop to fall back to.
+  `/etc/fstab` by UUID, installs GRUB (with a removable UEFI fallback,
+  NVRAM entry and `BootOrder` promotion when firmware allows), writes an
+  `/etc/eagle-os/installed` marker on the target, and removes the locked
+  live account, its defence-in-depth sudo rule and any autologin. The root
+  password is locked; the user you create is the only login. The completion
+  screen offers **Power off (recommended)**, **Reboot now**, and per-VM
+  boot instructions. Cancelling or a failure powers the machine off,
+  because there is no live desktop to fall back to.
 - **Account safety.** The boot medium creates a live account only so
   live-config can run; it is locked immediately, LightDM is disabled on the
   medium, and there is no autologin. The installed system shows the LightDM
@@ -116,8 +126,12 @@ RAM (4 GB recommended).
    medium** first (the check reboots when it passes).
 5. The installer asks for language, keyboard layout, time zone,
    hostname/domain and your user account first, then the target disk.
-   There is no live session: the USB stick always installs to a disk, and
-   cancelling a question reboots the machine.
+   It shows whether it detected a virtual machine or physical hardware.
+   There is no live session: the USB stick always installs to a disk.
+   When installation finishes, detach the USB stick or virtual ISO and
+   start the machine again; on a VM, power off (the default) before
+   detaching the ISO. Cancelling a question or a failure powers the
+   machine off.
 
 Full walkthrough: [USAGE.md](USAGE.md).
 
@@ -143,8 +157,10 @@ check must pass before the stick is written.
   installed desktop, but 4 GB is recommended. The installer runs from the
   USB stick and copies the whole system to disk, so a slow stick makes a
   2 GB machine feel slower; use a good USB 3 stick. In virtual machines use
-  at least 2 GB RAM and 2 vCPUs; enable a USB tablet (absolute pointing)
-  device if the mouse seems stuck in the installed desktop.
+  at least 2 GB RAM and 2 vCPUs; power off after installation, detach the
+  ISO from the VM optical drive, and start the VM again. Enable a USB
+  tablet (absolute pointing) device if the mouse seems stuck in the
+  installed desktop.
 - **Install-only medium.** There is no live session and no persistence:
   the USB stick exists to install Eagle OS to a disk, and every change
   belongs on the installed system.

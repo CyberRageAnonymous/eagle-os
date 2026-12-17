@@ -31,12 +31,15 @@ medium always starts the text installer and never opens a live desktop.
    `config/bootloaders/isolinux/` and `config/bootloaders/grub-pc/`. Both
    bootloaders show an install-only menu with a 30-second timeout:
    **Install Eagle OS** is the default entry and boots with
-   `eagle.installer=1`, and a **Utilities** submenu holds HDT and
-   boot-from-first-hard-disk on isolinux, or UEFI Firmware Settings and
-   medium verification on GRUB. There is no live-session or
-   safe-graphics entry. The GRUB entry is implemented by
-   `config/hooks/normal/0800-menu.hook.binary`, which rewrites the generated
-   `grub.cfg` while preserving live-build's kernel command line.
+   `eagle.installer=1`; both also offer **Boot installed Eagle OS** entries
+   (first hard disk / next BIOS boot device via `localboot` on isolinux;
+   marker search and GRUB configfile on UEFI). A **Utilities** submenu holds
+   HDT on isolinux, or UEFI Firmware Settings and medium verification on
+   GRUB. There is no live-session or safe-graphics entry. The GRUB menu is
+   implemented by `config/hooks/normal/0800-menu.hook.binary`, which
+   rewrites the generated `grub.cfg` while preserving live-build's kernel
+   command line. When an installed system's `/etc/eagle-os/installed`
+   marker is found, GRUB flips its default to **Boot installed Eagle OS**.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh` (it includes `live-config.noautologin`).
@@ -54,14 +57,18 @@ medium always starts the text installer and never opens a live desktop.
    `ConditionPathExists=!/run/live/medium`) keeps the display manager
    stopped on the boot medium while it starts normally on the installed
    system.
-5. Plymouth draws the boot splash. Cancelling the installer reboots the
-   machine, because there is no live desktop to fall back to.
+5. Plymouth draws the boot splash. Cancelling the installer or a failed
+   installation powers the machine off, because there is no live desktop
+   to fall back to.
 
-The smoke test verifies the install-only path: `scripts/smoke-test.sh` boots
-the ISO in QEMU over serial and waits for `EAGLE-INSTALLER-READY`, which the
-installer writes to `/dev/console` and `/dev/ttyS0` at startup;
-`scripts/uefi-smoke-test.sh` does the same through OVMF. Manual VM testing
-covers the rest of the installer.
+The smoke tests verify the install-only boot path: `scripts/smoke-test.sh`
+boots the ISO in QEMU over serial and waits for `EAGLE-INSTALLER-READY`,
+which the installer writes to `/dev/console` and `/dev/ttyS0` at startup;
+`scripts/uefi-smoke-test.sh` does the same through OVMF.
+`scripts/test-boot-menu.sh` runs the GRUB menu hook against a synthetic
+`grub.cfg` (validated with `grub-script-check` when installed) and checks
+the isolinux entries. Manual VM testing covers the rest of the installer,
+including an installation and the post-install reboot.
 
 ## Source tree
 
@@ -286,8 +293,8 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   live-session files (the `eagle-live-info.service` enablement and the
   installer desktop entry), and enables `eagle-installer.service`. The service
   owns tty1 and runs before `display-manager.service`; LightDM is disabled on
-  the boot medium by its condition drop-in, and cancelling the installer
-  reboots.
+  the boot medium by its condition drop-in, and cancelling the installer or a
+  failed installation powers the machine off.
 - `0400-locale.hook.chroot`: generates `en_US.UTF-8`, sets `LANG` and
   `LANGUAGE`, links `/etc/localtime` to UTC, writes `/etc/timezone`, and sets
   the US pc105 keyboard layout.
@@ -302,9 +309,14 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
 - `0700-customization.hook.chroot`: mirrors the shipped Xfce and terminal
   defaults into the skeleton profile and refreshes desktop caches.
 - `0800-menu.hook.binary`: runs after the binary stage and rewrites the
-  generated `boot/grub/grub.cfg` into the install-only menu (Install Eagle OS,
-  Utilities submenu, 30-second timeout), preserving live-build's kernel command
-  line (`findiso` and every live-boot argument).
+  generated `boot/grub/grub.cfg` into the install-only menu: **Install Eagle
+  OS**, **Boot installed Eagle OS** (searches for
+  `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and
+  loads its `grub.cfg`), the **Utilities** submenu, and a 30-second timeout.
+  It keeps live-build's kernel command line (`findiso` and every live-boot
+  argument) and flips the default to **Boot installed Eagle OS** when the
+  marker is found without changing `$root`, so the Install entry still
+  resolves `/live/vmlinuz` through the ISO root.
 
 Branding source files are treated as optional by the hooks, so a missing asset
 degrades gracefully instead of failing a build.
@@ -329,43 +341,67 @@ degrades gracefully instead of failing a build.
 `config/includes.chroot/usr/local/bin/eagle-installer` is a destructive,
 interactive `whiptail` script. It refuses to run outside the live boot
 environment (it checks `/run/live/medium`) and re-executes through `sudo` if
-needed. Its main flow:
+needed. The script's main flow:
 
-1. Welcome, then language (English, `en_US.UTF-8`), keyboard layout, time
-   zone, hostname and optional domain, and the first user account (username,
-   full name, password). The password must be 8-128 characters, must not be
-   blank and must not contain or equal the username; class and dictionary
-   checks are intentionally not applied, matching Kali.
-2. Confirm that the data has been backed up.
-3. Pick a disk from `lsblk` (loop, zram, optical and RAM devices are hidden)
-   and refuse the disk that holds the running boot medium.
-4. Choose `erase` (whole disk) or `partition` (existing partition as `/`).
-   Erase requires reading every warning and typing the exact device path.
-5. Confirm the boot mode. On UEFI firmware, choose UEFI (recommended) or BIOS;
+1. Detect the environment (`systemd-detect-virt --vm`, firmware strings,
+   hypervisor CPU flag) and boot medium (`findmnt` on `/run/live/medium`).
+   If a root filesystem labelled `eagle-root` contains
+   `/etc/eagle-os/installed` (mounted read-only to check), show an existing
+   installation warning with **No** as the default; declining powers off.
+2. Welcome, showing the detected environment (virtual machine type or
+   physical machine), boot medium, and that installation is destructive.
+   Then collect language (English, `en_US.UTF-8`), keyboard layout, time
+   zone, hostname and optional domain, and the first user account
+   (username, full name, password). The password must be 8-128 characters,
+   must not be blank and must not contain or equal the username; class and
+   dictionary checks are intentionally not applied, matching Kali.
+3. Confirm that the data has been backed up.
+4. Pick a disk from `lsblk` (loop, zram, optical and RAM devices are hidden)
+   and refuse the disk that holds the running boot medium. The menu shows
+   the detected environment and each disk's size/model, and in a VM explains
+   that it lists disks attached to the VM (including any passed-through
+   physical disk).
+5. Choose `erase` (whole disk) or `partition` (existing partition as `/`).
+   The erase warning shows the environment, disk identity, and whether the
+   disk already contains Eagle OS; the typed device-path confirmation
+   follows. The partition confirmation also names the environment.
+6. Confirm the boot mode. On UEFI firmware, choose UEFI (recommended) or BIOS;
    in partition mode UEFI asks for an existing vfat EFI system partition.
    Erase mode creates a 512 MB EFI system partition for UEFI or a 1 MB BIOS
    boot partition for BIOS.
-6. Choose `ext4` (default) or `btrfs`; format the root (and a fresh ESP) with
+7. Choose `ext4` (default) or `btrfs`; format the root (and a fresh ESP) with
    labels `eagle-root` / `eagle-ESP`.
-7. Partitioning uses `sgdisk` (new GPT, `ef00`/`ef02` boot partition, `8300`
+8. Partitioning uses `sgdisk` (new GPT, `ef00`/`ef02` boot partition, `8300`
    root), followed by `partprobe` and `udevadm settle`.
-8. Review the installation summary, then take the destructive confirmations.
-9. Copy the system with `rsync -aHAX --info=progress2`, excluding virtual
-   filesystems, `/live`, `/boot/efi`, `/target` and the installer log. If the
-   target has no kernel, copy `vmlinuz`/`initrd` from the boot medium.
-10. Bind pseudo filesystems, write `/etc/fstab` by UUID (`defaults,noatime`,
+9. Review the installation summary (including detected environment and boot
+   medium), then take the destructive confirmations.
+10. Copy the system with `rsync -aHAX --info=progress2`, excluding virtual
+    filesystems, `/live`, `/boot/efi`, `/target` and the installer log. If
+    the target has no kernel, copy `vmlinuz`/`initrd` from the boot medium.
+11. Bind pseudo filesystems, write `/etc/fstab` by UUID (`defaults,noatime`,
     plus the ESP at `/boot/efi`), then finalize the target: apply locale,
     keyboard, time zone, hostname and domain; create the user with the full
     name in the `sudo` group and lock root; remove live artifacts and
     autologin; generate a fresh machine-id; install GRUB in a `chroot`
     (`grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable`
     for UEFI, or `grub-install --target=i386-pc <disk>` for BIOS) and run
-    `update-grub`; write the target defaults; regenerate the initramfs.
-11. Show a completion message asking to remove the USB stick and reboot. All
-    output is appended to `/var/log/eagle-installer.log`; failures display
-    that log in a textbox, and cancelling a question shows a message and
-    reboots the machine, because there is no live desktop to fall back to.
-    The EXIT trap always unmounts `/target`.
+    `update-grub`. On UEFI it also adds an `Eagle OS` NVRAM entry with
+    `efibootmgr`, moves it to the front of `BootOrder`, and logs a warning
+    without failing the install if firmware rejects or ignores the change;
+    the removable `\EFI\BOOT\BOOTX64.EFI` loader remains the fallback. After
+    GRUB is installed it writes `/etc/eagle-os/installed` on the target
+    (version, timestamp, environment, disk, root, filesystem), which the ISO
+    boot menus use to detect the installation. It then writes the target
+    defaults and regenerates the initramfs.
+12. Show the completion menu with **Power off (recommended)** (default),
+    **Reboot now**, and **Show boot instructions** (per-hypervisor ISO
+    detach steps). The installer never ejects the live optical device while
+    the running system still uses it. All output is appended to
+    `/var/log/eagle-installer.log`; failures display that log in a textbox,
+    discard the target (removing `policy-rc.d` and unmounting `/target`),
+    and power off. Cancelling a question before changes are written shows a
+    message and powers off, because there is no live desktop to fall back
+    to. A successful poweroff/reboot also discards the target cleanly.
 
 The user password is hashed with `openssl passwd -6` and written with
 `chpasswd -e` inside the chroot, so the target's PAM policy cannot reject a
@@ -469,3 +505,10 @@ trusted/revocation keys and no debug info. Shim and signed GRUB are included
 (live-build's default "auto" Secure Boot mode), but the kernel and its modules
 are unsigned, so firmware with Secure Boot enabled will reject the kernel.
 Disable Secure Boot to boot Eagle OS; signing the kernel is not implemented.
+
+On UEFI installs the installer writes GRUB's removable fallback loader
+(`\EFI\BOOT\BOOTX64.EFI`) and, when `efibootmgr` is available and the firmware
+accepts NVRAM changes, also creates an `Eagle OS` boot entry and promotes it
+to the front of `BootOrder`. It reads `BootOrder` back and logs a warning if
+the firmware rejected or rewrote the change; the removable loader still
+provides a boot path on firmware that ignores NVRAM boot order.

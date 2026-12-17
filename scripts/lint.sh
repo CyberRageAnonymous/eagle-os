@@ -209,7 +209,59 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 10. Result
+# 10. Install-only boot menus and installed-system escape hatch
+# ---------------------------------------------------------------------------
+if [ -r scripts/test-boot-menu.sh ]; then
+    if bash scripts/test-boot-menu.sh >/tmp/lint-boot-menu.log 2>&1; then
+        ok "boot menu regression tests"
+    else
+        bad "boot menu regression tests failed"
+        tail -n 20 /tmp/lint-boot-menu.log || true
+    fi
+else
+    bad "scripts/test-boot-menu.sh is missing"
+fi
+if [ ! -e config/includes.chroot/etc/eagle-os/installed ]; then
+    ok "installed-system marker is not shipped in the live image tree"
+else
+    bad "config/includes.chroot/etc/eagle-os/installed must only be written by the installer"
+fi
+INSTALLER=config/includes.chroot/usr/local/bin/eagle-installer
+if grep -q '^write_install_marker()' "$INSTALLER" &&
+    awk '
+        /^finalize_target\(\)/ { inside = 1; next }
+        inside && /^}/ { exit }
+        inside && /install_bootloader/ { saw_loader = NR }
+        inside && /write_install_marker/ && saw_loader { done = 1 }
+        END { exit !done }
+    ' "$INSTALLER"; then
+    ok "installer writes the installed-system marker after boot loader installation"
+else
+    bad "installer must write /etc/eagle-os/installed only after install_bootloader"
+fi
+if grep -q '^detect_environment()' "$INSTALLER" &&
+    grep -q '^detect_boot_medium()' "$INSTALLER" &&
+    grep -q '^find_existing_install()' "$INSTALLER" &&
+    grep -q '^show_existing_install()' "$INSTALLER"; then
+    ok "installer detects VM/physical environment and existing installations"
+else
+    bad "installer environment or existing-install detection is missing"
+fi
+if grep -q 'poweroff -f || reboot -f || true' "$INSTALLER" &&
+    ! grep -qE '^[[:space:]]*reboot[[:space:]]*$' "$INSTALLER"; then
+    ok "installer exits via poweroff with a guarded fallback"
+else
+    bad "installer still has an unconditional reboot path"
+fi
+if grep -qF 'installed-system marker leaked into the live image' config/live-build/build.sh &&
+    grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' config/live-build/build.sh; then
+    ok "ISO build gates the marker leak and menu escape hatch"
+else
+    bad "ISO build is missing the marker leak gate or menu escape-hatch check"
+fi
+
+# ---------------------------------------------------------------------------
+# 11. Result
 # ---------------------------------------------------------------------------
 if [ "$fail" -ne 0 ]; then
     printf '\033[1;31m[FAILED]\033[0m lint found problems\n'

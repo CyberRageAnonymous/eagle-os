@@ -380,6 +380,14 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         die "unexpected Kali packages in the image"
     fi
     log "OK: only Metasploit, PowerShell and their pinned Kali dependencies remain"
+    # The installer writes this marker on the target after the boot loader is
+    # installed; the ISO boot menu searches for it. Shipping it in the image
+    # would make the menu match the ISO itself and boot back into its own menu.
+    if unsquashfs -cat "$SQUASH" etc/eagle-os/installed >/dev/null 2>&1; then
+        die "installed-system marker leaked into the live image: /etc/eagle-os/installed"
+    else
+        log "OK: installed-system marker is not shipped in the live image"
+    fi
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
@@ -393,20 +401,29 @@ if [ -f "$ISO_SYSLINUX/stdmenu.cfg" ]; then
     fi
     if grep -q 'Install Eagle OS' "$ISO_SYSLINUX/live.cfg" &&
         grep -q 'eagle.installer=1' "$ISO_SYSLINUX/live.cfg" &&
+        grep -q 'Boot installed Eagle OS' "$ISO_SYSLINUX/menu.cfg" &&
+        grep -q 'localboot 0x80' "$ISO_SYSLINUX/menu.cfg" &&
+        grep -q 'localboot -1' "$ISO_SYSLINUX/menu.cfg" &&
         ! grep -q 'Try Eagle OS' "$ISO_SYSLINUX/live.cfg"; then
         log "OK: isolinux install-only menu present"
     else
-        die "isolinux live.cfg is not an install-only menu with eagle.installer=1"
+        die "isolinux menu is missing Install Eagle OS or the Boot installed Eagle OS entries"
     fi
 fi
 if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
-    if grep -q 'Install Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -q 'set timeout=30' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -q 'eagle.installer=1' "$WORK/binary/boot/grub/grub.cfg" &&
-        ! grep -q 'Try Eagle OS' "$WORK/binary/boot/grub/grub.cfg"; then
-        log "OK: GRUB install-only menu present"
+    if grep -qF 'Install Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'Boot installed Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed' \
+            "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'set default=eagle-installed' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' \
+            "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'set timeout=30' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'eagle.installer=1' "$WORK/binary/boot/grub/grub.cfg" &&
+        ! grep -qF 'Try Eagle OS' "$WORK/binary/boot/grub/grub.cfg"; then
+        log "OK: GRUB install-only menu with installed-system escape hatch present"
     else
-        die "GRUB grub.cfg is not an install-only menu with eagle.installer=1"
+        die "GRUB menu is missing Install Eagle OS or the Boot installed Eagle OS escape hatch"
     fi
 fi
 

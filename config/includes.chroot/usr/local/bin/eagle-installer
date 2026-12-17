@@ -31,6 +31,16 @@ if ! [[ "$LIVE_USER" =~ ^[a-z][a-z0-9_-]*$ ]]; then
     LIVE_USER="user"
 fi
 
+# Environment and boot-medium facts are collected before the first prompt.
+# They drive the VM/physical wording and the post-install instructions.
+INSTALL_ENV="physical"
+ENV_LABEL="Physical machine"
+ENV_DETAIL=""
+MEDIUM_SOURCE=""
+MEDIUM_KIND="disk"
+EXISTING_INSTALL=""
+EXISTING_INSTALL_DISK=""
+
 export NCURSES_NO_UTF8_ACS=1
 
 # Branded whiptail palette: charcoal background, silver text, cobalt buttons.
@@ -121,7 +131,168 @@ done
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"; }
 
-msg() { whiptail --title "$1" --msgbox "$2" 20 78 || true; }
+# Detect the hypervisor before any prompt so the installer can say plainly
+# whether it is writing to this VM or to physical hardware. The guest cannot
+# see host disks unless they were passed through, so the wording stays
+# accurate without claiming more than the kernel can know.
+detect_environment() {
+    local virt product vendor
+    # --vm excludes containers; virtualization detection is a heuristic based
+    # on firmware and CPU data.
+    virt=$(systemd-detect-virt --vm 2>/dev/null || true)
+    product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+    vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
+    case "$virt" in
+        ""|none)
+            if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then
+                INSTALL_ENV="vm"
+                ENV_LABEL="Virtual machine (hypervisor)"
+            else
+                INSTALL_ENV="physical"
+                ENV_LABEL="Physical machine"
+            fi
+            ;;
+        qemu|kvm)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine (QEMU/KVM)"
+            ;;
+        oracle)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine (VirtualBox)"
+            ;;
+        vmware)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine (VMware)"
+            ;;
+        microsoft)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine (Hyper-V)"
+            ;;
+        xen)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine (Xen)"
+            ;;
+        *)
+            INSTALL_ENV="vm"
+            ENV_LABEL="Virtual machine ($virt)"
+            ;;
+    esac
+    if [ -n "$product" ] && [ "$product" != "None" ]; then
+        ENV_DETAIL=$product
+    elif [ -n "$vendor" ] && [ "$vendor" != "None" ]; then
+        ENV_DETAIL=$vendor
+    else
+        ENV_DETAIL=""
+    fi
+    log "environment: $ENV_LABEL${ENV_DETAIL:+ ($ENV_DETAIL)}"
+}
+
+# /run/live/medium is the ISO or USB filesystem. The device tells the finish
+# screen whether the user must detach a virtual optical disc or remove a USB
+# stick, and lets the existing-install check ignore the boot medium itself.
+detect_boot_medium() {
+    MEDIUM_SOURCE=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null | head -n 1 || true)
+    case "$MEDIUM_SOURCE" in
+        /dev/sr*) MEDIUM_KIND="optical disc" ;;
+        /dev/loop*) MEDIUM_KIND="loop-backed image" ;;
+        /dev/*) MEDIUM_KIND="USB disk" ;;
+        *) MEDIUM_KIND="unknown medium" ;;
+    esac
+    log "boot medium: $MEDIUM_KIND (${MEDIUM_SOURCE:-unknown})"
+}
+
+medium_disk() {
+    local source=$1 parent
+    [ -n "$source" ] || return 1
+    parent=$(lsblk -no PKNAME "$source" 2>/dev/null | head -n 1 || true)
+    if [ -n "$parent" ]; then
+        printf '/dev/%s\n' "$parent"
+    else
+        printf '%s\n' "$source"
+    fi
+}
+
+# The installer labels every root filesystem "eagle-root" and writes
+# /etc/eagle-os/installed only after boot loader installation succeeds. A
+# read-only mount lets a later boot from the ISO confirm a real installation
+# instead of trusting a label left behind by a failed attempt.
+find_existing_install() {
+    local name label parent disk size model medium fstype opts tmp found
+    medium=$(medium_disk "$MEDIUM_SOURCE" || true)
+    while read -r name label; do
+        [ "$label" = "eagle-root" ] || continue
+        [ -b "$name" ] || continue
+        parent=$(lsblk -no PKNAME "$name" 2>/dev/null | head -n 1 || true)
+        if [ -n "$parent" ]; then
+            disk="/dev/$parent"
+        else
+            disk=$name
+        fi
+        [ -z "$medium" ] || [ "$disk" != "$medium" ] || continue
+        fstype=$(lsblk -dnro FSTYPE "$name" 2>/dev/null | head -n 1 || true)
+        case "$fstype" in
+            ext4) opts="ro,noload" ;;
+            btrfs) opts="ro" ;;
+            *) continue ;;
+        esac
+        tmp=$(mktemp -d /tmp/eagle-existing.XXXXXX 2>/dev/null) || continue
+        found=0
+        if mount -o "$opts" "$name" "$tmp" 2>/dev/null; then
+            [ -f "$tmp/etc/eagle-os/installed" ] && found=1
+            umount "$tmp" 2>/dev/null || true
+        fi
+        rmdir "$tmp" 2>/dev/null || true
+        [ "$found" -eq 1 ] || continue
+        size=$(lsblk -dnro SIZE "$name" 2>/dev/null | head -n 1 || true)
+        model=$(lsblk -dnro MODEL "$disk" 2>/dev/null |
+            tr -s ' ' | sed 's/^ //;s/ $//' || true)
+        EXISTING_INSTALL="$name (${size:-unknown size}${model:+, $model})"
+        EXISTING_INSTALL_DISK=$disk
+        return 0
+    done < <(lsblk -prno NAME,LABEL 2>/dev/null)
+    return 1
+}
+
+medium_removal_hint() {
+    if [ "$INSTALL_ENV" = "vm" ] && [ "$MEDIUM_KIND" = "optical disc" ]; then
+        printf 'Detach the installer ISO from the VM optical drive before starting the VM again.'
+    elif [ "$MEDIUM_KIND" = "optical disc" ]; then
+        printf 'Remove the installation disc before starting the machine again.'
+    elif [ "$INSTALL_ENV" = "vm" ]; then
+        printf 'Detach the installer image from the VM before starting it again.'
+    else
+        printf 'Remove the USB stick before starting the machine again.'
+    fi
+}
+
+boot_menu_hint() {
+    if [ -d /sys/firmware/efi ]; then
+        printf 'Choose "Boot installed Eagle OS" at the boot menu.'
+    else
+        printf 'Choose "Boot installed Eagle OS (first hard disk)" at the boot menu,\nor "Boot installed Eagle OS (next BIOS boot device)" if that loops.'
+    fi
+}
+
+show_existing_install() {
+    local hint
+    hint=$(boot_menu_hint)
+    if ! yesno_no "Eagle OS is already installed" \
+"Eagle OS is already installed on:
+
+  $EXISTING_INSTALL
+
+If you just finished installing, the machine booted the installer medium
+again instead of the installed disk. Do not install a second time.
+
+$(medium_removal_hint)
+$hint
+
+Continue only if you want to reinstall Eagle OS and erase data."; then
+        cancel_install "existing installation"
+    fi
+}
+
+msg() { whiptail --title "$1" --msgbox "$2" 22 78 || true; }
 # A UI redraw must never abort a destructive operation (set -e is active).
 info() { whiptail --title "$1" --infobox "$2" 10 70 || true; }
 inputbox() { whiptail --title "$1" --inputbox "$2" 12 72 "${3:-}" 3>&1 1>&2 2>&3; }
@@ -129,33 +300,44 @@ inputbox() { whiptail --title "$1" --inputbox "$2" 12 72 "${3:-}" 3>&1 1>&2 2>&3
 # prompt text entirely for password fields.
 passwordbox() { whiptail --title "$1" --passwordbox "$2" 12 72 3>&1 1>&2 2>&3; }
 yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
+yesno_no() { whiptail --title "$1" --defaultno --yesno "$2" 20 78; }
 
 fail() {
+    set +e
     log "ERROR: $*"
     whiptail --title "Installation failed" --textbox "$LOG_FILE" 22 78 || true
     whiptail --title "Installation failed" --msgbox \
         "The installer stopped. The log is also at /var/log/eagle-installer.log.
 
-Press Enter to reboot and try again." 14 70 || true
+The target disk has been unmounted. The machine will power off; start it
+again to retry." 16 74 || true
+    discard_target
     sync
-    reboot
+    poweroff -f || reboot -f || true
     exit 1
 }
 
-# Cancelling before anything has been written is not a failure; reboot
-# instead of leaving the user at a console with no login.
+# Cancelling before anything has been written is not a failure. Power off
+# instead of rebooting so the machine cannot immediately boot the same
+# installer medium again and look like a loop.
 cancel_install() {
+    set +e
     log "cancelled by the user at: $*"
     whiptail --title "Installation cancelled" --msgbox \
         "No changes have been made.
 
-The installer will reboot. Remove the USB stick to boot an installed system." 14 70 || true
+$(medium_removal_hint)
+
+The machine will power off." 16 74 || true
+    discard_target
     sync
-    reboot
+    poweroff -f || reboot -f || true
     exit 0
 }
 
 unmount_target() {
+    local restore_errexit=0
+    case $- in *e*) restore_errexit=1 ;; esac
     set +e
     if mountpoint -q "$TARGET"; then
         local dir
@@ -167,12 +349,25 @@ unmount_target() {
         umount -R "$TARGET"
     fi
     rmdir "$TARGET" 2>/dev/null
-    set -e
+    [ "$restore_errexit" -eq 0 ] || set -e
+}
+
+# Leave the target in a clean state before powering off or rebooting.
+discard_target() {
+    local restore_errexit=0
+    case $- in *e*) restore_errexit=1 ;; esac
+    set +e
+    # Never leave the temporary chroot policy on a half-installed system.
+    rm -f "$TARGET/usr/sbin/policy-rc.d" 2>/dev/null
+    unmount_target
+    trap - EXIT
+    [ "$restore_errexit" -eq 0 ] || set -e
 }
 
 cleanup() {
     local rc=$?
     trap - EXIT
+    set +e
     # Never leave the temporary chroot policy on a half-installed system.
     rm -f "$TARGET/usr/sbin/policy-rc.d" 2>/dev/null || true
     unmount_target
@@ -190,9 +385,11 @@ on_error() {
     whiptail --title "Installation failed" --msgbox \
         "The installer stopped. The log is also at /var/log/eagle-installer.log.
 
-Press Enter to reboot and try again." 14 70 || true
+The target disk has been unmounted. The machine will power off; start it
+again to retry." 16 74 || true
+    discard_target
     sync
-    reboot
+    poweroff -f || reboot -f || true
     exit "$rc"
 }
 trap 'on_error "$?" "$LINENO"' ERR
@@ -252,7 +449,7 @@ check_bios_boot_partition() {
 }
 
 devices_menu() {
-    local name type desc size
+    local name type desc size hint
     local -a args=()
     while read -r name type; do
         [ "$type" = "disk" ] || continue
@@ -279,8 +476,18 @@ devices_menu() {
     if [ "${#args[@]}" -eq 0 ]; then
         return 1
     fi
+    if [ "$INSTALL_ENV" = "vm" ]; then
+        hint="Only disks attached to this VM are listed.
+
+A physical disk passed through to the VM would appear here too."
+    else
+        hint="These are physical disks. The selected disk will be erased."
+    fi
     whiptail --title "Select target disk" --menu \
-        "Choose the disk to install on:" 20 78 10 "${args[@]}" 3>&1 1>&2 2>&3
+        "Choose the disk to install on.
+
+Detected environment: $ENV_LABEL
+$hint" 24 78 10 "${args[@]}" 3>&1 1>&2 2>&3
 }
 
 partition_menu() {
@@ -311,10 +518,30 @@ choose_fs() {
 }
 
 confirm_erase() {
-    local typed
+    local typed detail hint
+    detail=$(lsblk -dnro SIZE,MODEL "$DISK" 2>/dev/null |
+        tr -s ' ' | sed 's/^ //;s/ $//' || true)
+    if [ "$INSTALL_ENV" = "vm" ]; then
+        hint="This is a disk attached to this VM. A physical disk passed
+through to the VM is treated the same way: selecting it erases it."
+    else
+        hint="This is a physical disk. Every partition and file on it will be
+erased."
+    fi
+    if [ -n "$EXISTING_INSTALL_DISK" ] && [ "$DISK" = "$EXISTING_INSTALL_DISK" ]; then
+        msg "Existing Eagle OS installation" "The selected disk already contains Eagle OS:
+
+  $EXISTING_INSTALL
+
+Continuing will overwrite that installation."
+    fi
     msg "Warning" "All data on the selected disk will be destroyed.
 
-Selected disk: $DISK"
+Detected environment: $ENV_LABEL
+Selected disk: $DISK
+Size/model: ${detail:-unknown}
+
+$hint"
     if ! yesno "Confirm" "Really use the whole disk $DISK for Eagle OS?"; then
         return 1
     fi
@@ -943,6 +1170,40 @@ configure_grub_defaults() {
     log "wrote /etc/default/grub with kernel arguments: $cmdline"
 }
 
+set_uefi_boot_order() {
+    local entry order new n check
+    local -a others=()
+    entry=$(chroot "$TARGET" efibootmgr 2>/dev/null |
+        awk '/^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]\*?[[:space:]]+Eagle OS/ {
+            gsub(/^Boot/, "", $1); gsub(/\*/, "", $1); print $1; exit }')
+    [ -n "$entry" ] || return 1
+    order=$(chroot "$TARGET" efibootmgr 2>/dev/null |
+        sed -n 's/^BootOrder:[[:space:]]*//p' | head -n 1)
+    read -r -a others <<< "${order//,/ }" || true
+    new=$entry
+    for n in "${others[@]}"; do
+        [ "$n" = "$entry" ] || new="$new,$n"
+    done
+    if ! chroot "$TARGET" efibootmgr -o "$new" >> "$LOG_FILE" 2>&1; then
+        log "Warning: efibootmgr could not set BootOrder to $new"
+        return 1
+    fi
+    # Some firmware ignores or rewrites NVRAM changes; report it instead of
+    # claiming success. The removable fallback loader already exists.
+    check=$(chroot "$TARGET" efibootmgr 2>/dev/null |
+        sed -n 's/^BootOrder:[[:space:]]*//p' | head -n 1)
+    case "$check" in
+        "$entry"|"$entry,"*)
+            log "UEFI BootOrder set to $new (read back: $check)"
+            return 0
+            ;;
+        *)
+            log "Warning: UEFI BootOrder is now '$check' and does not put Eagle OS entry $entry first"
+            return 1
+            ;;
+    esac
+}
+
 install_bootloader() {
     local partnum=""
     info "Boot loader" "Installing the boot loader..."
@@ -958,6 +1219,9 @@ install_bootloader() {
             chroot "$TARGET" sh -c 'command -v efibootmgr >/dev/null 2>&1'; then
             run_target_optional efibootmgr -c -d "$DISK" -p "$partnum" \
                 -L "Eagle OS" -l '\EFI\BOOT\BOOTX64.EFI'
+            if ! set_uefi_boot_order; then
+                log "Warning: could not put Eagle OS first in the UEFI boot order"
+            fi
         fi
     else
         run_target grub-install --target=i386-pc "$DISK"
@@ -1085,6 +1349,23 @@ regenerate_initramfs() {
     done
 }
 
+write_install_marker() {
+    local version
+    version=$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
+        "$TARGET/etc/os-release" 2>/dev/null | head -n 1 || true)
+    mkdir -p "$TARGET/etc/eagle-os"
+    {
+        printf 'version=%s\n' "${version:-unknown}"
+        printf 'installed=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        printf 'environment=%s\n' "$INSTALL_ENV"
+        printf 'disk=%s\n' "$DISK"
+        printf 'root=%s\n' "$ROOT_PART"
+        printf 'filesystem=%s\n' "$ROOT_FS"
+    } > "$TARGET/etc/eagle-os/installed"
+    chmod 0644 "$TARGET/etc/eagle-os/installed"
+    log "wrote /etc/eagle-os/installed"
+}
+
 finalize_target() {
     install_policy_rc_d
     sanitize_live_artifacts
@@ -1101,6 +1382,8 @@ finalize_target() {
     purge_live_packages
     regenerate_initramfs
     install_bootloader
+    # Only a target with a boot loader counts as an existing installation.
+    write_install_marker
     # --root=/ keeps this offline: never touch the medium's systemd over the
     # shared D-Bus socket.
     run_target_optional systemctl --root=/ enable NetworkManager
@@ -1108,22 +1391,85 @@ finalize_target() {
     log "target configuration finished"
 }
 
+boot_instructions() {
+    cat <<'EOF'
+Detach the installer medium before starting the machine again.
+
+VirtualBox
+  Devices > Optical Drives > Remove disk from virtual drive.
+  Or open Settings > Storage, select the optical drive, and remove the ISO.
+
+VMware
+  VM > Settings > CD/DVD, disconnect the drive, and clear
+  "Connect at power on".
+
+QEMU / virt-manager
+  Run: virsh change-media <vm-name> sda --eject
+  Or open the VM details, select the CD-ROM device, and click Disconnect.
+
+Hyper-V
+  Media > DVD Drive > Eject.
+
+Then start the machine again. The boot menu also offers an installed-system
+entry. On UEFI, choose "Boot installed Eagle OS" (with an installed system
+present it is the default after the 30-second timeout). On BIOS, choose
+"Boot installed Eagle OS (first hard disk)", or "Boot installed Eagle OS
+(next BIOS boot device)" if that loops. If the installer menu still wins,
+move the hard disk above the CD/DVD in the VM boot order.
+EOF
+}
+
 finish() {
+    local action hint
     # Keep a copy of the log on the installed system for recovery.
     if mountpoint -q "$TARGET"; then
         install -D -m 0640 "$LOG_FILE" "$TARGET/var/log/eagle-installer.log" \
             2>/dev/null || true
     fi
     sync
-    whiptail --title "Installation complete" --msgbox \
-        "Eagle OS is installed.
+    hint=$(medium_removal_hint)
+    while :; do
+        action=$(whiptail --title "Installation complete" \
+            --default-item poweroff --menu \
+"Eagle OS is installed.
 
-Remove the USB stick, then press Enter to reboot." 14 70 || true
-    unmount_target
-    trap - EXIT
-    sync
-    reboot
-    exit 0
+Detected environment: $ENV_LABEL
+Disk: $DISK
+Root: $ROOT_PART ($ROOT_FS)
+
+$hint
+
+Choose what to do next:" 24 78 3 \
+            "poweroff" "Power off (recommended)" \
+            "reboot" "Reboot now" \
+            "instructions" "Show boot instructions" 3>&1 1>&2 2>&3) ||
+            action=poweroff
+        case "$action" in
+            instructions)
+                whiptail --title "Boot instructions" --msgbox \
+                    "$(boot_instructions)" 24 78 || true
+                ;;
+            reboot)
+                if ! yesno "Reboot now" "If the installer medium is still attached, the machine may start the installer again instead of the installed system.
+
+Remove or detach it first, then continue.
+
+Reboot now?"; then
+                    continue
+                fi
+                discard_target
+                sync
+                reboot -f || true
+                exit 0
+                ;;
+            *)
+                discard_target
+                sync
+                poweroff -f || reboot -f || true
+                exit 0
+                ;;
+        esac
+    done
 }
 
 show_summary() {
@@ -1140,6 +1486,8 @@ show_summary() {
     fi
     yesno "Installation summary" "Eagle OS will be installed with these settings:
 
+Detected environment: $ENV_LABEL
+Boot medium: $MEDIUM_KIND
 Language: English (United States)
 Keyboard: $KEYBOARD_LAYOUT
 Time zone: $TIMEZONE_VALUE
@@ -1152,7 +1500,7 @@ Mode: $mode_text
 Filesystem: $ROOT_FS
 Boot: $boot_text
 
-Start the installation?" 22 76
+Start the installation?" 24 76
 }
 
 select_disk() {
@@ -1200,16 +1548,37 @@ Choose another disk."
 }
 
 main() {
-    local mode typed rc=0 part_size root_fstype root_parttype
-    whiptail --title "Eagle OS installer" --msgbox \
-        "Welcome to the Eagle OS installer.
+    local mode typed rc=0 part_size root_fstype root_parttype env_text dest_text
 
-This USB stick installs Eagle OS to a disk. There is no live session.
+    detect_environment
+    detect_boot_medium
+    if find_existing_install; then
+        show_existing_install
+    fi
+
+    if [ "$INSTALL_ENV" = "vm" ]; then
+        env_text="This installer is running inside a virtual machine, based
+on the firmware and CPU virtualization data. It can only write to disks
+attached to this VM. If a physical disk was passed through to the VM, it
+appears here too and will be erased if you choose it. Disks not attached
+to the VM are not visible to the installer."
+    else
+        env_text="This installer is running on physical hardware. It writes to
+the disk you select, and all data on that disk will be destroyed."
+    fi
+    whiptail --title "Eagle OS installer" --msgbox \
+"Welcome to the Eagle OS installer.
+
+Detected environment: $ENV_LABEL${ENV_DETAIL:+ ($ENV_DETAIL)}
+Boot medium: $MEDIUM_KIND
+
+$env_text
+
+This is an install-only medium: there is no live desktop or live session.
 
 The installer asks for the language, keyboard, time zone, hostname and your
 user account first, then it asks for the target disk. Nothing is written
-until the final confirmation. Read every question carefully.
-" 22 78 || true
+until the final confirmation. Read every question carefully." 24 78 || true
 
     # Ask the harmless questions first; the destructive disk ones come last.
     ask_language
@@ -1305,7 +1674,18 @@ Install for BIOS boot anyway?"; then
         confirm_erase || cancel_install "erase confirmation"
         partition_disk
     else
-        if ! yesno "Confirm" "All data on $ROOT_PART will be erased. Continue?"; then
+        if [ "$INSTALL_ENV" = "vm" ]; then
+            dest_text="This is a disk attached to this VM. A physical disk
+passed through to the VM is treated the same way: its data will be erased."
+        else
+            dest_text="This is a physical disk. The data on it will be erased."
+        fi
+        if ! yesno "Confirm" "All data on $ROOT_PART will be erased.
+
+Detected environment: $ENV_LABEL
+$dest_text
+
+Continue?"; then
             cancel_install "partition confirmation"
         fi
         check_bios_boot_partition

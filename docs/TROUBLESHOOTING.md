@@ -26,7 +26,9 @@ Check these in order:
    F12, F11, F8, or Esc) and select the USB stick. On UEFI systems pick
    the entry labelled `UEFI`; on legacy BIOS systems pick the plain USB
    entry. A USB stick written correctly boots in either mode, but only
-   through the entry matching the firmware mode.
+   through the entry matching the firmware mode. In a VM, attach the ISO
+   to the virtual optical drive and make sure the optical drive is ahead
+   of the hard disk for this first boot.
 6. **Slow or unreliable stick.** On a 2 GB machine a slow USB 2.0 stick
    can make boot and the installer feel stuck. Use a good USB 3 stick
    in a USB 3 port and give the boot a few minutes before assuming it
@@ -106,6 +108,67 @@ then reboot the guest. Also give the VM at least 2 GB RAM and 2 vCPUs.
 Missing firmware normally shows up as "no interface", not as a driver
 error, so check `dmesg` before reinstalling anything.
 
+## After installation the machine returns to the installer menu
+
+This is usually a virtual machine that is still booting the ISO ahead of
+the hard disk, not a failed installation. The installer's boot menu now
+handles it in three ways:
+
+- **UEFI (GRUB):** after GRUB is installed, the installer writes
+  `/etc/eagle-os/installed` on the target root filesystem (labelled
+  `eagle-root`). The ISO's GRUB menu searches for that marker; when it
+  is found, **Boot installed Eagle OS** is the default entry after the
+  30-second timeout, so a reboot with the ISO still attached starts the
+  installed system. **Install Eagle OS** remains selectable.
+- **BIOS (isolinux):** isolinux cannot test files at boot, so **Install
+  Eagle OS** stays the default, but the main menu includes **Boot
+  installed Eagle OS (first hard disk)** and **Boot installed Eagle OS
+  (next BIOS boot device)**.
+- **Existing-install warning:** before the installer asks any question,
+  it looks for the `eagle-root` root filesystem with the
+  `/etc/eagle-os/installed` marker. If it finds one, it shows "Eagle OS
+  is already installed" with the disk and boot-medium removal hint.
+  **No** is the default; answering No (or pressing Esc) powers the
+  machine off without changing anything. Only continue if you really
+  want to overwrite the installation.
+
+What to do:
+
+1. If the installer shows "Eagle OS is already installed", choose **No**
+   (or press Enter) and let the machine power off. Do not continue.
+2. Detach the ISO from the VM's optical drive:
+   - **VirtualBox:** Settings > Storage > select the optical drive >
+     remove the ISO; or Devices > Optical Drives > Remove disk from
+     virtual drive.
+   - **VMware:** VM > Settings > CD/DVD > disconnect the drive and clear
+     "Connect at power on".
+   - **QEMU / virt-manager:** open the VM details, select the CD-ROM
+     device, click Disconnect, or run
+     `virsh change-media <vm-name> sda --eject`.
+   - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
+     VM settings.
+3. Move the virtual hard disk above the CD/DVD drive in the VM boot
+   order, then start the VM again.
+4. If the installer boot menu still appears, choose **Boot installed
+   Eagle OS** (UEFI), **Boot installed Eagle OS (first hard disk)**
+   (BIOS), or **Boot installed Eagle OS (next BIOS boot device)** (BIOS,
+   if the first entry loops).
+5. If none of those boots the installed system, the installation did not
+   finish cleanly. Boot the ISO again, check
+   `/var/log/eagle-installer.log`, and reinstall after fixing the cause.
+
+On a physical machine, remove the USB stick and use the same
+installed-system entries if the firmware still prefers the stick.
+
+The installer displays **Detected environment: Virtual machine (...)** or
+**Detected environment: Physical machine** on its welcome, target-disk,
+confirmation, and summary screens so you can tell which machine the
+selected disk belongs to. A VM lists only disks attached to it; a
+physical disk passed through to the VM appears as a normal disk and is
+erased if selected. The host's disks do not appear unless they were
+attached to the VM. The detection is a heuristic based on firmware and
+CPU virtualization data.
+
 ## The installer cannot see the target disk
 
 If the disk list does not contain the disk you want to install to:
@@ -124,22 +187,24 @@ If the disk list does not contain the disk you want to install to:
 ## The installer fails part-way
 
 The installer logs everything to `/var/log/eagle-installer.log` and shows
-that log on failure. Read the last lines to find the failing step; if it
-fails part-way, the target is unmounted automatically, so reboot the USB
-stick after fixing the cause and run the installer again. The log is also
-copied to the installed system at `/var/log/eagle-installer.log` when the
-installation finishes.
+that log on failure. Read the last lines to find the failing step; it
+unmounts the target, removes any temporary chroot policy, and powers the
+machine off so it cannot immediately boot the installer again. Fix the
+cause, then start the machine again with the install medium and run the
+installer again. The log is also copied to the installed system at
+`/var/log/eagle-installer.log` when the installation finishes.
 
 Common causes:
 
 - **Mounted partitions.** A partition that is mounted cannot be
-  formatted. Unmount it and reboot the USB stick to re-run the installer.
+  formatted. Unmount it and start the installer again from the install
+  medium.
 - **Target is the boot medium.** Choose a different disk.
 - **Disk too small.** The root filesystem needs several GB, plus 512 MB
   for the EFI system partition in UEFI erase mode.
 - **UEFI/BIOS mismatch.** Boot mode follows how the machine booted. If
-  GRUB ends up installed for the wrong firmware mode, reboot the USB
-  stick in the intended mode and reinstall.
+  GRUB ends up installed for the wrong firmware mode, start the install
+  medium again in the intended mode and reinstall.
 - **Missing BIOS boot partition.** On a GPT disk, BIOS boot needs a 1 MB
   `ef02` partition. Erase mode creates one. In existing-partition mode
   on a GPT disk without one, add an `ef02` partition with `gdisk` first,
@@ -194,8 +259,8 @@ The boot medium has no login, so diagnose from the boot menu instead:
 
 LightDM is disabled on the boot medium by
 `/etc/systemd/system/lightdm.service.d/50-eagle-live.conf`, so a greeter should
-never appear there. Cancelling the installer reboots the machine, because
-there is no live desktop to fall back to.
+never appear there. Cancelling the installer or a failed installation powers
+the machine off, because there is no live desktop to fall back to.
 
 ## Boot or shutdown is slow
 

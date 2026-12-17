@@ -2,9 +2,10 @@
 # 0800-menu.hook.binary
 #
 # live-build generates boot/grub/grub.cfg with "Live system" labels; rewrite
-# it to offer one install entry plus utilities. BIOS users get the same menu
-# from isolinux. Keep the kernel and initrd paths and the whole kernel
-# command line from the generated file, findiso=${iso_path} included.
+# it to offer the install entry, a boot-installed-system escape hatch and
+# utilities. BIOS users get the same choices from isolinux. Keep the kernel
+# and initrd paths and the whole kernel command line from the generated
+# file, findiso=${iso_path} included.
 set -euo pipefail
 
 GRUB_CFG="boot/grub/grub.cfg"
@@ -39,12 +40,33 @@ esac
 
 {
     echo 'source /boot/grub/config.cfg'
-    echo 'set default=0'
+    echo
+    echo '# The installer writes this marker only on a working installed root, so'
+    echo '# searching for it never matches the ISO itself. Store the device in'
+    echo '# a separate variable; do not change $root here, because the Install'
+    echo '# entry resolves /live/vmlinuz through the ISO root.'
+    echo 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed'
+    echo 'if [ -n "$eagle_inst_dev" ]; then'
+    echo '    set default=eagle-installed'
+    echo 'else'
+    echo '    set default=0'
+    echo 'fi'
     echo 'set timeout=30'
     echo
     echo 'menuentry "Install Eagle OS" --hotkey=i {'
     echo "    linux $kernel $live_append eagle.installer=1"
     echo "    initrd $initrd"
+    echo '}'
+    echo
+    echo 'menuentry "Boot installed Eagle OS" --hotkey=b --id=eagle-installed {'
+    echo '    search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed'
+    echo '    if [ -n "$eagle_inst_dev" ]; then'
+    echo '        set prefix=($eagle_inst_dev)/boot/grub'
+    echo '        configfile ($eagle_inst_dev)/boot/grub/grub.cfg'
+    echo '    else'
+    echo '        echo "No installed Eagle OS found; remove the boot medium and retry."'
+    echo '        sleep 5'
+    echo '    fi'
     echo '}'
     echo
     echo 'submenu "Utilities" --hotkey=u {'

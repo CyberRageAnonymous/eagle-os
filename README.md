@@ -14,7 +14,16 @@ entry; if you do nothing, the installer starts automatically after
 30 seconds. There are no live-session entries and no "Try Eagle OS"
 entry. The system on the boot medium exists only internally to run the
 text (whiptail) installer: the live account is locked and LightDM is
-disabled on the boot medium.
+disabled on the boot medium. When an Eagle OS installation already
+exists, the UEFI boot menu defaults to **Boot installed Eagle OS** after
+the timeout and the installer warns before touching an existing install.
+
+The installer detects whether it runs in a virtual machine (VirtualBox,
+VMware, QEMU/KVM, Hyper-V, Xen) or on physical hardware and shows that
+environment, the boot medium, and the selected disk identity on the
+welcome, target-disk, confirmation, and summary screens. A VM is only
+offered disks attached to that VM; a physical disk passed through to the
+VM appears there too and is treated as a normal target.
 
 The default wallpaper is the cobalt "cobalt-halo" artwork (six supplied
 wallpapers plus the generated `eagle-wallpaper.png` default alias ship
@@ -80,15 +89,20 @@ USB 3 stick is strongly recommended).
    Language, keyboard layout, time zone, hostname, domain, user account,
    backup confirmation, target disk, installation mode, EFI system
    partition handling on UEFI, filesystem, and an installation summary
-   to confirm. Back up first - the installer is destructive. For
-   whole-disk mode you must type the exact device path to confirm the
-   erase. When installation completes, remove the USB stick when asked
-   and press Enter to reboot.
+   to confirm. The installer shows whether it detected a virtual machine
+   or physical hardware. Back up first - the installer is destructive.
+   For whole-disk mode you must type the exact device path to confirm
+   the erase. When installation completes, the completion screen shows
+   **Power off (recommended)**, **Reboot now**, and **Show boot
+   instructions**. Detach or remove the installation medium (on a VM,
+   detach the virtual ISO/CD-ROM), then start the machine again.
 
-Cancelling any prompt before writing changes shows "Installation
-cancelled" and reboots the machine; there is no fallback to a desktop.
+Cancelling any prompt before changes are written shows "Installation
+cancelled" and powers the machine off; there is no fallback to a desktop.
 A failed installation shows the log at
-`/var/log/eagle-installer.log` and asks you to reboot and retry.
+`/var/log/eagle-installer.log`, unmounts the target, and powers the
+machine off so it cannot immediately boot the installer again. Start it
+again to retry.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).
@@ -101,20 +115,34 @@ on both, so leaving the machine alone starts the installer
 automatically. There are no live-session entries, no "Try Eagle OS"
 entry, and no "safe graphics" entry.
 
-Utility entries live in a **Utilities** submenu, which differs by
-firmware:
+Once an Eagle OS installation exists (a root filesystem labelled
+`eagle-root` containing `/etc/eagle-os/installed`, written by the
+installer after GRUB is installed), the UEFI GRUB menu defaults to
+**Boot installed Eagle OS** after the 30-second timeout, so a reboot
+with the ISO still attached starts the installed system. **Install
+Eagle OS** remains selectable. isolinux cannot test files at boot, so on
+BIOS it keeps **Install Eagle OS** as the default, but the main menu
+includes installed-system entries and the installer refuses to silently
+reinstall over an existing installation.
 
-| Firmware | Utilities submenu |
+| Firmware | Entry |
 | --- | --- |
-| BIOS (isolinux) | Hardware Detection Tool, Boot from the first hard disk |
-| UEFI (GRUB) | UEFI Firmware Settings, Verify integrity of the boot medium |
+| BIOS (isolinux) | **Install Eagle OS** (default) |
+| BIOS (isolinux) | **Boot installed Eagle OS (first hard disk)** - `localboot 0x80` |
+| BIOS (isolinux) | **Boot installed Eagle OS (next BIOS boot device)** - `localboot -1` |
+| BIOS (isolinux) | **Utilities > Hardware Detection Tool** |
+| UEFI (GRUB) | **Install Eagle OS** (default; flips to **Boot installed Eagle OS** when an installed system is found) |
+| UEFI (GRUB) | **Boot installed Eagle OS** |
+| UEFI (GRUB) | **Utilities > UEFI Firmware Settings** |
+| UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** |
 
 ## Installer at a glance
 
 The installer runs directly from the boot medium as a text (whiptail)
 program, in this order:
 
-1. Welcome
+1. Welcome, with the detected environment (virtual machine or physical
+   machine) and boot medium
 2. Language (English)
 3. Keyboard layout (`us`, `gb`, `de`, `fr`, `es`, `it`, `ru`, `tr`, `ir`)
 4. Time zone (UTC, Asia/Tehran, Europe/London, Europe/Berlin,
@@ -125,17 +153,24 @@ program, in this order:
 6. Domain (optional; leave blank for none)
 7. User account: username, full name, and password
 8. Backup confirmation
-9. Target disk
+9. Target disk, showing the detected environment and disk size/model; a
+   VM lists only disks attached to that VM, and an existing Eagle OS
+   installation is called out
 10. Installation mode: "Guided - use the entire disk" (erase) or
     "Manual - use an existing partition"
 11. ESP handling on UEFI machines
 12. Filesystem choice (`ext4` or `btrfs`)
-13. Installation summary - language, keyboard, time zone, hostname,
-    domain, user, root login locked (use sudo), disk, mode, filesystem,
-    and boot mode - then confirmation. For whole-disk mode, type the
-    device path to confirm the erase.
-14. Progress, then a completion message asking you to remove the USB
-    stick and press Enter to reboot.
+13. Installation summary - detected environment, boot medium, language,
+    keyboard, time zone, hostname, domain, user, root login locked (use
+    sudo), disk, mode, filesystem, and boot mode - then confirmation.
+    For whole-disk mode, type the device path to confirm the erase.
+14. Progress, then a completion screen offering **Power off
+    (recommended)**, **Reboot now**, and **Show boot instructions**
+    (per-hypervisor ISO detach steps for VirtualBox, VMware, QEMU /
+    virt-manager, and Hyper-V). The installer also records an
+    `/etc/eagle-os/installed` marker on the target and, on UEFI, moves
+    the `Eagle OS` NVRAM entry to the front of `BootOrder` when the
+    firmware allows it.
 
 Passwords must be at least 8 characters and at most 128 characters,
 with no forced character classes; the password must not contain or
@@ -160,7 +195,7 @@ machine-id, and live-boot configs).
 | Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends. PowerShell 7 is installed from the same pinned source and uses Debian's ICU 76 |
 | Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
-| Boot | One hybrid install-only ISO: isolinux (BIOS) and GRUB (UEFI) first boot screens stay visible for 30 seconds with **Install Eagle OS** as the default entry (no live or safe-graphics entries); Utilities submenu (BIOS: Hardware Detection Tool, Boot from the first hard disk; UEFI: UEFI Firmware Settings, Verify integrity of the boot medium); Plymouth splash |
+| Boot | One hybrid install-only ISO: isolinux (BIOS) and GRUB (UEFI) first boot screens stay visible for 30 seconds with **Install Eagle OS** as the default entry (no live or safe-graphics entries); installed-system entries (**Boot installed Eagle OS** on GRUB, which also becomes the default when an install is detected; first hard disk / next BIOS boot device on isolinux); Utilities submenu (BIOS: Hardware Detection Tool; UEFI: UEFI Firmware Settings, Verify integrity of the boot medium); Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
 
 ## Security posture
