@@ -187,20 +187,6 @@ detect_environment() {
     log "environment: $ENV_LABEL${ENV_DETAIL:+ (model: $ENV_DETAIL)}"
 }
 
-# /run/live/medium is the ISO or USB filesystem. The device tells the finish
-# screen whether the user must detach a virtual optical disc or remove a USB
-# stick, and lets the existing-install check ignore the boot medium itself.
-detect_boot_medium() {
-    MEDIUM_SOURCE=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null | head -n 1 || true)
-    case "$MEDIUM_SOURCE" in
-        /dev/sr*) MEDIUM_KIND="optical disc" ;;
-        /dev/loop*) MEDIUM_KIND="loop-backed image" ;;
-        /dev/*) MEDIUM_KIND="USB disk" ;;
-        *) MEDIUM_KIND="unknown medium" ;;
-    esac
-    log "boot medium: $MEDIUM_KIND (${MEDIUM_SOURCE:-unknown})"
-}
-
 medium_disk() {
     local source=$1 parent
     [ -n "$source" ] || return 1
@@ -210,6 +196,36 @@ medium_disk() {
     else
         printf '%s\n' "$source"
     fi
+}
+
+# /run/live/medium is the ISO or USB filesystem. The device tells the finish
+# screen whether the user must detach a virtual optical disc or remove a USB
+# stick, and lets the existing-install check ignore the boot medium itself.
+detect_boot_medium() {
+    local disk tran rm removable
+    MEDIUM_SOURCE=$(findmnt -no SOURCE "$MEDIUM" 2>/dev/null | head -n 1 || true)
+    case "$MEDIUM_SOURCE" in
+        /dev/sr*) MEDIUM_KIND="optical disc" ;;
+        /dev/loop*) MEDIUM_KIND="loop-backed image" ;;
+        /dev/*)
+            disk=$(medium_disk "$MEDIUM_SOURCE" || true)
+            tran=$(lsblk -dnro TRAN "$disk" 2>/dev/null | head -n 1 || true)
+            rm=$(lsblk -dnro RM "$disk" 2>/dev/null | head -n 1 || true)
+            removable=""
+            if [ "$tran" = "usb" ] || [ "$rm" = "1" ]; then
+                removable=1
+            fi
+            if [ -n "$removable" ]; then
+                MEDIUM_KIND="USB disk"
+            elif [ -n "$tran" ]; then
+                MEDIUM_KIND="disk ($tran)"
+            else
+                MEDIUM_KIND="disk"
+            fi
+            ;;
+        *) MEDIUM_KIND="unknown medium" ;;
+    esac
+    log "boot medium: $MEDIUM_KIND (${MEDIUM_SOURCE:-unknown})"
 }
 
 # The installer labels every root filesystem "eagle-root" and writes
@@ -256,12 +272,14 @@ find_existing_install() {
 medium_removal_hint() {
     if [ "$INSTALL_ENV" = "vm" ] && [ "$MEDIUM_KIND" = "optical disc" ]; then
         printf 'Detach the installer ISO from the VM optical drive before starting the VM again.'
-    elif [ "$MEDIUM_KIND" = "optical disc" ]; then
-        printf 'Remove the installation disc before starting the machine again.'
     elif [ "$INSTALL_ENV" = "vm" ]; then
         printf 'Detach the installer image from the VM before starting it again.'
-    else
+    elif [ "$MEDIUM_KIND" = "optical disc" ]; then
+        printf 'Remove the installation disc before starting the machine again.'
+    elif [ "$MEDIUM_KIND" = "USB disk" ]; then
         printf 'Remove the USB stick before starting the machine again.'
+    else
+        printf 'Remove the installation medium before starting the machine again.'
     fi
 }
 
@@ -302,15 +320,23 @@ passwordbox() { whiptail --title "$1" --passwordbox "$2" 12 72 3>&1 1>&2 2>&3; }
 yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
 yesno_no() { whiptail --title "$1" --defaultno --yesno "$2" 20 78; }
 
+save_log_to_target() {
+    if mountpoint -q "$TARGET"; then
+        install -D -m 0640 "$LOG_FILE" "$TARGET/var/log/eagle-installer.log" \
+            2>/dev/null || true
+    fi
+}
+
 fail() {
     set +e
     log "ERROR: $*"
+    save_log_to_target
     whiptail --title "Installation failed" --textbox "$LOG_FILE" 22 78 || true
     whiptail --title "Installation failed" --msgbox \
         "The installer stopped. The log is also at /var/log/eagle-installer.log.
 
-The target disk has been unmounted. The machine will power off; start it
-again to retry." 16 74 || true
+Any mounted target filesystem has been unmounted. The machine will power
+off; start it again to retry." 16 74 || true
     discard_target
     sync
     poweroff -f || reboot -f || true
@@ -381,12 +407,13 @@ on_error() {
     trap - ERR
     set +e
     log "Unexpected failure (exit $rc) near line $line"
+    save_log_to_target
     whiptail --title "Installation failed" --textbox "$LOG_FILE" 22 78 || true
     whiptail --title "Installation failed" --msgbox \
         "The installer stopped. The log is also at /var/log/eagle-installer.log.
 
-The target disk has been unmounted. The machine will power off; start it
-again to retry." 16 74 || true
+Any mounted target filesystem has been unmounted. The machine will power
+off; start it again to retry." 16 74 || true
     discard_target
     sync
     poweroff -f || reboot -f || true
@@ -1170,12 +1197,14 @@ configure_grub_defaults() {
     log "wrote /etc/default/grub with kernel arguments: $cmdline"
 }
 
+uefi_boot_ids() {
+    chroot "$TARGET" efibootmgr 2>/dev/null |
+        sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*/\1/p' | sort
+}
+
 set_uefi_boot_order() {
-    local entry order new n check
+    local entry=$1 order new n check
     local -a others=()
-    entry=$(chroot "$TARGET" efibootmgr 2>/dev/null |
-        awk '/^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]\*?[[:space:]]+Eagle OS/ {
-            gsub(/^Boot/, "", $1); gsub(/\*/, "", $1); print $1; exit }')
     [ -n "$entry" ] || return 1
     order=$(chroot "$TARGET" efibootmgr 2>/dev/null |
         sed -n 's/^BootOrder:[[:space:]]*//p' | head -n 1)
@@ -1205,7 +1234,7 @@ set_uefi_boot_order() {
 }
 
 install_bootloader() {
-    local partnum=""
+    local partnum="" before after entry
     info "Boot loader" "Installing the boot loader..."
     if [ "$USE_UEFI" -eq 1 ]; then
         # The confirmation already happened before anything was formatted or
@@ -1213,14 +1242,25 @@ install_bootloader() {
         run_target grub-install --target=x86_64-efi --efi-directory=/boot/efi \
             --bootloader-id=eagle-os --removable
         # The removable loader covers firmware that only follows the fallback
-        # path; add an NVRAM entry too when the firmware allows it.
+        # path; add an NVRAM entry too when the firmware allows it. Promote
+        # the entry created by this install, not a stale one from an earlier
+        # attempt or another disk.
         partnum=$(lsblk -no PARTN "$ESP_PART" 2>/dev/null | head -n 1 | tr -d ' ')
         if [[ "$partnum" =~ ^[0-9]+$ ]] &&
             chroot "$TARGET" sh -c 'command -v efibootmgr >/dev/null 2>&1'; then
-            run_target_optional efibootmgr -c -d "$DISK" -p "$partnum" \
-                -L "Eagle OS" -l '\EFI\BOOT\BOOTX64.EFI'
-            if ! set_uefi_boot_order; then
-                log "Warning: could not put Eagle OS first in the UEFI boot order"
+            before=$(uefi_boot_ids || true)
+            if chroot "$TARGET" efibootmgr -c -d "$DISK" -p "$partnum" \
+                -L "Eagle OS" -l '\EFI\BOOT\BOOTX64.EFI' >> "$LOG_FILE" 2>&1; then
+                after=$(uefi_boot_ids || true)
+                entry=$(comm -13 <(printf '%s\n' "$before") \
+                    <(printf '%s\n' "$after") | head -n 1 || true)
+                if [ -z "$entry" ]; then
+                    log "Warning: efibootmgr did not create a new Eagle OS boot entry"
+                elif ! set_uefi_boot_order "$entry"; then
+                    log "Warning: could not put Eagle OS first in the UEFI boot order"
+                fi
+            else
+                log "Warning: efibootmgr could not create an Eagle OS boot entry"
             fi
         fi
     else
@@ -1404,8 +1444,9 @@ VMware
   "Connect at power on".
 
 QEMU / virt-manager
-  Run: virsh change-media <vm-name> sda --eject
-  Or open the VM details, select the CD-ROM device, and click Disconnect.
+  Open the VM details, select the CD-ROM device, and click Disconnect.
+  Or list the targets with: virsh domblklist <vm-name> --details
+  and eject the CD-ROM: virsh change-media <vm-name> <target> --eject
 
 Hyper-V
   Media > DVD Drive > Eject.
@@ -1421,11 +1462,7 @@ EOF
 
 finish() {
     local action hint
-    # Keep a copy of the log on the installed system for recovery.
-    if mountpoint -q "$TARGET"; then
-        install -D -m 0640 "$LOG_FILE" "$TARGET/var/log/eagle-installer.log" \
-            2>/dev/null || true
-    fi
+    save_log_to_target
     sync
     hint=$(medium_removal_hint)
     while :; do
@@ -1459,7 +1496,10 @@ Reboot now?"; then
                 fi
                 discard_target
                 sync
-                reboot -f || true
+                if ! reboot -f; then
+                    sync
+                    poweroff -f || true
+                fi
                 exit 0
                 ;;
             *)

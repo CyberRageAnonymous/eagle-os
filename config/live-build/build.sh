@@ -413,6 +413,10 @@ fi
 if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
     if grep -qF 'Install Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
         grep -qF 'Boot installed Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'insmod ext2' "$WORK/binary/boot/grub/grub.cfg" &&
+        grep -qF 'insmod btrfs' "$WORK/binary/boot/grub/grub.cfg" &&
+        [ -f "$WORK/binary/boot/grub/x86_64-efi/ext2.mod" ] &&
+        [ -f "$WORK/binary/boot/grub/x86_64-efi/btrfs.mod" ] &&
         grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed' \
             "$WORK/binary/boot/grub/grub.cfg" &&
         grep -qF 'set default=eagle-installed' "$WORK/binary/boot/grub/grub.cfg" &&
@@ -423,7 +427,7 @@ if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
         ! grep -qF 'Try Eagle OS' "$WORK/binary/boot/grub/grub.cfg"; then
         log "OK: GRUB install-only menu with installed-system escape hatch present"
     else
-        die "GRUB menu is missing Install Eagle OS or the Boot installed Eagle OS escape hatch"
+        die "GRUB menu is missing Install Eagle OS, its filesystem modules, or the Boot installed Eagle OS escape hatch"
     fi
 fi
 

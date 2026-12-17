@@ -42,6 +42,18 @@ grep -qF 'menuentry "Boot installed Eagle OS" --hotkey=b --id=eagle-installed' "
     fail "Boot installed Eagle OS entry is missing"
 grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed' "$cfg" ||
     fail "installed-system marker search is missing"
+if ! awk '
+    /^insmod part_gpt$/ { part = 1 }
+    /^insmod ext2$/ { ext = 1 }
+    /^insmod btrfs$/ { btrfs = 1 }
+    /^search --no-floppy --file --set=eagle_inst_dev \/etc\/eagle-os\/installed$/ && !seen {
+        seen = 1
+        if (!(part && ext && btrfs)) bad = 1
+    }
+    END { exit !(seen && !bad) }
+' "$cfg"; then
+    fail "filesystem and partition drivers are not loaded before the marker search"
+fi
 grep -qF 'set default=eagle-installed' "$cfg" ||
     fail "installed-system default is missing"
 grep -qF 'set prefix=($eagle_inst_dev)/boot/grub' "$cfg" ||

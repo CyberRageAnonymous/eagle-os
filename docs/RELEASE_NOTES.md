@@ -66,7 +66,8 @@ RAM (4 GB recommended).
   refuses to install onto the disk holding the boot medium, requires backup
   confirmation and (in erase mode) typing the exact device path, writes
   `/etc/fstab` by UUID, installs GRUB (with a removable UEFI fallback,
-  NVRAM entry and `BootOrder` promotion when firmware allows), writes an
+  an NVRAM entry created for this install and `BootOrder` promotion when
+  firmware allows), writes an
   `/etc/eagle-os/installed` marker on the target, and removes the locked
   live account, its defence-in-depth sudo rule and any autologin. The root
   password is locked; the user you create is the only login. The completion

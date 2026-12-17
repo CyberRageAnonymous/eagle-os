@@ -144,7 +144,8 @@ What to do:
      "Connect at power on".
    - **QEMU / virt-manager:** open the VM details, select the CD-ROM
      device, click Disconnect, or run
-     `virsh change-media <vm-name> sda --eject`.
+     `virsh domblklist <vm-name> --details`, then eject the CD-ROM with
+     `virsh change-media <vm-name> <target> --eject`.
    - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
      VM settings.
 3. Move the virtual hard disk above the CD/DVD drive in the VM boot
@@ -188,10 +189,11 @@ If the disk list does not contain the disk you want to install to:
 
 The installer logs everything to `/var/log/eagle-installer.log` and shows
 that log on failure. Read the last lines to find the failing step; it
-unmounts the target, removes any temporary chroot policy, and powers the
-machine off so it cannot immediately boot the installer again. Fix the
-cause, then start the machine again with the install medium and run the
-installer again. The log is also copied to the installed system at
+saves the log to the target when the target is mounted, unmounts it,
+removes any temporary chroot policy, and powers the machine off so it
+cannot immediately boot the installer again. Fix the cause, then start
+the machine again with the install medium and run the installer again.
+The log is also copied to the installed system at
 `/var/log/eagle-installer.log` when the installation finishes.
 
 Common causes:

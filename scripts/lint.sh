@@ -253,6 +253,19 @@ if grep -q 'poweroff -f || reboot -f || true' "$INSTALLER" &&
 else
     bad "installer still has an unconditional reboot path"
 fi
+if grep -q '^uefi_boot_ids()' "$INSTALLER" &&
+    grep -qF 'set_uefi_boot_order "$entry"' "$INSTALLER" &&
+    grep -qF 'comm -13' "$INSTALLER"; then
+    ok "UEFI boot order promotes only the entry created by this install"
+else
+    bad "UEFI boot order promotion must target the newly created boot entry"
+fi
+if grep -q '^save_log_to_target()' "$INSTALLER" &&
+    [ "$(grep -c 'save_log_to_target' "$INSTALLER")" -ge 4 ]; then
+    ok "installer preserves the failure log on the target when possible"
+else
+    bad "installer failure paths must save the log to a mounted target"
+fi
 if grep -qF 'installed-system marker leaked into the live image' config/live-build/build.sh &&
     grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' config/live-build/build.sh; then
     ok "ISO build gates the marker leak and menu escape hatch"

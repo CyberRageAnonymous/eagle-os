@@ -257,9 +257,9 @@ recommended sequence is:
    - **VMware:** VM > Settings > CD/DVD > disconnect the drive and clear
      "Connect at power on".
    - **QEMU / virt-manager:** open the VM details, select the CD-ROM
-     device, and click Disconnect, or run
-     `virsh change-media <vm-name> sda --eject` (use the actual device
-     name shown by the VM).
+     device, and click Disconnect. Or list the targets with
+     `virsh domblklist <vm-name> --details` and eject the CD-ROM with
+     `virsh change-media <vm-name> <target> --eject`.
    - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
      VM settings.
 3. Start the VM again. On UEFI the boot menu detects the installed
@@ -379,10 +379,10 @@ the steps, in order, are:
       live-boot components;
     - then installs GRUB. On UEFI it writes the removable fallback
       loader, adds an `Eagle OS` NVRAM boot entry when the firmware
-      permits it, and moves that entry to the front of the UEFI
-      `BootOrder` (it logs a warning if the firmware rejects or ignores
-      the change). On BIOS it writes the boot loader to the selected
-      disk.
+      permits it, and moves the entry created by this install to the
+      front of the UEFI `BootOrder` (it logs a warning if the firmware
+      rejects or ignores the change, and never promotes an older entry).
+      On BIOS it writes the boot loader to the selected disk.
     - writes `/etc/eagle-os/installed` on the target with the installed
       version, timestamp, environment, disk, root partition, and
       filesystem. The ISO boot menus use this marker to detect an
@@ -403,7 +403,9 @@ Two exits are worth knowing about before you start:
   (with the medium still attached if you are retrying) to retry.
 - A **failed installation** shows the log at
   `/var/log/eagle-installer.log`, unmounts the target, and powers the
-  machine off. Check the log, fix the cause, and start the machine again
+  machine off. When the target filesystem is mounted, the log is also
+  copied to `/var/log/eagle-installer.log` on that filesystem before it
+  is unmounted. Check the log, fix the cause, and start the machine again
   with the install medium to try once more.
 
 Installing next to another operating system is done at your own risk; the
@@ -581,9 +583,10 @@ The detailed version of this section is
   back to on the boot medium. Start the machine again with the install
   medium attached to restart the installer.
 - **Installation failed:** the installer shows the log at
-  `/var/log/eagle-installer.log`, unmounts the target, and powers the
-  machine off. Check the log for the failing step, fix the cause (disk,
-  partition, ESP), and start the machine again with the install medium.
+  `/var/log/eagle-installer.log`, copies it to the target when the target
+  is mounted, unmounts the target, and powers the machine off. Check the
+  log for the failing step, fix the cause (disk, partition, ESP), and
+  start the machine again with the install medium.
 - **After installation the machine returns to the installer menu (VM
   reboot loop):** the VM is still booting the ISO/CD-ROM ahead of the
   hard disk. Detach the ISO from the VM's optical drive, then start the

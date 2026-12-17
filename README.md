@@ -100,9 +100,9 @@ USB 3 stick is strongly recommended).
 Cancelling any prompt before changes are written shows "Installation
 cancelled" and powers the machine off; there is no fallback to a desktop.
 A failed installation shows the log at
-`/var/log/eagle-installer.log`, unmounts the target, and powers the
-machine off so it cannot immediately boot the installer again. Start it
-again to retry.
+`/var/log/eagle-installer.log` (also copied to the target when it is
+mounted), unmounts the target, and powers the machine off so it cannot
+immediately boot the installer again. Start it again to retry.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).

@@ -41,6 +41,13 @@ esac
 {
     echo 'source /boot/grub/config.cfg'
     echo
+    echo '# Load the partition and filesystem drivers needed to find an installed'
+    echo '# root; the marker search itself is built into the EFI core image.'
+    echo 'insmod part_gpt'
+    echo 'insmod part_msdos'
+    echo 'insmod ext2'
+    echo 'insmod btrfs'
+    echo
     echo '# The installer writes this marker only on a working installed root, so'
     echo '# searching for it never matches the ISO itself. Store the device in'
     echo '# a separate variable; do not change $root here, because the Install'

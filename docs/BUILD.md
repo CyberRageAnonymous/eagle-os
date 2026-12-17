@@ -327,7 +327,10 @@ menu is GRUB with the theme staged from `config/branding/grub/theme.txt`
 `config/hooks/normal/0800-menu.hook.binary` rewrites the generated GRUB menu
 with `set timeout=30`, a marker search for `/etc/eagle-os/installed` that
 sets `default=eagle-installed` when found (otherwise `default=0`), and the
-**Boot installed Eagle OS** entry. The installed system's GRUB menu is
+**Boot installed Eagle OS** entry. The hook loads `part_gpt`, `part_msdos`,
+`ext2` and `btrfs` before the marker search so the search can read installed
+roots; the build fails if the `ext2` or `btrfs` GRUB module is not staged in
+the ISO's EFI GRUB directory. The installed system's GRUB menu is
 a separate, plain menu written by the installer (timeout 5, `quiet splash`)
 and does not use the boot-menu entries.
 

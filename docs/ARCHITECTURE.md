@@ -386,9 +386,11 @@ needed. The script's main flow:
     (`grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable`
     for UEFI, or `grub-install --target=i386-pc <disk>` for BIOS) and run
     `update-grub`. On UEFI it also adds an `Eagle OS` NVRAM entry with
-    `efibootmgr`, moves it to the front of `BootOrder`, and logs a warning
-    without failing the install if firmware rejects or ignores the change;
-    the removable `\EFI\BOOT\BOOTX64.EFI` loader remains the fallback. After
+    `efibootmgr`, captures the entry created by this install, moves that
+    entry to the front of `BootOrder`, and logs a warning without failing
+    the install if firmware rejects or ignores the change; stale Eagle OS
+    entries are never promoted, and the removable
+    `\EFI\BOOT\BOOTX64.EFI` loader remains the fallback. After
     GRUB is installed it writes `/etc/eagle-os/installed` on the target
     (version, timestamp, environment, disk, root, filesystem), which the ISO
     boot menus use to detect the installation. It then writes the target
@@ -397,11 +399,13 @@ needed. The script's main flow:
     **Reboot now**, and **Show boot instructions** (per-hypervisor ISO
     detach steps). The installer never ejects the live optical device while
     the running system still uses it. All output is appended to
-    `/var/log/eagle-installer.log`; failures display that log in a textbox,
-    discard the target (removing `policy-rc.d` and unmounting `/target`),
-    and power off. Cancelling a question before changes are written shows a
-    message and powers off, because there is no live desktop to fall back
-    to. A successful poweroff/reboot also discards the target cleanly.
+    `/var/log/eagle-installer.log`; failures copy the log to the target when
+    it is mounted, display it in a textbox, discard the target (removing
+    `policy-rc.d` and unmounting `/target`), and power off. Cancelling a
+    question before changes are written shows a message and powers off,
+    because there is no live desktop to fall back to. A successful
+    poweroff/reboot also discards the target cleanly; if a requested reboot
+    fails, the installer falls back to powering off.
 
 The user password is hashed with `openssl passwd -6` and written with
 `chpasswd -e` inside the chroot, so the target's PAM policy cannot reject a
@@ -508,7 +512,8 @@ Disable Secure Boot to boot Eagle OS; signing the kernel is not implemented.
 
 On UEFI installs the installer writes GRUB's removable fallback loader
 (`\EFI\BOOT\BOOTX64.EFI`) and, when `efibootmgr` is available and the firmware
-accepts NVRAM changes, also creates an `Eagle OS` boot entry and promotes it
-to the front of `BootOrder`. It reads `BootOrder` back and logs a warning if
-the firmware rejected or rewrote the change; the removable loader still
-provides a boot path on firmware that ignores NVRAM boot order.
+accepts NVRAM changes, also creates an `Eagle OS` boot entry and promotes the
+entry created by this install (identified by comparing the boot entries before
+and after creation) to the front of `BootOrder`. It reads `BootOrder` back and
+logs a warning if the firmware rejected or rewrote the change; the removable
+loader still provides a boot path on firmware that ignores NVRAM boot order.
