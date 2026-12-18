@@ -3,9 +3,9 @@
 #
 # live-build generates boot/grub/grub.cfg with "Live system" labels; rewrite
 # it to offer the install entry, a boot-installed-system escape hatch and
-# utilities. BIOS users get the same choices from isolinux. Keep the kernel
-# and initrd paths and the whole kernel command line from the generated
-# file, findiso=${iso_path} included.
+# utilities. Both BIOS (grub-pc) and UEFI (grub-efi) boot from this menu. Keep
+# the kernel and initrd paths and the whole kernel command line from the
+# generated file, findiso=${iso_path} included.
 set -euo pipefail
 
 GRUB_CFG="boot/grub/grub.cfg"
@@ -31,6 +31,12 @@ strip_linux() {
     sed -E 's#^[[:space:]]*linux[[:space:]]+/live/vmlinuz[^[:space:]]*[[:space:]]*##'
 }
 
+# The EFI image ships unicode.pf2 at boot/grub/unicode.pf2. The BIOS package
+# copy places it under boot/grub/i386-pc/; move a copy next to config.cfg.
+if [ ! -f boot/grub/unicode.pf2 ] && [ -f boot/grub/i386-pc/unicode.pf2 ]; then
+    cp -f boot/grub/i386-pc/unicode.pf2 boot/grub/unicode.pf2
+fi
+
 live_append="$(printf '%s\n' "${linux_lines[0]}" | strip_linux)"
 verify_append="$live_append"
 case " $verify_append " in
@@ -42,11 +48,15 @@ esac
     echo 'source /boot/grub/config.cfg'
     echo
     echo '# Load the partition and filesystem drivers needed to find an installed'
-    echo '# root; the marker search itself is built into the EFI core image.'
+    echo '# root. The EFI core image already includes search; the BIOS core image'
+    echo '# does not, so load search from the ISO there.'
     echo 'insmod part_gpt'
     echo 'insmod part_msdos'
     echo 'insmod ext2'
     echo 'insmod btrfs'
+    echo 'if [ "${grub_platform}" != "efi" ]; then'
+    echo '    insmod search'
+    echo 'fi'
     echo
     echo '# The installer writes this marker only on a working installed root, so'
     echo '# searching for it never matches the ISO itself. Store the device in'

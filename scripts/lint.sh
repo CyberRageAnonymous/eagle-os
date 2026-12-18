@@ -273,6 +273,51 @@ else
     bad "ISO build is missing the marker leak gate or menu escape-hatch check"
 fi
 
+# Back navigation is limited to the reversible wizard. The final
+# confirmation leads to the install state and never back into a step.
+if grep -q '^wizard_run()' "$INSTALLER" &&
+    grep -q '^wizard_next()' "$INSTALLER" &&
+    grep -qF -- '--cancel-button "Back"' "$INSTALLER" &&
+    grep -qF "confirm) printf 'install\n'" "$INSTALLER" &&
+    grep -qF 'cancel_install "$WIZARD_STATE"' "$INSTALLER"; then
+    ok "installer wizard has visible Back controls and a first-step exit"
+else
+    bad "installer wizard Back controls are incomplete"
+fi
+if awk '
+    /^main\(\)/ { in_main = 1 }
+    in_main && /wizard_run/ { wizard = NR }
+    in_main && /partition_disk/ { dest = NR }
+    in_main && /finalize_target/ { final = NR }
+    END { exit !(wizard && dest && final && wizard < dest && dest < final) }
+' "$INSTALLER"; then
+    ok "installer runs the Back-capable wizard before destructive steps"
+else
+    bad "destructive installer steps must run after the wizard"
+fi
+if awk '
+    /^(partition_disk|format_root|mount_target|copy_system|finalize_target)\(\)/ {
+        in_dest = 1
+        next
+    }
+    in_dest && /^}/ { in_dest = 0 }
+    in_dest && /(Back|ui_menu|ui_input|ui_password|ui_yesno)/ { found = 1 }
+    END { exit found }
+' "$INSTALLER"; then
+    ok "no Back path inside the destructive installer functions"
+else
+    bad "destructive installer functions must not offer a Back path"
+fi
+cancel_funcs=$(awk '
+    /^[a-z_]+\(\) \{/ { fn = $1; sub(/\(\)/, "", fn) }
+    /cancel_install/ && fn != "" { print fn }
+' "$INSTALLER" | sort -u | tr '\n' ' ')
+if [ "$cancel_funcs" = "cancel_install show_existing_install step_welcome wizard_run " ]; then
+    ok "cancel/poweroff is limited to the first step and the existing-install gate"
+else
+    bad "cancel_install must not be used as Back at later wizard steps (used in: $cancel_funcs)"
+fi
+
 # ---------------------------------------------------------------------------
 # 11. Result
 # ---------------------------------------------------------------------------

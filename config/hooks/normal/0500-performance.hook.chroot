@@ -138,6 +138,42 @@ disable_if_present clamav-daemon.service
 # Metasploit pulls in PostgreSQL; keep it off at boot on the live image.
 # Start it on demand for msfdb with: systemctl start postgresql
 disable_if_present postgresql.service
+# The extended security toolkit ships many optional daemons.  Keep them
+# installed but off at boot so they do not compete for RAM, ports or the
+# firewall on a 2 GB machine; start what you need with systemctl.
+disable_if_present firewalld.service
+disable_if_present fail2ban.service
+disable_if_present crowdsec.service
+disable_if_present crowdsec-firewall-bouncer.service
+disable_if_present opensnitch.service
+disable_if_present suricata.service
+disable_if_present psad.service
+disable_if_present sshguard.service
+disable_if_present iwd.service
+disable_if_present tor.service
+disable_if_present privoxy.service
+disable_if_present tinyproxy.service
+disable_if_present stunnel4.service
+disable_if_present dnscrypt-proxy.service
+disable_if_present dnscrypt-proxy.socket
+disable_if_present dnsmasq.service
+disable_if_present hostapd.service
+disable_if_present pcscd.service
+disable_if_present usbauth.service
+disable_if_present tangd.socket
+disable_if_present mandos.service
+disable_if_present mandos-client.service
+disable_if_present portsentry.service
+disable_if_present fwknop-server.service
+disable_if_present ferm.service
+disable_if_present dnsproxy.service
+disable_if_present snowflake-proxy.service
+disable_if_present redsocks.service
+disable_if_present shorewall.service
+disable_if_present shorewall6.service
+disable_if_present firehol.service
+disable_if_present arno-iptables-firewall.service
+disable_if_present clamav-freshclam.timer
 # earlyoom owns the low-memory policy; systemd-oomd can kill whole desktop
 # cgroups and make applications disappear under memory pressure.
 mask_if_present systemd-oomd.service

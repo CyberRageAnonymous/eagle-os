@@ -1,10 +1,11 @@
 # Security policy and defaults
 
 Eagle OS is a Debian 13 (trixie) install-only XFCE distribution aimed
-at penetration testing, forensics and everyday desktop use. The USB
-medium always installs to a disk; it never opens a live desktop. This
-document describes what is hardened by default, what is intentionally
-permissive, and how to report a vulnerability.
+at penetration testing, forensics and everyday desktop use. Its 529-entry
+security toolkit is installed in the image. The USB medium always installs
+to a disk; it never opens a live desktop. This document describes what is
+hardened by default, what is intentionally permissive, and how to report a
+vulnerability.
 
 The authoritative package list is
 `config/live-build/packages-security.list.chroot`; the hardening files live in
@@ -41,6 +42,10 @@ The authoritative package list is
   applies to the installed system.
 - AppArmor only enforces the profiles that ship and are loaded. It is not a
   sandbox for arbitrary binaries you run yourself.
+- Optional security daemons (alternative firewalls, IDS/IPS engines, proxies,
+  Tor, access-point and smartcard services) ship installed but disabled at
+  boot. Enabling one changes the network exposure and should be a deliberate
+  choice; see [SECURITY_TOOLS.md](SECURITY_TOOLS.md#optional-security-services).
 
 ## Defaults at a glance
 
@@ -52,6 +57,7 @@ The authoritative package list is
 | sudo | `use_pty`, `env_reset`, 15-minute timestamp, log to `/var/log/sudo.log` | `sudo -l`, `sudo cat /etc/sudoers.d/00-eagle-hardening` |
 | root account | password locked, home `0700` | `sudo passwd -S root`, `ls -ld /root` |
 | SSH server | not installed | `ss -ltnp \| grep :22` |
+| Optional security daemons | installed but disabled at boot | `systemctl is-enabled fail2ban tor suricata` |
 | auditd | enabled when installed | `systemctl status auditd` |
 | Password quality | `libpam-pwquality` requires at least 8 characters and rejects the username; class, repeat and dictionary checks are disabled, matching Kali's usable-password policy | `sudo cat /etc/security/pwquality.conf` |
 
@@ -115,6 +121,13 @@ sudo ufw disable
 sudo ufw enable
 ```
 
+The toolkit's optional daemons are installed but disabled at boot, so they
+do not open ports or alter the UFW ruleset. Start only the services you need
+and check their configuration first. In particular, do not enable an
+alternative firewall manager (`firewalld`, `shorewall`, `firehol`,
+`arno-iptables-firewall` or `ferm`) at the same time as UFW unless you intend
+it to replace UFW.
+
 ## Secure Boot and signed code
 
 Secure Boot is **not supported**. The kernel is a custom unsigned build
@@ -146,6 +159,7 @@ release signing yet in v1.0.
 | Your account | - | `sudo` group, password (minimum 8 characters) |
 | Persistence | none (install-only) | changes persist |
 | Firewall/AppArmor/sysctl | same defaults, applied from the squashfs | same defaults on disk |
+| Optional security daemons | disabled at boot | disabled at boot |
 | SSH server | not installed | not installed |
 
 The boot medium runs from a read-only squashfs with an overlay, so hardening

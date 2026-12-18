@@ -20,26 +20,26 @@ medium always starts the text installer and never opens a live desktop.
 +---------------------------------------------------------------+
 |  Custom Linux 6.12.y kernel (Debian config + eagle fragment)   |
 +---------------------------------------------------------------+
-|  Firmware: BIOS (isolinux) or UEFI (GRUB), shared hybrid ISO   |
+|  Firmware: GRUB on BIOS and UEFI, shared hybrid ISO            |
 +---------------------------------------------------------------+
 ```
 
 ## Boot flow
 
-1. Firmware boots isolinux (legacy BIOS) or GRUB (UEFI) from the hybrid ISO.
-   The menu templates are in `config/bootloaders/syslinux_common/`,
-   `config/bootloaders/isolinux/` and `config/bootloaders/grub-pc/`. Both
-   bootloaders show an install-only menu with a 30-second timeout:
-   **Install Eagle OS** is the default entry and boots with
-   `eagle.installer=1`; both also offer **Boot installed Eagle OS** entries
-   (first hard disk / next BIOS boot device via `localboot` on isolinux;
-   marker search and GRUB configfile on UEFI). A **Utilities** submenu holds
-   HDT on isolinux, or UEFI Firmware Settings and medium verification on
-   GRUB. There is no live-session or safe-graphics entry. The GRUB menu is
-   implemented by `config/hooks/normal/0800-menu.hook.binary`, which
-   rewrites the generated `grub.cfg` while preserving live-build's kernel
-   command line. When an installed system's `/etc/eagle-os/installed`
-   marker is found, GRUB flips its default to **Boot installed Eagle OS**.
+1. Firmware boots GRUB from the hybrid ISO: `grub-pc` on legacy BIOS and
+   `grub-efi` on UEFI (`--bootloaders "grub-pc,grub-efi"` in
+   `config/live-build/build.sh`). The shared menu is implemented by
+   `config/hooks/normal/0800-menu.hook.binary`, which rewrites the generated
+   `grub.cfg` while preserving live-build's kernel command line, and the
+   platform setup lives in `config/bootloaders/grub-pc/config.cfg`. The menu
+   stays visible for 30 seconds: **Install Eagle OS** is the default on a
+   fresh boot and boots with `eagle.installer=1`; **Boot installed Eagle OS**
+   searches for `/etc/eagle-os/installed`, sets the installed disk's
+   `prefix`, and loads its `grub.cfg`. When the marker is found, that entry
+   becomes the default, so a reboot with the ISO still attached boots the
+   installed system on both BIOS and UEFI. A **Utilities** submenu holds UEFI
+   Firmware Settings on UEFI and medium verification on both. There is no
+   live-session or safe-graphics entry.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh` (it includes `live-config.noautologin`).
@@ -67,8 +67,9 @@ which the installer writes to `/dev/console` and `/dev/ttyS0` at startup;
 `scripts/uefi-smoke-test.sh` does the same through OVMF.
 `scripts/test-boot-menu.sh` runs the GRUB menu hook against a synthetic
 `grub.cfg` (validated with `grub-script-check` when installed) and checks
-the isolinux entries. Manual VM testing covers the rest of the installer,
-including an installation and the post-install reboot.
+the BIOS search loading, font staging and installed-system default. Manual
+VM testing covers the rest of the installer, including an installation and
+the post-install reboot.
 
 ## Source tree
 
@@ -78,7 +79,7 @@ eagle-os/
 |   |-- branding/                     os-release, lsb-release, issue, motd,
 |   |   |                             ascii-logo.txt, wallpapers/, plymouth/,
 |   |   |                             grub/, syslinux/, xfce4/
-|   |-- bootloaders/                  isolinux and syslinux menu templates
+|   |-- bootloaders/                  GRUB menu setup (BIOS/UEFI) and live theme
 |   |-- hooks/normal/
 |   |   |-- 0100-branding.hook.chroot identity, theme, hostname, GRUB config
 |   |   |-- 0150-initramfs.hook.chroot create missing initrd images
@@ -198,8 +199,9 @@ checks that `out/kernel/linux-image-*.deb` exists, then runs a `debian:trixie`
 container with `--privileged`, mounting the repo at `/build` and passing
 `KERNEL_DEBS` and `WORK=/build/work/iso`. Inside the container it installs
 `live-build`, `debootstrap`, `xorriso`, `squashfs-tools`, `rsync`, SVG tools,
-isolinux/syslinux, GRUB/BIOS and EFI packages, `shim-signed`, `mtools`,
-`dosfstools` and helpers, then calls `config/live-build/build.sh`. Ownership of
+isolinux/syslinux (for live-build's ISO dependency check), GRUB/BIOS and EFI
+packages, `shim-signed`, `mtools`, `dosfstools` and helpers, then calls
+`config/live-build/build.sh`. Ownership of
 `out` and `work` is returned to the host user afterwards.
 
 `config/live-build/build.sh` (runs as root) does the following:
@@ -218,7 +220,7 @@ isolinux/syslinux, GRUB/BIOS and EFI packages, `shim-signed`, `mtools`,
    `wallpapers/source/cobalt-halo.png` to the default 1920x1080
    `eagle-wallpaper.png`, reuse it as the GRUB theme background, and copy
    `grub/theme.txt`. Place `syslinux/splash.svg` in `config/bootloaders/`;
-   live-build renders it for isolinux (640x480) and GRUB (800x600).
+   live-build renders it for the GRUB boot menu (800x600).
 5. Call `lb config` with the options below and then `lb build`.
 6. Copy the largest produced ISO to
    `out/eagle-os-<VERSION>-amd64.hybrid.iso` and write its `.sha256`.
@@ -277,9 +279,13 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   packages stay installed so the installer can copy a complete desktop to the
   target.
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
-  Security** menu, its submenus and one launcher per installed security tool.
-  Command-line tools open a QTerminal with their help text; Wireshark, Zenmap,
-  Gufw and ClamTK start directly. The menu definition is inserted into
+  Security** menu and its submenus, plus 99 curated launchers covering common
+  workflows (most CLI tools open a QTerminal with their help text and a ready
+  shell; graphical front ends such as Wireshark, Zenmap, Gufw and ClamTK
+  start directly, and Metasploit opens a terminal running `msfconsole`). It
+  skips tools whose binary is not installed, so
+  the menu stays valid, and the remaining packages in the 529-entry toolkit
+  are used from a terminal. The menu definition is inserted into
   `/etc/xdg/menus/xfce-applications.menu` so it does not depend on the
   session's `XDG_MENU_PREFIX`.
 - `0275-terminal.hook.chroot`: selects QTerminal as
@@ -301,8 +307,15 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
 - `0500-performance.hook.chroot`: configures zram compressed swap, a single
   earlyoom policy (systemd-oomd is masked), TLP, the low-RAM sysctl/journald
   limits and systemd stop timeouts, and disables boot-time services that are
-  not needed on the boot medium (ModemManager, ClamAV daemons, standalone
-  wpa_supplicant, CUPS daemon in favour of socket activation).
+  not needed on the boot medium (ModemManager, ClamAV daemons and its update
+  timer, standalone wpa_supplicant, CUPS daemon in favour of socket
+  activation) as well as optional security daemons (firewalld, fail2ban,
+  crowdsec, opensnitch, suricata, psad, sshguard, iwd, tor, privoxy,
+  tinyproxy, stunnel4, dnscrypt-proxy, dnsmasq, hostapd, pcscd, usbauth,
+  tangd, mandos, portsentry, fwknop-server, ferm, dnsproxy,
+  snowflake-proxy, redsocks, shorewall, firehol and arno-iptables-firewall).
+  Those packages stay installed; start the needed unit on demand so the
+  default UFW firewall, ports and 2 GB RAM budget are not disturbed.
 - `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
   AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
   [SECURITY.md](SECURITY.md); it never installs packages.
@@ -333,7 +346,7 @@ degrades gracefully instead of failing a build.
 | `branding/wallpapers/` | six supplied source artworks; `eagle-wallpaper.png` is centre-cropped 1920x1080 from `source/cobalt-halo.png` and is the default desktop/GRUB background. The stock Xfce wallpaper set is removed at build time. |
 | `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default Plymouth theme (crest + progress bar) |
 | `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` |
-| `branding/syslinux/splash.svg` | isolinux/GRUB boot splash via `config/bootloaders/` |
+| `branding/syslinux/splash.svg` | GRUB boot splash via `config/bootloaders/` |
 | `branding/xfce4/xfce4-desktop.xml` | XFCE desktop channel settings |
 
 ## Installer design
@@ -401,11 +414,17 @@ needed. The script's main flow:
     the running system still uses it. All output is appended to
     `/var/log/eagle-installer.log`; failures copy the log to the target when
     it is mounted, display it in a textbox, discard the target (removing
-    `policy-rc.d` and unmounting `/target`), and power off. Cancelling a
-    question before changes are written shows a message and powers off,
-    because there is no live desktop to fall back to. A successful
-    poweroff/reboot also discards the target cleanly; if a requested reboot
-    fails, the installer falls back to powering off.
+    `policy-rc.d` and unmounting `/target`), and power off.
+
+Before the destructive phase the installer runs as a reversible wizard: every
+step returns `0` to continue or `10` for **Back**, and a history stack restores
+the previous step while keeping answers in globals for reuse. **Back** on the
+first Welcome screen (or the existing-installation warning, which defaults to
+**No**) cancels with an "Installation cancelled" message and powers off,
+because there is no live desktop to fall back to. Destructive work
+(partitioning, formatting and copying) runs only after the wizard's final
+confirmation. A successful poweroff/reboot also discards the target cleanly;
+if a requested reboot fails, the installer falls back to powering off.
 
 The user password is hashed with `openssl passwd -6` and written with
 `chpasswd -e` inside the chroot, so the target's PAM policy cannot reject a
@@ -439,6 +458,10 @@ are implemented in this repository:
   `NetworkManager-wait-online.service` are disabled or masked to cut boot time
   and background wakeups. PostgreSQL, pulled in by Metasploit, is also disabled
   at boot; start it on demand with `systemctl start postgresql` for `msfdb`.
+- Optional security daemons from the expanded toolkit (IDS/IPS engines,
+  alternative firewalls, proxies, `tor`, wireless AP services, smartcard
+  daemons and ClamAV's signature-update timer) are installed but disabled at
+  boot for the same reason; start them explicitly with `systemctl start`.
 - XFCE compositing is disabled by default in `xfwm4.xml`, the panel is a
   single 28 px bar, and session restore is off.
 - Only the kernel image package is staged; debug symbols and headers are kept
@@ -470,11 +493,17 @@ the boot medium are discarded on reboot.
 
 ## Security toolset strategy
 
-`packages-security.list.chroot` adds 140 packages covering
-reconnaissance, SMB/LDAP, web testing, packet capture, wireless, password
-attacks, forensics, reverse engineering, anonymity and hardware/RF work.
-`src`-level details and the full table are in
-[SECURITY_TOOLS.md](SECURITY_TOOLS.md).
+`packages-security.list.chroot` adds 529 package entries: 144 core tools
+plus a 385-package extended toolkit. Together they cover reconnaissance and
+network analysis, SMB/LDAP, web testing and exploitation, packet capture
+and TLS interception, wireless/RF/SDR, password attacks and cryptanalysis,
+forensics and incident response, reverse engineering and fuzzing,
+anonymity and tunnels, hardware/embedded/smartcard security, and host
+hardening/network defence. All are Debian trixie packages except
+`metasploit-framework`; 99 curated menu launchers cover common workflows,
+and optional daemons are disabled at boot. See
+[SECURITY_TOOLS.md](SECURITY_TOOLS.md) for the category breakdown and
+usage notes.
 
 Debian trixie is authoritative. `config/archives/kali.list.chroot` adds Kali
 rolling only as a build-time source for `metasploit-framework` and PowerShell
@@ -496,8 +525,9 @@ staged independently.
 
 ## UEFI, BIOS and Secure Boot
 
-One hybrid ISO serves both firmware paths: isolinux for legacy BIOS and GRUB
-for UEFI. The installer matches the boot mode it detects via
+One hybrid ISO serves both firmware paths with GRUB: `grub-pc` for legacy
+BIOS and `grub-efi` for UEFI. The installer matches the boot mode it detects
+via
 `/sys/firmware/efi` and installs the corresponding GRUB target. In BIOS mode
 on a GPT disk, GRUB needs a small `ef02` BIOS boot partition; erase mode
 creates a 1 MB one automatically, while a pre-existing GPT disk used in

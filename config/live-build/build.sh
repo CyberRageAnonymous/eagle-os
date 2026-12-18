@@ -162,7 +162,7 @@ else
 fi
 
 # Bootloader splash: live-build renders config/bootloaders/splash.svg itself
-# (640x480 isolinux, 800x600 GRUB) using rsvg-convert inside the chroot.
+# (800x600 GRUB) using rsvg-convert inside the chroot.
 mkdir -p "$WORK/config/bootloaders"
 if [ -f "$ROOT/config/branding/syslinux/splash.svg" ]; then
     cp -f "$ROOT/config/branding/syslinux/splash.svg" \
@@ -194,6 +194,9 @@ ARGS=(
     --linux-packages "$KERNEL_PACKAGE"
     --linux-flavours "$KERNEL_FLAVOUR"
     --debian-installer none
+    # Use GRUB for both firmware paths so the same marker search and
+    # installed-system default work on BIOS and UEFI.
+    --bootloaders "grub-pc,grub-efi"
     --bootappend-live "boot=live components live-config.noautologin quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
     --bootappend-live-failsafe "boot=live components loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0"
     --memtest none
@@ -391,44 +394,43 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     unsquashfs -cat "$SQUASH" usr/share/eagle/ascii-logo.txt 2>/dev/null | head -n1 || true
 fi
 
-# Verify the boot menus survived the live-build templates. vesamenu hides
-# every label when "menu color screen" is present, so fail instead of
-# publishing an unusable menu.
-ISO_SYSLINUX="$WORK/binary/isolinux"
-if [ -f "$ISO_SYSLINUX/stdmenu.cfg" ]; then
-    if grep -q '^[[:space:]]*menu color screen' "$ISO_SYSLINUX/stdmenu.cfg"; then
-        die "isolinux stdmenu.cfg contains menu color screen (hides the menu text)"
-    fi
-    if grep -q 'Install Eagle OS' "$ISO_SYSLINUX/live.cfg" &&
-        grep -q 'eagle.installer=1' "$ISO_SYSLINUX/live.cfg" &&
-        grep -q 'Boot installed Eagle OS' "$ISO_SYSLINUX/menu.cfg" &&
-        grep -q 'localboot 0x80' "$ISO_SYSLINUX/menu.cfg" &&
-        grep -q 'localboot -1' "$ISO_SYSLINUX/menu.cfg" &&
-        ! grep -q 'Try Eagle OS' "$ISO_SYSLINUX/live.cfg"; then
-        log "OK: isolinux install-only menu present"
-    else
-        die "isolinux menu is missing Install Eagle OS or the Boot installed Eagle OS entries"
-    fi
+# Verify the shared GRUB boot menu and both El Torito boot images (BIOS
+# grub-pc and UEFI grub-efi) survived the live-build templates.
+GRUB_DIR="$WORK/binary/boot/grub"
+GRUB_CFG="$GRUB_DIR/grub.cfg"
+if [ -f "$GRUB_CFG" ] &&
+    grep -qF 'Install Eagle OS' "$GRUB_CFG" &&
+    grep -qF 'Boot installed Eagle OS' "$GRUB_CFG" &&
+    grep -qF 'insmod part_gpt' "$GRUB_CFG" &&
+    grep -qF 'insmod part_msdos' "$GRUB_CFG" &&
+    grep -qF 'insmod ext2' "$GRUB_CFG" &&
+    grep -qF 'insmod btrfs' "$GRUB_CFG" &&
+    grep -qF 'insmod search' "$GRUB_CFG" &&
+    [ -f "$GRUB_DIR/i386-pc/ext2.mod" ] &&
+    [ -f "$GRUB_DIR/i386-pc/btrfs.mod" ] &&
+    [ -f "$GRUB_DIR/i386-pc/search.mod" ] &&
+    [ -f "$GRUB_DIR/x86_64-efi/ext2.mod" ] &&
+    [ -f "$GRUB_DIR/x86_64-efi/btrfs.mod" ] &&
+    [ -f "$GRUB_DIR/unicode.pf2" ] &&
+    grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed' \
+        "$GRUB_CFG" &&
+    grep -qF 'if [ -n "$eagle_inst_dev" ]; then' "$GRUB_CFG" &&
+    grep -qF 'set default=eagle-installed' "$GRUB_CFG" &&
+    grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' "$GRUB_CFG" &&
+    grep -qF 'set timeout=30' "$GRUB_CFG" &&
+    grep -qF 'eagle.installer=1' "$GRUB_CFG" &&
+    ! grep -qF 'Try Eagle OS' "$GRUB_CFG"; then
+    log "OK: GRUB install-only menu with installed-system default present"
+else
+    die "GRUB menu is missing the install entries, modules, font, or installed-system search"
 fi
-if [ -f "$WORK/binary/boot/grub/grub.cfg" ]; then
-    if grep -qF 'Install Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'Boot installed Eagle OS' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'insmod ext2' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'insmod btrfs' "$WORK/binary/boot/grub/grub.cfg" &&
-        [ -f "$WORK/binary/boot/grub/x86_64-efi/ext2.mod" ] &&
-        [ -f "$WORK/binary/boot/grub/x86_64-efi/btrfs.mod" ] &&
-        grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed' \
-            "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'set default=eagle-installed' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' \
-            "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'set timeout=30' "$WORK/binary/boot/grub/grub.cfg" &&
-        grep -qF 'eagle.installer=1' "$WORK/binary/boot/grub/grub.cfg" &&
-        ! grep -qF 'Try Eagle OS' "$WORK/binary/boot/grub/grub.cfg"; then
-        log "OK: GRUB install-only menu with installed-system escape hatch present"
-    else
-        die "GRUB menu is missing Install Eagle OS, its filesystem modules, or the Boot installed Eagle OS escape hatch"
-    fi
+if [ -f "$GRUB_DIR/grub_eltorito" ] &&
+    [ -f "$GRUB_DIR/efi.img" ] &&
+    grep -qF -- '-b boot/grub/grub_eltorito' "$WORK/binary/.disk/mkisofs" &&
+    grep -qF -- '-e boot/grub/efi.img' "$WORK/binary/.disk/mkisofs"; then
+    log "OK: GRUB BIOS and UEFI El Torito boot images are wired into the ISO"
+else
+    die "the ISO is missing the GRUB BIOS (grub_eltorito) or UEFI (efi.img) boot image"
 fi
 
 # xfdesktop 4.20 migrates its wallpaper settings before the window manager

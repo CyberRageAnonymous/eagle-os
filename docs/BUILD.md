@@ -173,7 +173,7 @@ success is expected because QEMU is left running. Logs go to
 `uefi-smoke-test.sh` boots the same image through OVMF and waits for the same
 `EAGLE-INSTALLER-READY` marker on the serial console (default 600 s), failing
 on an OVMF exception or kernel panic. It needs the `ovmf` package and is the
-check that catches UEFI-only handoff regressions.
+check that catches UEFI boot and handoff regressions.
 
 ## GitHub Actions dispatch
 
@@ -303,46 +303,46 @@ splash no longer shows the old numerals.
 
 ### Boot menus
 
-The BIOS and UEFI boot menus are install-only and share a 30-second timeout.
-**Install Eagle OS** is the default entry on a fresh boot, and both menus
-offer **Boot installed Eagle OS** entries. There is no live-session or
-safe-graphics entry; the **Utilities** submenus differ:
+BIOS and UEFI boot the same GRUB menu (`grub-pc` and `grub-efi`), so the
+install-only menu and the installed-system detection behave identically on
+both firmware types. The menu shares a 30-second timeout, **Install Eagle
+OS** is the default entry on a fresh boot, and **Boot installed Eagle OS**
+becomes the default once an installation is found. There is no
+live-session or safe-graphics entry:
 
 | Entry | Behaviour |
 | --- | --- |
 | **Install Eagle OS** | Default when no installed system is found; boots with `eagle.installer=1` and starts the text installer on tty1 |
-| **Boot installed Eagle OS (first hard disk)** (BIOS) | isolinux `localboot 0x80`; hands off to the first hard disk |
-| **Boot installed Eagle OS (next BIOS boot device)** (BIOS) | isolinux `localboot -1`; hands off to the next BIOS boot device if the first loops |
-| **Boot installed Eagle OS** (UEFI) | GRUB entry with `--id=eagle-installed`; searches for `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and loads its `grub.cfg`. Becomes the default after the 30-second timeout when the marker is found. |
-| **Utilities** | Sub-menu. BIOS: Hardware Detection Tool. UEFI: UEFI Firmware Settings, verify the boot medium (the check reboots after a successful verification). |
+| **Boot installed Eagle OS** | Entry with `--id=eagle-installed`; searches for `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and loads its `grub.cfg`. Becomes the default after the 30-second timeout when the marker is found. |
+| **Utilities** | Sub-menu. UEFI Firmware Settings (UEFI only) and verify the boot medium (the check reboots after a successful verification). |
 
-On BIOS systems the menu is the isolinux vesamenu
-(`config/bootloaders/isolinux/`, common templates in
-`config/bootloaders/syslinux_common/`): `vesamenu.c32` is the default
-driver, the splash SVG `config/branding/syslinux/splash.svg` is staged by
+The splash SVG `config/branding/syslinux/splash.svg` is staged by
 `config/live-build/build.sh` into `config/bootloaders/splash.svg` and
-rendered, and the timeout is 30 seconds (`timeout 300`). On UEFI systems the
-menu is GRUB with the theme staged from `config/branding/grub/theme.txt`
-(plus `background.png`, the default wallpaper described above);
-`config/hooks/normal/0800-menu.hook.binary` rewrites the generated GRUB menu
-with `set timeout=30`, a marker search for `/etc/eagle-os/installed` that
-sets `default=eagle-installed` when found (otherwise `default=0`), and the
-**Boot installed Eagle OS** entry. The hook loads `part_gpt`, `part_msdos`,
-`ext2` and `btrfs` before the marker search so the search can read installed
-roots; the build fails if the `ext2` or `btrfs` GRUB module is not staged in
-the ISO's EFI GRUB directory. The installed system's GRUB menu is
-a separate, plain menu written by the installer (timeout 5, `quiet splash`)
-and does not use the boot-menu entries.
+rendered by live-build for the 800x600 GRUB menu. The shared GRUB platform
+setup is `config/bootloaders/grub-pc/config.cfg` (it loads `all_video` on
+BIOS and `efi_gop`/`efi_uga` on UEFI). `config/hooks/normal/0800-menu.hook.binary`
+rewrites the generated GRUB menu with `set timeout=30`, a marker search for
+`/etc/eagle-os/installed` that sets `default=eagle-installed` when found
+(otherwise `default=0`), and the **Boot installed Eagle OS** entry. The hook
+loads `part_gpt`, `part_msdos`, `ext2` and `btrfs` before the marker search
+so the search can read installed roots, loads the `search` module from the
+ISO on BIOS (it is built into the EFI core image), and stages
+`boot/grub/unicode.pf2` for the BIOS theme. The build fails if the packaged
+`ext2`, `btrfs` or `search` GRUB modules or font are not staged for the
+relevant platform, or if either the BIOS `grub_eltorito` or the UEFI
+`efi.img` El Torito boot image is missing. The installed system's GRUB menu
+is a separate, plain menu written by the installer (timeout 5,
+`quiet splash`) and does not use the boot-menu entries.
 
-If you rename a boot entry, rename it in both the isolinux/syslinux
-templates and the GRUB configuration, and update
+If you rename a boot entry, update the hook, and update
 [USAGE.md](USAGE.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) to match.
-`config/live-build/build.sh` asserts that the install-only menus are present
-(`Install Eagle OS`, `eagle.installer=1`, the installed-system entries,
+`config/live-build/build.sh` asserts that the install-only menu is present
+(`Install Eagle OS`, `eagle.installer=1`, the installed-system entry,
 `configfile ($eagle_inst_dev)/boot/grub/grub.cfg`, `set default=eagle-installed`,
 no `Try Eagle OS`) and fails if `/etc/eagle-os/installed` leaks into the
 squashfs image, since that would make the ISO match itself.
-`scripts/test-boot-menu.sh` covers the hook and isolinux templates.
+`scripts/test-boot-menu.sh` covers the hook, font staging, BIOS module
+loading and platform setup.
 
 Then rebuild the ISO. The hooks treat every branding source as optional, so a
 missing file degrades gracefully instead of failing the build.

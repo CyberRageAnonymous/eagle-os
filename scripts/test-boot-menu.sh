@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# Eagle OS - regression tests for the install-only boot menus.
+# Eagle OS - regression tests for the install-only boot menu.
 #
 # Runs the GRUB menu hook against a synthetic live-build grub.cfg and checks
-# the installed-system escape hatch, then checks the isolinux templates.
+# the install-only entries, installed-system default, BIOS search loading and
+# font staging. Both BIOS and UEFI use this GRUB menu.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 HOOK="$ROOT/config/hooks/normal/0800-menu.hook.binary"
-SYSLINUX="$ROOT/config/bootloaders/syslinux_common"
+BUILD="$ROOT/config/live-build/build.sh"
+GRUB_SETUP="$ROOT/config/bootloaders/grub-pc/config.cfg"
 [ -r "$HOOK" ] || { echo "missing $HOOK" >&2; exit 1; }
+[ -r "$BUILD" ] || { echo "missing $BUILD" >&2; exit 1; }
+[ -r "$GRUB_SETUP" ] || { echo "missing $GRUB_SETUP" >&2; exit 1; }
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-mkdir -p "$tmp/boot/grub"
+mkdir -p "$tmp/boot/grub/i386-pc"
+printf 'font\n' > "$tmp/boot/grub/i386-pc/unicode.pf2"
 cat > "$tmp/boot/grub/grub.cfg" <<'EOF'
 menuentry "Live system (amd64)" {
 	linux /live/vmlinuz-6.12.121-eagle boot=live components quiet splash findiso=${iso_path}
@@ -29,6 +34,8 @@ EOF
 )
 cfg="$tmp/boot/grub/grub.cfg"
 [ -s "$cfg" ] || fail "hook produced an empty grub.cfg"
+[ -f "$tmp/boot/grub/unicode.pf2" ] ||
+    fail "hook did not stage the BIOS unicode.pf2 font at boot/grub/unicode.pf2"
 
 grep -qF 'source /boot/grub/config.cfg' "$cfg" ||
     fail "grub.cfg lost source /boot/grub/config.cfg"
@@ -44,15 +51,26 @@ grep -qF 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed
     fail "installed-system marker search is missing"
 if ! awk '
     /^insmod part_gpt$/ { part = 1 }
+    /^insmod part_msdos$/ { msdos = 1 }
     /^insmod ext2$/ { ext = 1 }
     /^insmod btrfs$/ { btrfs = 1 }
     /^search --no-floppy --file --set=eagle_inst_dev \/etc\/eagle-os\/installed$/ && !seen {
         seen = 1
-        if (!(part && ext && btrfs)) bad = 1
+        if (!(part && msdos && ext && btrfs)) bad = 1
     }
     END { exit !(seen && !bad) }
 ' "$cfg"; then
     fail "filesystem and partition drivers are not loaded before the marker search"
+fi
+guard_line=$(grep -nF 'if [ "${grub_platform}" != "efi" ]; then' "$cfg" |
+    head -n1 | cut -d: -f1 || true)
+search_line=$(grep -nF '    insmod search' "$cfg" |
+    head -n1 | cut -d: -f1 || true)
+first_search=$(grep -nF 'search --no-floppy --file --set=eagle_inst_dev' "$cfg" |
+    head -n1 | cut -d: -f1 || true)
+if [ -z "$guard_line" ] || [ -z "$search_line" ] || [ -z "$first_search" ] ||
+    [ "$search_line" -le "$guard_line" ] || [ "$search_line" -ge "$first_search" ]; then
+    fail "BIOS search module is not loaded after the platform guard and before the search"
 fi
 grep -qF 'set default=eagle-installed' "$cfg" ||
     fail "installed-system default is missing"
@@ -85,25 +103,12 @@ if (cd "$tmp/empty" && bash "$HOOK" >/dev/null 2>&1); then
     fail "hook accepted a grub.cfg without a live kernel line"
 fi
 
-# isolinux boot menu: Install stays the default, and the installed-system
-# escape hatches use localboot without a live-session entry.
-grep -qF 'menu label ^Install Eagle OS' "$SYSLINUX/live.cfg.in" ||
-    fail "isolinux Install Eagle OS label is missing"
-grep -qF 'menu default' "$SYSLINUX/live.cfg.in" ||
-    fail "isolinux Install entry is not the default"
-grep -qF 'Boot installed Eagle OS (first hard disk)' "$SYSLINUX/menu.cfg" ||
-    fail "isolinux first-hard-disk entry is missing"
-grep -qF 'localboot 0x80' "$SYSLINUX/menu.cfg" ||
-    fail "isolinux first-hard-disk localboot is missing"
-grep -qF 'Boot installed Eagle OS (^next BIOS boot device)' "$SYSLINUX/menu.cfg" ||
-    fail "isolinux next-device entry is missing"
-grep -qF 'localboot -1' "$SYSLINUX/menu.cfg" ||
-    fail "isolinux next-device localboot is missing"
-if grep -qF 'Boot from the first hard disk' "$SYSLINUX/utilities.cfg"; then
-    fail "utilities.cfg still duplicates the boot-from-disk entry"
-fi
-if grep -rqF 'Try Eagle OS' "$SYSLINUX"; then
-    fail "isolinux templates contain a live-session entry"
-fi
+grep -qF -- '--bootloaders "grub-pc,grub-efi"' "$BUILD" ||
+    fail "build.sh does not select grub-pc for BIOS and grub-efi for UEFI"
+grep -qF 'grub_eltorito' "$BUILD" ||
+    fail "build.sh does not verify the BIOS GRUB El Torito boot image"
+grep -qF 'if [ "${grub_platform}" = "efi" ]; then' "$GRUB_SETUP" &&
+    grep -qF 'insmod all_video' "$GRUB_SETUP" ||
+    fail "GRUB setup is not guarded for BIOS and UEFI video modules"
 
 echo "boot menu tests: PASS"

@@ -15,8 +15,9 @@ entry; if you do nothing, the installer starts automatically after
 entry. The system on the boot medium exists only internally to run the
 text (whiptail) installer: the live account is locked and LightDM is
 disabled on the boot medium. When an Eagle OS installation already
-exists, the UEFI boot menu defaults to **Boot installed Eagle OS** after
-the timeout and the installer warns before touching an existing install.
+exists, the GRUB boot menu on both BIOS and UEFI defaults to **Boot
+installed Eagle OS** after the timeout, and the installer warns before
+touching an existing install.
 
 The installer detects whether it runs in a virtual machine (VirtualBox,
 VMware, QEMU/KVM, Hyper-V, Xen) or on physical hardware and shows that
@@ -35,7 +36,7 @@ for the artwork sources.
 
 ## Download
 
-The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which exceeds GitHub's
+The hybrid BIOS/UEFI ISO is well over 2 GiB, which exceeds GitHub's
 2 GiB release-asset limit. It is therefore **not** a GitHub Release
 asset, and there is no release page for it. Every successful build
 publishes the image as a GitHub Actions artifact from the "Build Eagle
@@ -69,8 +70,9 @@ approved `iso` artifact (or an external URL supplied at approval time).
 
 Requirements: amd64 PC, BIOS or UEFI, Secure Boot **disabled** (the
 custom kernel is unsigned and Secure Boot is not supported), 2 GB RAM
-minimum (4 GB recommended), and an 8 GB or larger USB stick (a good
-USB 3 stick is strongly recommended).
+minimum (4 GB recommended), an 8 GB or larger USB stick (a good USB 3
+stick is strongly recommended), and a disk of at least 16 GiB (20 GiB
+or more recommended) for the expanded toolkit and desktop.
 
 ## Quick start
 
@@ -80,7 +82,7 @@ USB 3 stick is strongly recommended).
 2. **Write USB and boot.** Write the ISO to a USB stick in DD/image mode
    (balenaEtcher, Rufus in DD mode - not ISO mode - or `dd`), disable
    Secure Boot in firmware, and boot the stick. The first boot screen
-   always stays visible for 30 seconds (BIOS/isolinux and UEFI/GRUB)
+   always stays visible for 30 seconds (GRUB on both BIOS and UEFI)
    and offers **Install Eagle OS** as the default entry. Press Enter to
    start immediately, or do nothing and the installer starts
    automatically after 30 seconds. There is no live desktop or live
@@ -89,17 +91,22 @@ USB 3 stick is strongly recommended).
    Language, keyboard layout, time zone, hostname, domain, user account,
    backup confirmation, target disk, installation mode, EFI system
    partition handling on UEFI, filesystem, and an installation summary
-   to confirm. The installer shows whether it detected a virtual machine
-   or physical hardware. Back up first - the installer is destructive.
-   For whole-disk mode you must type the exact device path to confirm
-   the erase. When installation completes, the completion screen shows
-   **Power off (recommended)**, **Reboot now**, and **Show boot
-   instructions**. Detach or remove the installation medium (on a VM,
-   detach the virtual ISO/CD-ROM), then start the machine again.
+   to confirm. Every question before the disk is written has a **Back**
+   control that returns to the previous question with your answers kept;
+   **Exit installer** on the first Welcome screen cancels and powers off.
+   The installer shows whether it detected a virtual machine or physical
+   hardware. Back up first - the installer is destructive. For whole-disk
+   mode you must type the exact device path to confirm the erase. When
+   installation completes, the completion screen shows **Power off
+   (recommended)**, **Reboot now**, and **Show boot instructions**.
+   Detaching the installation medium (on a VM, the virtual ISO/CD-ROM) is
+   still recommended; if you choose **Reboot now** with the ISO still
+   attached, the boot menu finds the installed system and starts it
+   automatically after 30 seconds.
 
-Cancelling any prompt before changes are written shows "Installation
-cancelled" and powers the machine off; there is no fallback to a desktop.
-A failed installation shows the log at
+Cancelling from the first Welcome screen, or choosing **No** at the
+existing-installation warning, shows "Installation cancelled" and powers
+the machine off; there is no fallback to a desktop. A failed installation shows the log at
 `/var/log/eagle-installer.log` (also copied to the target when it is
 mounted), unmounts the target, and powers the machine off so it cannot
 immediately boot the installer again. Start it again to retry.
@@ -109,37 +116,35 @@ Full instructions: [Usage guide](docs/USAGE.md),
 
 ## Boot menu
 
-The first boot screen is always visible for 30 seconds on BIOS
-(isolinux) and UEFI (GRUB). **Install Eagle OS** is the default entry
-on both, so leaving the machine alone starts the installer
+The first boot screen is the same GRUB menu on BIOS and UEFI, always
+visible for 30 seconds. **Install Eagle OS** is the default entry on a
+fresh boot, so leaving the machine alone starts the installer
 automatically. There are no live-session entries, no "Try Eagle OS"
 entry, and no "safe graphics" entry.
 
 Once an Eagle OS installation exists (a root filesystem labelled
 `eagle-root` containing `/etc/eagle-os/installed`, written by the
-installer after GRUB is installed), the UEFI GRUB menu defaults to
-**Boot installed Eagle OS** after the 30-second timeout, so a reboot
-with the ISO still attached starts the installed system. **Install
-Eagle OS** remains selectable. isolinux cannot test files at boot, so on
-BIOS it keeps **Install Eagle OS** as the default, but the main menu
-includes installed-system entries and the installer refuses to silently
-reinstall over an existing installation.
+installer after GRUB is installed), GRUB searches for that marker on
+both firmware paths. When it is found, **Boot installed Eagle OS**
+becomes the default after the 30-second timeout, so a reboot with the
+ISO still attached starts the installed system instead of the
+installer. **Install Eagle OS** remains selectable, and the installer
+still refuses to silently reinstall over an existing installation.
 
 | Firmware | Entry |
 | --- | --- |
-| BIOS (isolinux) | **Install Eagle OS** (default) |
-| BIOS (isolinux) | **Boot installed Eagle OS (first hard disk)** - `localboot 0x80` |
-| BIOS (isolinux) | **Boot installed Eagle OS (next BIOS boot device)** - `localboot -1` |
-| BIOS (isolinux) | **Utilities > Hardware Detection Tool** |
-| UEFI (GRUB) | **Install Eagle OS** (default; flips to **Boot installed Eagle OS** when an installed system is found) |
-| UEFI (GRUB) | **Boot installed Eagle OS** |
-| UEFI (GRUB) | **Utilities > UEFI Firmware Settings** |
-| UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** |
+| BIOS and UEFI (GRUB) | **Install Eagle OS** (default on a fresh boot; flips to **Boot installed Eagle OS** when an installed system is found) |
+| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** (loads the installed disk's GRUB configuration) |
+| UEFI only (GRUB) | **Utilities > UEFI Firmware Settings** |
+| BIOS and UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** |
 
 ## Installer at a glance
 
 The installer runs directly from the boot medium as a text (whiptail)
-program, in this order:
+program; every question before the disk is written has a **Back** control
+that returns to the previous question with your answers kept, while
+**Exit installer** on the first Welcome screen cancels and powers off.
+The order is:
 
 1. Welcome, with the detected environment (virtual machine or physical
    machine) and boot medium
@@ -190,12 +195,12 @@ machine-id, and live-boot configs).
 | --- | --- |
 | Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR, Kali-style QTerminal (Kali-Dark, Fira Code, two-line prompt) |
 | Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
-| Installer | Guided text (whiptail) installer that runs directly from the boot medium - no live desktop: language, keyboard, time zone, hostname/domain, and user account prompts first, backup confirmation, whole-disk erase ("Guided") or existing-partition ("Manual") mode, UEFI ESP handling, BIOS or UEFI GRUB, `ext4`/`btrfs`, installation summary before anything is written, and live-state cleanup |
+| Installer | Guided text (whiptail) wizard that runs directly from the boot medium - no live desktop: language, keyboard, time zone, hostname/domain, and user account prompts first, backup confirmation, whole-disk erase ("Guided") or existing-partition ("Manual") mode, UEFI ESP handling, BIOS or UEFI GRUB, `ext4`/`btrfs`, installation summary before anything is written, reversible **Back** navigation on pre-destructive steps, and live-state cleanup |
 | Everyday tools | Root Terminal, PowerShell 7, Notepad/Mousepad, Firefox ESR, Thunar, Galculator and the Xfce utilities |
-| Security tools | Broad Debian trixie pentest/forensics toolkit (recon, web, wireless, passwords, forensics, reverse engineering, anonymity) plus `metasploit-framework` from a strictly pinned Kali source; all tools are grouped under **Applications > Eagle Security**, with Wireshark, Zenmap, Gufw and ClamTK included as graphical front ends. PowerShell 7 is installed from the same pinned source and uses Debian's ICU 76 |
+| Security tools | 529-package pentest/forensics toolkit (144 core plus a 385-package extended set covering recon, web, wireless, passwords, exploitation, forensics, reverse engineering and fuzzing, anonymity, hardware/SDR, and host hardening). All are Debian trixie packages except `metasploit-framework`, which comes from a strictly pinned Kali source. 99 curated launchers sit under **Applications > Eagle Security** (including Wireshark, Zenmap, Gufw and ClamTK as graphical front ends, plus a Metasploit terminal launcher); the remaining CLI tools run from any terminal. Optional security daemons ship installed but disabled at boot. PowerShell 7 comes from the same pinned source and uses Debian's ICU 76 |
 | Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
-| Boot | One hybrid install-only ISO: isolinux (BIOS) and GRUB (UEFI) first boot screens stay visible for 30 seconds with **Install Eagle OS** as the default entry (no live or safe-graphics entries); installed-system entries (**Boot installed Eagle OS** on GRUB, which also becomes the default when an install is detected; first hard disk / next BIOS boot device on isolinux); Utilities submenu (BIOS: Hardware Detection Tool; UEFI: UEFI Firmware Settings, Verify integrity of the boot medium); Plymouth splash |
+| Boot | One hybrid install-only ISO with the same GRUB menu on BIOS and UEFI: the first boot screen stays visible for 30 seconds with **Install Eagle OS** as the default entry on a fresh boot (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** becomes the default; Utilities submenu (UEFI Firmware Settings on UEFI, Verify integrity of the boot medium); Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
 
 ## Security posture

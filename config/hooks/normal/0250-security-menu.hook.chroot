@@ -164,6 +164,38 @@ write_tool whois recon applications-internet "WHOIS" \
 write_tool arp-scan recon network-workgroup "ARP Scan" \
     "Discover hosts on the local segment" help "arp-scan --help" \
     "run sudo arp-scan --localnet."
+write_tool fping recon network-wired "FPing" \
+    "Fast ICMP reachability sweep" help "fping --help" \
+    "run fping -a -g 192.168.1.0/24."
+write_tool hping3 recon network-wired "Hping3" \
+    "Custom TCP/IP packet crafting" help "hping3 --help" \
+    "run sudo hping3 -S -p 80 192.168.1.10."
+write_tool tcptraceroute recon network-wired "TCPTraceroute" \
+    "TCP-based route tracing" help "tcptraceroute -h" \
+    "run sudo tcptraceroute example.com 80."
+write_tool zmap recon network-wired "Zmap" \
+    "Fast wide-area port scanner" help "zmap --help" \
+    "run sudo zmap -p 443 192.168.1.0/24."
+write_tool sublist3r recon applications-internet "Sublist3r" \
+    "Subdomain enumeration" help "sublist3r -h" \
+    "run sublist3r -d example.com."
+write_tool knockpy recon applications-internet "Knockpy" \
+    "Subdomain discovery and takeover checks" help "knockpy --help" \
+    "run knockpy example.com."
+write_tool cloud-enum recon applications-internet "Cloud Enum" \
+    "Multi-cloud public asset enumeration" help "cloud-enum --help" \
+    "run cloud-enum -p aws example.com."
+write_tool wafw00f recon applications-internet "Wafw00f" \
+    "Web application firewall fingerprinting" help "wafw00f -h" \
+    "run wafw00f https://example.com."
+write_tool dirsearch recon applications-internet "Dirsearch" \
+    "Web path discovery scanner" help "dirsearch --help" \
+    "run dirsearch -u https://example.com."
+write_tool testssl recon applications-internet "testssl.sh" \
+    "TLS/SSL configuration checker" help "testssl.sh --help" \
+    "run testssl.sh example.com:443."
+write_tool reconng recon applications-internet "Recon-ng" \
+    "Modular reconnaissance framework" run "recon-ng" ""
 
 # Web and exploitation.
 write_tool metasploit web metasploit "Metasploit Framework" \
@@ -186,6 +218,11 @@ write_tool wfuzz web applications-internet "Wfuzz" \
 write_tool whatweb web web-browser "WhatWeb" \
     "Fingerprint web technologies" help "whatweb --help" \
     "run whatweb http://target."
+write_tool websploit web applications-internet "WebSploit" \
+    "Web exploitation framework" run "websploit" ""
+write_tool slowloris web applications-internet "Slowloris" \
+    "Low-bandwidth HTTP denial-of-service tester" help "slowloris --help" \
+    "run slowloris example.com."
 
 # Passwords.
 write_tool hashcat passwords dialog-password "Hashcat" \
@@ -206,6 +243,25 @@ write_tool crunch passwords dialog-password "Crunch" \
 write_tool ncrack passwords ncrack "Ncrack" \
     "Network authentication cracking" help "ncrack --help" \
     "run ncrack -U users.txt -P wordlist.txt ssh://target."
+write_tool hashid passwords applications-internet "HashID" \
+    "Identify hash and password types" help "hashid --help" \
+    "run hashid '5f4dcc3b5aa765d61d8327deb882cf99'."
+write_tool ophcrack passwords applications-internet "Ophcrack" \
+    "Graphical Windows password cracker" gui "ophcrack" ""
+write_tool ophcrack-cli passwords dialog-password "Ophcrack CLI" \
+    "Rainbow-table password cracker" help "ophcrack-cli --help" \
+    "run ophcrack-cli -f hashes.txt -w tables/."
+write_tool keepassxc passwords dialog-password "KeePassXC" \
+    "Offline password manager" gui "keepassxc" ""
+write_tool rhash passwords applications-internet "RHash" \
+    "Hash sum calculation and verification" help "rhash --help" \
+    "run rhash -M hashes.sha256 files/."
+write_tool fcrackzip passwords dialog-password "fcrackzip" \
+    "ZIP archive password auditor" help "fcrackzip --help" \
+    "run fcrackzip -u -D -p wordlist.txt archive.zip."
+write_tool pdfcrack passwords dialog-password "PDFCrack" \
+    "PDF password recovery" help "pdfcrack --help" \
+    "run pdfcrack -f document.pdf -w wordlist.txt."
 
 # Wireless.
 write_tool aircrack wireless network-wireless "Aircrack-ng" \
@@ -229,6 +285,14 @@ write_tool macchanger wireless macchanger "MAC Changer" \
 write_tool mdk4 wireless network-wireless "MDK4" \
     "Wi-Fi denial-of-service testing" help "mdk4" \
     "run sudo mdk4 wlan0 b -f blacklist.txt."
+write_tool wifite wireless network-wireless "Wifite" \
+    "Automated wireless auditing" help "wifite --help" \
+    "run sudo wifite --help."
+write_tool mdk3 wireless network-wireless "MDK3" \
+    "Wi-Fi stress and beacon testing" help "mdk3 --help" \
+    "run sudo mdk3 wlan0 b -f blacklist.txt."
+write_tool linssid wireless network-wireless "LinSSID" \
+    "Graphical wireless network scanner" gui "linssid" ""
 
 # Sniffing and MITM.
 write_tool wireshark sniffing wireshark "Wireshark" \
@@ -244,6 +308,24 @@ write_tool bettercap sniffing network-wired "Bettercap" \
 write_tool ettercap sniffing ettercap "Ettercap" \
     "Man-in-the-middle suite" help "ettercap -h" \
     "run sudo ettercap -T -q -i eth0."
+write_tool netsniff-ng sniffing network-wired "Netsniff-ng" \
+    "High-performance packet sniffing toolkit" help "netsniff-ng --help" \
+    "run sudo netsniff-ng --in eth0 --out capture.pcap."
+write_tool p0f sniffing network-wired "p0f" \
+    "Passive operating-system fingerprinting" help "p0f -h" \
+    "run sudo p0f -i eth0."
+write_tool tcpick sniffing network-wired "tcpick" \
+    "TCP stream tracker and reassembler" help "tcpick --help" \
+    "run sudo tcpick -i eth0 -C."
+write_tool tcpflow sniffing network-wired "tcpflow" \
+    "TCP flow recorder and reassembler" help "tcpflow -h" \
+    "run sudo tcpflow -i eth0 -c."
+write_tool nfdump sniffing network-wired "nfdump" \
+    "NetFlow capture and analysis" help "nfdump --help" \
+    "run nfdump -r netflow.dat."
+write_tool suricata sniffing network-wired "Suricata" \
+    "Intrusion detection and prevention engine" help "suricata --help" \
+    "run sudo suricata -i eth0."
 
 # Forensics.
 write_tool binwalk forensics drive-harddisk "Binwalk" \
@@ -268,6 +350,14 @@ write_tool lynis forensics security-high "Lynis" \
 write_tool hashdeep forensics drive-harddisk "Hashdeep" \
     "Recursive file hashing and audit" help "hashdeep -h" \
     "run hashdeep -r -c sha256 /path."
+write_tool clamscan forensics security-high "ClamAV Scanner" \
+    "Command-line antivirus scanner" help "clamscan --help" \
+    "run clamscan -r /path."
+write_tool yara forensics security-high "YARA" \
+    "Pattern matching for malware samples" help "yara --help" \
+    "run yara rules.yar sample.bin."
+write_tool guymager forensics drive-harddisk "Guymager" \
+    "Graphical forensic disk imager" gui "guymager" ""
 
 # Reverse engineering.
 write_tool gdb reversing applications-development "GDB" \
@@ -282,6 +372,17 @@ write_tool apktool reversing apktool "APKTool" \
 write_tool ropgadget reversing applications-development "ROPgadget" \
     "ROP gadget finder" help "ROPgadget --help" \
     "run ROPgadget --binary ./program."
+write_tool lldb reversing applications-development "LLDB" \
+    "LLVM debugger" help "lldb --help" \
+    "run lldb ./program."
+write_tool okteta reversing applications-development "Okteta" \
+    "Graphical hex editor" gui "okteta" ""
+write_tool procyon reversing applications-development "Procyon Decompiler" \
+    "Java bytecode decompiler" help "procyon-decompiler --help" \
+    "run procyon-decompiler classes.jar."
+write_tool cstool reversing applications-development "cstool" \
+    "Capstone disassembly and assembly front end" help "cstool --help" \
+    "run cstool x64 '90 90 c3'."
 
 # Anonymity and tunnels.
 write_tool tor anonymity tor "Tor" \
@@ -296,6 +397,15 @@ write_tool openvpn anonymity openvpn "OpenVPN" \
 write_tool wireguard anonymity network-vpn "WireGuard" \
     "Modern VPN tunnel" help "wg --help" \
     "run sudo wg-quick up wg0."
+write_tool torsocks anonymity network-vpn "Torsocks" \
+    "Route a program through Tor" help "torsocks --help" \
+    "run torsocks curl https://check.torproject.org."
+write_tool sshuttle anonymity network-vpn "sshuttle" \
+    "VPN over an SSH connection" help "sshuttle --help" \
+    "run sudo sshuttle -r user@host 0.0.0.0/0."
+write_tool onionshare anonymity applications-internet "OnionShare CLI" \
+    "Share files or sites over Tor" help "onionshare-cli --help" \
+    "run onionshare-cli file.pdf."
 
 # Firewall and hardening.
 write_tool gufw hardening gufw "Gufw" \
@@ -309,6 +419,27 @@ write_tool aide hardening security-high "AIDE" \
 write_tool apparmor hardening security-high "AppArmor Status" \
     "Show loaded security profiles" help "sudo aa-status" \
     "run sudo aa-status."
+write_tool fail2ban hardening security-high "Fail2ban" \
+    "Ban hosts that fail authentication repeatedly" help "fail2ban-client --help" \
+    "run sudo fail2ban-client status."
+write_tool firejail hardening security-high "Firejail" \
+    "Sandbox applications with namespaces and seccomp" help "firejail --help" \
+    "run firejail firefox."
+write_tool cscli hardening security-high "CrowdSec CLI" \
+    "Inspect and manage CrowdSec decisions" help "cscli --help" \
+    "run sudo cscli decisions list."
+write_tool oscap hardening security-high "OpenSCAP" \
+    "SCAP security compliance scanner" help "oscap --help" \
+    "run oscap info /usr/share/xml/scap/ssg/content/ssg-debian13-ds.xml."
+write_tool spectre hardening security-high "Spectre/Meltdown Checker" \
+    "Check CPU vulnerability mitigations" help "spectre-meltdown-checker --help" \
+    "run sudo spectre-meltdown-checker."
+write_tool bwrap hardening security-high "Bubblewrap" \
+    "Unprivileged sandboxing with namespaces" help "bwrap --help" \
+    "run bwrap --ro-bind /usr /usr --proc /proc --dev /dev bash."
+write_tool tripwire hardening security-high "Tripwire" \
+    "File integrity monitoring" help "tripwire --help" \
+    "configure /etc/tripwire/twcfg.txt, then run sudo tripwire --init."
 
 # A ready shell at the top level of the menu.
 cat > "$APPS/eagle-security-shell.desktop" <<'EOF'

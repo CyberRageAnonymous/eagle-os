@@ -14,6 +14,8 @@ ESP_PART=""
 ROOT_FS="ext4"
 USE_UEFI=0
 FORMAT_ESP=0
+INSTALL_MODE=""
+BOOT_MODE_CHOICE=""
 HOSTNAME_VALUE="eagle-os"
 DOMAIN_VALUE=""
 LANGUAGE_VALUE="en_US.UTF-8"
@@ -284,11 +286,7 @@ medium_removal_hint() {
 }
 
 boot_menu_hint() {
-    if [ -d /sys/firmware/efi ]; then
-        printf 'Choose "Boot installed Eagle OS" at the boot menu.'
-    else
-        printf 'Choose "Boot installed Eagle OS (first hard disk)" at the boot menu,\nor "Boot installed Eagle OS (next BIOS boot device)" if that loops.'
-    fi
+    printf 'Choose "Boot installed Eagle OS" at the GRUB boot menu.\nIt also becomes the default after the 30-second timeout once the\ninstallation marker is found.'
 }
 
 show_existing_install() {
@@ -310,13 +308,37 @@ Continue only if you want to reinstall Eagle OS and erase data."; then
     fi
 }
 
-msg() { whiptail --title "$1" --msgbox "$2" 22 78 || true; }
+msg() { whiptail --title "$1" --ok-button "Continue" --msgbox "$2" 22 78 || true; }
 # A UI redraw must never abort a destructive operation (set -e is active).
 info() { whiptail --title "$1" --infobox "$2" 10 70 || true; }
-inputbox() { whiptail --title "$1" --inputbox "$2" 12 72 "${3:-}" 3>&1 1>&2 2>&3; }
+
+# Reversible-phase prompts. Every prompt before the disk is written shows an
+# explicit Back control: the Cancel button on menus and input boxes, the No
+# button on Yes/No boxes. whiptail returns 1 for Cancel/No and 255 for Escape;
+# callers treat both as "go back". Once partitioning starts, no prompt in this
+# wizard runs again.
+ui_menu() {
+    local title=$1 text=$2 height=$3 width=$4 listheight=$5
+    shift 5
+    whiptail --title "$title" --ok-button "Next" --cancel-button "Back" \
+        --menu "$text" "$height" "$width" "$listheight" "$@" 3>&1 1>&2 2>&3
+}
+ui_input() {
+    whiptail --title "$1" --ok-button "Next" --cancel-button "Back" \
+        --inputbox "$2" 12 72 "${3:-}" 3>&1 1>&2 2>&3
+}
 # passwordbox needs explicit dimensions: whiptail's auto-size (0 0) drops the
 # prompt text entirely for password fields.
-passwordbox() { whiptail --title "$1" --passwordbox "$2" 12 72 3>&1 1>&2 2>&3; }
+ui_password() {
+    whiptail --title "$1" --ok-button "Next" --cancel-button "Back" \
+        --passwordbox "$2" 12 72 3>&1 1>&2 2>&3
+}
+ui_yesno() { # title text yes-label no-label [height] [width]
+    local title=$1 text=$2 yes_label=$3 no_label=$4
+    local height=${5:-20} width=${6:-78}
+    whiptail --title "$title" --yes-button "$yes_label" \
+        --no-button "$no_label" --yesno "$text" "$height" "$width"
+}
 yesno() { whiptail --title "$1" --yesno "$2" 20 78; }
 yesno_no() { whiptail --title "$1" --defaultno --yesno "$2" 20 78; }
 
@@ -477,7 +499,8 @@ check_bios_boot_partition() {
 
 devices_menu() {
     local name type desc size hint
-    local -a args=()
+    local -a args=() default_args=()
+    [ -z "$DISK" ] || default_args=(--default-item "$DISK")
     while read -r name type; do
         [ "$type" = "disk" ] || continue
         case "$name" in
@@ -510,16 +533,17 @@ A physical disk passed through to the VM would appear here too."
     else
         hint="These are physical disks. The selected disk will be erased."
     fi
-    whiptail --title "Select target disk" --menu \
+    ui_menu "Select target disk" \
         "Choose the disk to install on.
 
 Detected environment: $ENV_LABEL
-$hint" 24 78 10 "${args[@]}" 3>&1 1>&2 2>&3
+$hint" 24 78 10 "${default_args[@]}" "${args[@]}"
 }
 
 partition_menu() {
     local disk=$1 part size fstype
-    local -a args=()
+    local -a args=() default_args=()
+    [ -z "$ROOT_PART" ] || default_args=(--default-item "$ROOT_PART")
     while IFS= read -r part; do
         [ -n "$part" ] || continue
         size=$(lsblk -dnro SIZE "$part" 2>/dev/null || true)
@@ -532,16 +556,17 @@ partition_menu() {
 Create a partition first, or choose whole-disk erase mode."
         return 1
     fi
-    whiptail --title "Select root partition" --menu \
+    ui_menu "Select root partition" \
         "Choose the partition to use as / (its contents will be erased):" \
-        20 78 10 "${args[@]}" 3>&1 1>&2 2>&3
+        20 78 10 "${default_args[@]}" "${args[@]}"
 }
 
 choose_fs() {
-    whiptail --title "Filesystem" --menu \
+    ui_menu "Filesystem" \
         "Choose the filesystem for the root partition:" 16 78 4 \
+        --default-item "$ROOT_FS" \
         "ext4" "ext4 - reliable default" \
-        "btrfs" "btrfs - modern copy-on-write filesystem" 3>&1 1>&2 2>&3
+        "btrfs" "btrfs - modern copy-on-write filesystem"
 }
 
 confirm_erase() {
@@ -569,20 +594,23 @@ Selected disk: $DISK
 Size/model: ${detail:-unknown}
 
 $hint"
-    if ! yesno "Confirm" "Really use the whole disk $DISK for Eagle OS?"; then
+    if ! ui_yesno "Confirm" "Really use the whole disk $DISK for Eagle OS?" \
+        "Erase disk" "Back"; then
         return 1
     fi
-    typed=$(inputbox "Final confirmation" "Type the device path exactly to start:
+    typed=$(ui_input "Final confirmation" "Type the device path exactly to start:
 
 $DISK") || return 1
     if [ "$typed" != "$DISK" ]; then
-        msg "Cancelled" "The typed path did not match. Nothing was changed."
+        msg "Not confirmed" "The typed path did not match. Nothing was changed."
         return 1
     fi
     return 0
 }
 
-choose_existing_esp() {
+# Ask for an existing ESP in Manual mode. Invalid entries re-prompt; Back
+# leaves the step (the caller returns to the boot-mode choice).
+step_esp() {
     local name fstype parttype esp esp_type esp_parttype parent default_esp=""
     local -a candidates=()
     while read -r name fstype parttype; do
@@ -599,38 +627,50 @@ choose_existing_esp() {
     if [ "${#candidates[@]}" -gt 0 ]; then
         default_esp=${candidates[0]}
     fi
-    esp=$(inputbox "EFI system partition" \
-        "Enter the existing EFI system partition (vfat) for the boot loader:" \
-        "$default_esp") || return 1
-    if [ ! -b "$esp" ]; then
-        msg "Error" "Not a block device: $esp"
-        return 1
-    fi
-    esp_type=$(blkid -s TYPE -o value "$esp" 2>/dev/null || true)
-    if [ "$esp_type" != "vfat" ]; then
-        msg "Error" "$esp is not a vfat EFI system partition."
-        return 1
-    fi
-    esp_parttype=$(lsblk -no PARTTYPENAME "$esp" 2>/dev/null | head -n 1 || true)
-    case "$esp_parttype" in
-        "EFI System"|"EFI (FAT-12/16/32)") ;;
-        *)
-            msg "Error" "$esp is not marked as an EFI System Partition (GPT type ef00 or MBR type 0xef)."
-            return 1
-            ;;
-    esac
-    parent=$(lsblk -no PKNAME "$esp" 2>/dev/null | head -n 1 || true)
-    if [ -z "$parent" ] || [ "/dev/$parent" != "$DISK" ]; then
-        msg "Error" "$esp is not on the selected disk $DISK."
-        return 1
-    fi
-    if [ "$esp" = "$ROOT_PART" ]; then
-        msg "Error" "The EFI system partition must differ from the root partition."
-        return 1
-    fi
-    ESP_PART=$esp
-    FORMAT_ESP=0
-    return 0
+    default_esp=${ESP_PART:-$default_esp}
+    while :; do
+        esp=$(ui_input "EFI system partition" \
+            "Enter the existing EFI system partition (vfat) for the boot loader:" \
+            "$default_esp") || return 10
+        if [ ! -b "$esp" ]; then
+            msg "Error" "Not a block device: $esp"
+            continue
+        fi
+        esp_type=$(blkid -s TYPE -o value "$esp" 2>/dev/null || true)
+        if [ "$esp_type" != "vfat" ]; then
+            msg "Error" "$esp is not a vfat EFI system partition."
+            continue
+        fi
+        esp_parttype=$(lsblk -no PARTTYPENAME "$esp" 2>/dev/null | head -n 1 || true)
+        case "$esp_parttype" in
+            "EFI System"|"EFI (FAT-12/16/32)") ;;
+            *)
+                msg "Error" "$esp is not marked as an EFI System Partition (GPT type ef00 or MBR type 0xef)."
+                continue
+                ;;
+        esac
+        parent=$(lsblk -no PKNAME "$esp" 2>/dev/null | head -n 1 || true)
+        if [ -z "$parent" ] || [ "/dev/$parent" != "$DISK" ]; then
+            msg "Error" "$esp is not on the selected disk $DISK."
+            continue
+        fi
+        if [ "$esp" = "$ROOT_PART" ]; then
+            msg "Error" "The EFI system partition must differ from the root partition."
+            continue
+        fi
+        ESP_PART=$esp
+        FORMAT_ESP=0
+        default_esp=$esp
+        # This ESP is preserved, so explain the fallback loader replacement
+        # before anything is formatted or copied. Back returns to the ESP
+        # choice with the entered value kept.
+        if ui_yesno "Boot loader" "Eagle OS will install its fallback boot loader at
+EFI/BOOT/BOOTX64.EFI on $ESP_PART.  An existing loader with that
+name will be replaced, which can affect another operating system.
+Continue?" "Continue" "Back"; then
+            return 0
+        fi
+    done
 }
 
 partition_disk() {
@@ -876,20 +916,19 @@ write_fstab() {
 
 ask_language() {
     local choice
-    choice=$(whiptail --title "Language" --menu \
+    choice=$(ui_menu "Language" \
         "Eagle OS 1.0 is English-only. Choose the system language:" \
-        14 70 4 \
-        "en_US.UTF-8" "English (United States)" 3>&1 1>&2 2>&3) ||
-        cancel_install "language"
+        14 70 4 --default-item "$LANGUAGE_VALUE" \
+        "en_US.UTF-8" "English (United States)") || return 10
     LANGUAGE_VALUE=$choice
     log "language set to $LANGUAGE_VALUE"
 }
 
 ask_keyboard() {
     local choice
-    choice=$(whiptail --title "Keyboard" --menu \
+    choice=$(ui_menu "Keyboard" \
         "Choose the keyboard layout for the installed system:" \
-        20 74 12 \
+        20 74 12 --default-item "$KEYBOARD_LAYOUT" \
         "us" "English (US)" \
         "gb" "English (UK)" \
         "de" "German" \
@@ -898,17 +937,16 @@ ask_keyboard() {
         "it" "Italian" \
         "ru" "Russian" \
         "tr" "Turkish" \
-        "ir" "Persian" 3>&1 1>&2 2>&3) ||
-        cancel_install "keyboard layout"
+        "ir" "Persian") || return 10
     KEYBOARD_LAYOUT=$choice
     log "keyboard layout set to $KEYBOARD_LAYOUT"
 }
 
 ask_timezone() {
     local choice
-    choice=$(whiptail --title "Time zone" --menu \
+    choice=$(ui_menu "Time zone" \
         "Choose the time zone for the installed system:" \
-        20 74 12 \
+        20 74 12 --default-item "$TIMEZONE_VALUE" \
         "UTC" "Coordinated Universal Time" \
         "Asia/Tehran" "Iran" \
         "Europe/London" "United Kingdom" \
@@ -923,8 +961,7 @@ ask_timezone() {
         "America/Denver" "US Mountain" \
         "America/Los_Angeles" "US Pacific" \
         "Asia/Tokyo" "Japan" \
-        "Australia/Sydney" "Australia" 3>&1 1>&2 2>&3) ||
-        cancel_install "time zone"
+        "Australia/Sydney" "Australia") || return 10
     TIMEZONE_VALUE=$choice
     log "time zone set to $TIMEZONE_VALUE"
 }
@@ -932,9 +969,9 @@ ask_timezone() {
 ask_hostname() {
     local value
     while :; do
-        value=$(inputbox "Hostname" \
-            "Enter the hostname for the installed system:" "eagle-os") ||
-            cancel_install "hostname"
+        value=$(ui_input "Hostname" \
+            "Enter the hostname for the installed system:" \
+            "$HOSTNAME_VALUE") || return 10
         if [ -z "$value" ]; then
             value=eagle-os
         fi
@@ -951,9 +988,9 @@ Use letters, digits and '-', starting and ending with a letter or digit."
 ask_domain() {
     local value
     while :; do
-        value=$(inputbox "Domain name" \
-            "Enter the domain name (leave blank if this system is not in a domain):" "") ||
-            cancel_install "domain name"
+        value=$(ui_input "Domain name" \
+            "Enter the domain name (leave blank if this system is not in a domain):" \
+            "$DOMAIN_VALUE") || return 10
         value=${value#.}
         value=${value%.}
         if [ -z "$value" ]; then
@@ -1029,65 +1066,76 @@ password_ok() {
     return 0
 }
 
+# The account step has four prompts. Back from the first one leaves the step;
+# Back from a later one returns to the previous prompt with the value kept.
 ask_user() {
-    local username password password2
+    local sub=username username fullname password password2
     while :; do
-        username=$(inputbox "User account" \
-            "Enter the name of the first user:" "user") ||
-            cancel_install "user account"
-        if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
-            msg "Invalid username" "$username is not a valid username.
+        case "$sub" in
+            username)
+                username=$(ui_input "User account" \
+                    "Enter the name of the first user:" \
+                    "${INSTALL_USER:-user}") || return 10
+                if ! [[ "$username" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+                    msg "Invalid username" "$username is not a valid username.
 Use lowercase letters, digits, '-' and '_', starting with a letter."
-            continue
-        fi
-        if [ "${#username}" -gt 32 ]; then
-            msg "Invalid username" "Usernames are limited to 32 characters."
-            continue
-        fi
-        case "$username" in
-            root|daemon|bin|sys|sync|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|gnats|nobody|_apt|messagebus|polkitd|sshd|systemd-*)
-                msg "Invalid username" "$username is a reserved system account."
-                continue
+                    continue
+                fi
+                if [ "${#username}" -gt 32 ]; then
+                    msg "Invalid username" "Usernames are limited to 32 characters."
+                    continue
+                fi
+                case "$username" in
+                    root|daemon|bin|sys|sync|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|gnats|nobody|_apt|messagebus|polkitd|sshd|systemd-*)
+                        msg "Invalid username" "$username is a reserved system account."
+                        continue
+                        ;;
+                esac
+                if [ "$username" != "$LIVE_USER" ] &&
+                    getent passwd "$username" >/dev/null 2>&1; then
+                    msg "Invalid username" "The account $username already exists. Choose another name."
+                    continue
+                fi
+                INSTALL_USER=$username
+                sub=fullname
+                ;;
+            fullname)
+                fullname=$(ui_input "User account" \
+                    "Enter the full name for $INSTALL_USER:" \
+                    "$USER_FULLNAME") || { sub=username; continue; }
+                if [[ "$fullname" == *:* ]]; then
+                    msg "Invalid name" "The full name must not contain a colon."
+                    continue
+                fi
+                [ -n "$fullname" ] || fullname="Eagle OS User"
+                USER_FULLNAME=$fullname
+                sub=password
+                ;;
+            password)
+                password=$(ui_password "User password" \
+                    "Enter the password for $INSTALL_USER (at least 8 characters; a longer mix of letters, digits and symbols is safer).") ||
+                    { sub=fullname; continue; }
+                if ! password_ok "$password" "$INSTALL_USER"; then
+                    msg "Password not accepted" "Use at least 8 characters. The password must not be blank and must not contain the username."
+                    continue
+                fi
+                sub=password2
+                ;;
+            password2)
+                password2=$(ui_password "User password" \
+                    "Repeat the password for $INSTALL_USER:") ||
+                    { sub=password; continue; }
+                if [ "$password" != "$password2" ]; then
+                    msg "Passwords do not match" "The two passwords differ. Try again."
+                    sub=password
+                    continue
+                fi
+                USER_PASSWORD=$password
+                log "collected the account details for $INSTALL_USER"
+                return 0
                 ;;
         esac
-        if [ "$username" != "$LIVE_USER" ] &&
-            getent passwd "$username" >/dev/null 2>&1; then
-            msg "Invalid username" "The account $username already exists. Choose another name."
-            continue
-        fi
-        break
     done
-    INSTALL_USER=$username
-    while :; do
-        fullname=$(inputbox "User account" \
-            "Enter the full name for $username:" "Eagle OS User") ||
-            cancel_install "user full name"
-        if [[ "$fullname" == *:* ]]; then
-            msg "Invalid name" "The full name must not contain a colon."
-            continue
-        fi
-        [ -n "$fullname" ] || fullname="Eagle OS User"
-        USER_FULLNAME=$fullname
-        break
-    done
-    while :; do
-        password=$(passwordbox "User password" \
-            "Enter the password for $username (at least 8 characters; a longer mix of letters, digits and symbols is safer).") ||
-            cancel_install "user password"
-        if ! password_ok "$password" "$username"; then
-            msg "Password not accepted" "Use at least 8 characters. The password must not be blank and must not contain the username."
-            continue
-        fi
-        password2=$(passwordbox "User password" "Repeat the password for $username:") ||
-            cancel_install "user password confirmation"
-        if [ "$password" != "$password2" ]; then
-            msg "Passwords do not match" "The two passwords differ. Try again."
-            continue
-        fi
-        break
-    done
-    USER_PASSWORD=$password
-    log "collected the account details for $INSTALL_USER"
 }
 
 create_user() {
@@ -1451,12 +1499,11 @@ QEMU / virt-manager
 Hyper-V
   Media > DVD Drive > Eject.
 
-Then start the machine again. The boot menu also offers an installed-system
-entry. On UEFI, choose "Boot installed Eagle OS" (with an installed system
-present it is the default after the 30-second timeout). On BIOS, choose
-"Boot installed Eagle OS (first hard disk)", or "Boot installed Eagle OS
-(next BIOS boot device)" if that loops. If the installer menu still wins,
-move the hard disk above the CD/DVD in the VM boot order.
+Then start the machine again. Both BIOS and UEFI boot the same GRUB menu,
+which offers "Boot installed Eagle OS". With an installed system present it
+becomes the default after the 30-second timeout, so leaving the ISO attached
+still starts the installed system. If the installer menu still wins, move the
+hard disk above the CD/DVD in the VM boot order.
 EOF
 }
 
@@ -1524,7 +1571,7 @@ show_summary() {
     else
         boot_text="BIOS"
     fi
-    yesno "Installation summary" "Eagle OS will be installed with these settings:
+    ui_yesno "Installation summary" "Eagle OS will be installed with these settings:
 
 Detected environment: $ENV_LABEL
 Boot medium: $MEDIUM_KIND
@@ -1540,13 +1587,13 @@ Mode: $mode_text
 Filesystem: $ROOT_FS
 Boot: $boot_text
 
-Start the installation?" 24 76
+Start the installation?" "Install" "Back" 24 76
 }
 
 select_disk() {
-    local live_source parent backing guard=0
+    local live_source parent backing guard=0 previous_disk=$DISK
     while :; do
-        DISK=$(devices_menu) || return 1
+        DISK=$(devices_menu) || return 10
         if [ ! -b "$DISK" ]; then
             msg "Not a block device" "Choose a disk device, not $DISK."
             continue
@@ -1583,19 +1630,19 @@ Choose another disk."
                 continue
             fi
         fi
+        # Selections made for another disk must not leak into this one when
+        # the user goes back and picks a different disk.
+        if [ "$DISK" != "$previous_disk" ]; then
+            ROOT_PART=""
+            ESP_PART=""
+            FORMAT_ESP=0
+        fi
         return 0
     done
 }
 
-main() {
-    local mode typed rc=0 part_size root_fstype root_parttype env_text dest_text
-
-    detect_environment
-    detect_boot_medium
-    if find_existing_install; then
-        show_existing_install
-    fi
-
+step_welcome() {
+    local env_text
     if [ "$INSTALL_ENV" = "vm" ]; then
         env_text="This installer is running inside a virtual machine, based
 on the firmware and CPU virtualization data. It can only write to disks
@@ -1606,8 +1653,9 @@ to the VM are not visible to the installer."
         env_text="This installer is running on physical hardware. It writes to
 the disk you select, and all data on that disk will be destroyed."
     fi
-    whiptail --title "Eagle OS installer" --msgbox \
-"Welcome to the Eagle OS installer.
+    # Nothing precedes the first step, so its Back control (No/Escape) exits
+    # the installer instead of returning to an earlier step.
+    if ! ui_yesno "Eagle OS installer" "Welcome to the Eagle OS installer.
 
 Detected environment: $ENV_LABEL
 Machine model: ${ENV_DETAIL:-unknown}
@@ -1619,119 +1667,237 @@ This is an install-only medium: there is no live desktop or live session.
 
 The installer asks for the language, keyboard, time zone, hostname and your
 user account first, then it asks for the target disk. Nothing is written
-until the final confirmation. Read every question carefully." 24 78 || true
+until the final confirmation. Read every question carefully.
 
-    # Ask the harmless questions first; the destructive disk ones come last.
-    ask_language
-    ask_keyboard
-    ask_timezone
-    ask_hostname
-    ask_domain
-    ask_user
-
-    if ! yesno "Before you continue" "Back up your data first.
-
-Continue?"; then
-        cancel_install "backup confirmation"
+Back (or Escape) on this first screen exits the installer." \
+        "Continue" "Exit installer" 24 78; then
+        cancel_install "welcome screen"
     fi
+}
 
-    select_disk || cancel_install "disk selection"
+step_backup() {
+    ui_yesno "Before you continue" "Back up your data first.
 
-    mode=$(whiptail --title "Installation mode" --menu \
-        "How should the disk be used?" 20 78 4 \
+Continue?" "Continue" "Back" || return 10
+}
+
+step_mode() {
+    local choice
+    choice=$(ui_menu "Installation mode" "How should the disk be used?" \
+        20 78 4 --default-item "${INSTALL_MODE:-erase}" \
         "erase" "Guided - use the entire disk" \
-        "partition" "Manual - use an existing partition" 3>&1 1>&2 2>&3) ||
-        cancel_install "installation mode"
+        "partition" "Manual - use an existing partition") || return 10
+    INSTALL_MODE=$choice
+}
 
-    if [ "$mode" = "partition" ]; then
-        ROOT_PART=$(partition_menu "$DISK") || cancel_install "root partition"
-        typed=$(lsblk -no TYPE "$ROOT_PART" | head -n 1)
-        if [ "$typed" != "part" ]; then
-            fail "$ROOT_PART is not a partition."
-        fi
-        root_fstype=$(blkid -s TYPE -o value "$ROOT_PART" 2>/dev/null || true)
-        case "$root_fstype" in
-            vfat)
-                fail "$ROOT_PART is a vfat partition, most likely an EFI system partition. Choose a Linux partition, or use whole-disk erase mode."
-                ;;
-            LVM2_member|linux_raid_member|crypto_LUKS|swap|zfs_member|bcache)
-                fail "$ROOT_PART contains $root_fstype data (LVM, RAID, LUKS, swap or another container). Formatting it would destroy that container. Choose another partition, or use whole-disk erase mode."
-                ;;
-        esac
-        root_parttype=$(lsblk -no PARTTYPENAME "$ROOT_PART" 2>/dev/null | head -n 1 || true)
-        case "$root_parttype" in
-            "EFI System"|"BIOS boot"|"Microsoft reserved"|"Linux swap"|"Linux LVM"|"Linux RAID"|Extended|"W95 Ext'd (LBA)")
-                fail "$ROOT_PART is a special system or container partition, not a Linux data partition. Choose another partition, or use whole-disk erase mode."
-                ;;
-        esac
-        part_size=$(lsblk -bno SIZE "$ROOT_PART" 2>/dev/null | head -n 1 || true)
-        if [[ "$part_size" =~ ^[0-9]+$ ]] && [ "$part_size" -lt 10737418240 ]; then
-            fail "$ROOT_PART is smaller than 10 GiB, which is too small for Eagle OS. Choose a larger partition, or use whole-disk erase mode."
-        fi
+step_root_part() {
+    local typed root_fstype root_parttype part_size
+    ROOT_PART=$(partition_menu "$DISK") || return 10
+    typed=$(lsblk -no TYPE "$ROOT_PART" | head -n 1)
+    if [ "$typed" != "part" ]; then
+        fail "$ROOT_PART is not a partition."
     fi
+    root_fstype=$(blkid -s TYPE -o value "$ROOT_PART" 2>/dev/null || true)
+    case "$root_fstype" in
+        vfat)
+            fail "$ROOT_PART is a vfat partition, most likely an EFI system partition. Choose a Linux partition, or use whole-disk erase mode."
+            ;;
+        LVM2_member|linux_raid_member|crypto_LUKS|swap|zfs_member|bcache)
+            fail "$ROOT_PART contains $root_fstype data (LVM, RAID, LUKS, swap or another container). Formatting it would destroy that container. Choose another partition, or use whole-disk erase mode."
+            ;;
+    esac
+    root_parttype=$(lsblk -no PARTTYPENAME "$ROOT_PART" 2>/dev/null | head -n 1 || true)
+    case "$root_parttype" in
+        "EFI System"|"BIOS boot"|"Microsoft reserved"|"Linux swap"|"Linux LVM"|"Linux RAID"|Extended|"W95 Ext'd (LBA)")
+            fail "$ROOT_PART is a special system or container partition, not a Linux data partition. Choose another partition, or use whole-disk erase mode."
+            ;;
+    esac
+    part_size=$(lsblk -bno SIZE "$ROOT_PART" 2>/dev/null | head -n 1 || true)
+    if [[ "$part_size" =~ ^[0-9]+$ ]] && [ "$part_size" -lt 17179869184 ]; then
+        fail "$ROOT_PART is smaller than 16 GiB, which is too small for Eagle OS. Choose a larger partition, or use whole-disk erase mode."
+    fi
+}
 
-    if [ -d /sys/firmware/efi ]; then
-        rc=0
-        yesno "Boot mode" "Install for UEFI boot?
-This machine booted in UEFI mode, so this is the recommended choice." || rc=$?
-        case $rc in
-            0)
+step_boot_mode() {
+    local choice default_item
+    while :; do
+        if [ -n "$BOOT_MODE_CHOICE" ]; then
+            default_item=$BOOT_MODE_CHOICE
+        else
+            default_item=uefi
+        fi
+        choice=$(ui_menu "Boot mode" \
+            "This machine booted in UEFI mode. Choose the boot mode for the installed system:" \
+            18 78 3 --default-item "$default_item" \
+            "uefi" "UEFI boot (recommended on this machine)" \
+            "bios" "BIOS/legacy boot" \
+            "back" "Back to the previous step") || return 10
+        case "$choice" in
+            uefi)
                 USE_UEFI=1
-                if [ "$mode" = "partition" ]; then
-                    while ! choose_existing_esp; do
-                        if ! yesno "EFI partition" \
-                            "Try again with another EFI system partition?"; then
-                            cancel_install "EFI system partition"
-                        fi
-                    done
-                    # This ESP is preserved, so explain the fallback loader
-                    # replacement before anything is formatted or copied.
-                    if ! yesno "Boot loader" "Eagle OS will install its fallback boot loader at
-EFI/BOOT/BOOTX64.EFI on $ESP_PART.  An existing loader with that
-name will be replaced, which can affect another operating system.
-Continue?"; then
-                        cancel_install "boot loader confirmation"
-                    fi
-                fi
+                BOOT_MODE_CHOICE=uefi
+                return 0
                 ;;
-            1)
-                USE_UEFI=0
-                if ! yesno "Warning" "A BIOS boot installation may not start on a UEFI-only machine.
-Install for BIOS boot anyway?"; then
-                    cancel_install "boot mode"
+            bios)
+                if ui_yesno "Warning" "A BIOS boot installation may not start on a UEFI-only machine.
+
+Install for BIOS boot anyway?" "Install for BIOS" "Back"; then
+                    USE_UEFI=0
+                    BOOT_MODE_CHOICE=bios
+                    # A BIOS install never uses an ESP, even if one was
+                    # entered before going back and changing the boot mode.
+                    ESP_PART=""
+                    FORMAT_ESP=0
+                    return 0
                 fi
                 ;;
             *)
-                cancel_install "boot mode"
+                return 10
                 ;;
         esac
+    done
+}
+
+step_fs() {
+    local choice
+    choice=$(choose_fs) || return 10
+    ROOT_FS=$choice
+}
+
+step_summary() {
+    show_summary "$INSTALL_MODE" || return 10
+}
+
+step_confirm() {
+    local dest_text
+    if [ "$INSTALL_MODE" = "erase" ]; then
+        # No/Back in the erase confirmation returns to the summary.
+        confirm_erase || return 10
+        return 0
     fi
-
-    ROOT_FS=$(choose_fs) || cancel_install "filesystem"
-
-    show_summary "$mode" || cancel_install "installation summary"
-
-    if [ "$mode" = "erase" ]; then
-        confirm_erase || cancel_install "erase confirmation"
-        partition_disk
-    else
-        if [ "$INSTALL_ENV" = "vm" ]; then
-            dest_text="This is a disk attached to this VM. A physical disk
+    if [ "$INSTALL_ENV" = "vm" ]; then
+        dest_text="This is a disk attached to this VM. A physical disk
 passed through to the VM is treated the same way: its data will be erased."
-        else
-            dest_text="This is a physical disk. The data on it will be erased."
-        fi
-        if ! yesno "Confirm" "All data on $ROOT_PART will be erased.
+    else
+        dest_text="This is a physical disk. The data on it will be erased."
+    fi
+    ui_yesno "Confirm" "All data on $ROOT_PART will be erased.
 
 Detected environment: $ENV_LABEL
 $dest_text
 
-Continue?"; then
-            cancel_install "partition confirmation"
-        fi
-        check_bios_boot_partition
+Continue?" "Erase and install" "Back" || return 10
+}
+
+# Next step for the forward direction. Conditional steps are resolved here so
+# the history stack always returns to the step that was actually shown.
+wizard_next() {
+    case "$1" in
+        welcome) printf 'language\n' ;;
+        language) printf 'keyboard\n' ;;
+        keyboard) printf 'timezone\n' ;;
+        timezone) printf 'hostname\n' ;;
+        hostname) printf 'domain\n' ;;
+        domain) printf 'user\n' ;;
+        user) printf 'backup\n' ;;
+        backup) printf 'disk\n' ;;
+        disk) printf 'mode\n' ;;
+        mode)
+            if [ "$INSTALL_MODE" = "partition" ]; then
+                printf 'root_part\n'
+            elif [ -d /sys/firmware/efi ]; then
+                printf 'boot_mode\n'
+            else
+                printf 'filesystem\n'
+            fi
+            ;;
+        root_part)
+            if [ -d /sys/firmware/efi ]; then
+                printf 'boot_mode\n'
+            else
+                printf 'filesystem\n'
+            fi
+            ;;
+        boot_mode)
+            if [ "$USE_UEFI" -eq 1 ] && [ "$INSTALL_MODE" = "partition" ]; then
+                printf 'esp\n'
+            else
+                printf 'filesystem\n'
+            fi
+            ;;
+        esp) printf 'filesystem\n' ;;
+        filesystem) printf 'summary\n' ;;
+        summary) printf 'confirm\n' ;;
+        confirm) printf 'install\n' ;;
+        *) printf 'install\n' ;;
+    esac
+}
+
+# The reversible phase. Each step returns 0 to continue or 10 to go back;
+# values already entered stay in the global variables and are offered as
+# defaults when a step is shown again.
+wizard_run() {
+    local rc last
+    WIZARD_HISTORY=()
+    WIZARD_STATE=welcome
+    while :; do
+        rc=0
+        case "$WIZARD_STATE" in
+            welcome) step_welcome || rc=$? ;;
+            language) ask_language || rc=$? ;;
+            keyboard) ask_keyboard || rc=$? ;;
+            timezone) ask_timezone || rc=$? ;;
+            hostname) ask_hostname || rc=$? ;;
+            domain) ask_domain || rc=$? ;;
+            user) ask_user || rc=$? ;;
+            backup) step_backup || rc=$? ;;
+            disk) select_disk || rc=$? ;;
+            mode) step_mode || rc=$? ;;
+            root_part) step_root_part || rc=$? ;;
+            boot_mode) step_boot_mode || rc=$? ;;
+            esp) step_esp || rc=$? ;;
+            filesystem) step_fs || rc=$? ;;
+            summary) step_summary || rc=$? ;;
+            confirm) step_confirm || rc=$? ;;
+            install) return 0 ;;
+            *) fail "Unknown installer step: $WIZARD_STATE" ;;
+        esac
+        case "$rc" in
+            0)
+                WIZARD_HISTORY+=("$WIZARD_STATE")
+                WIZARD_STATE=$(wizard_next "$WIZARD_STATE")
+                ;;
+            10)
+                if [ "${#WIZARD_HISTORY[@]}" -eq 0 ]; then
+                    cancel_install "$WIZARD_STATE"
+                fi
+                last=$(( ${#WIZARD_HISTORY[@]} - 1 ))
+                WIZARD_STATE=${WIZARD_HISTORY[$last]}
+                unset "WIZARD_HISTORY[$last]"
+                log "went back to installer step: $WIZARD_STATE"
+                ;;
+            *) fail "Unexpected installer status $rc at step $WIZARD_STATE" ;;
+        esac
+    done
+}
+
+main() {
+    detect_environment
+    detect_boot_medium
+    if find_existing_install; then
+        show_existing_install
     fi
 
+    # Reversible phase: every step has a visible Back control.
+    wizard_run
+    [ -n "$INSTALL_MODE" ] || fail "The installation mode was not selected."
+
+    # Destructive phase: no Back path from here on.
+    if [ "$INSTALL_MODE" = "erase" ]; then
+        partition_disk
+    else
+        check_bios_boot_partition
+    fi
     format_root
     mount_target
     copy_system

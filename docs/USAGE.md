@@ -20,9 +20,10 @@ The installer detects whether it is running in a virtual machine
 (VirtualBox, VMware, QEMU/KVM, Hyper-V, Xen) or on physical hardware
 and shows that environment, the boot medium, and the target disk
 identity on the welcome, target-disk, confirmation, and summary
-screens. When an Eagle OS installation already exists, the UEFI boot
-menu defaults to **Boot installed Eagle OS** after the timeout, and the
-installer warns before overwriting an existing installation.
+screens. When an Eagle OS installation already exists, the GRUB boot
+menu on both BIOS and UEFI defaults to **Boot installed Eagle OS** after
+the timeout, and the installer warns before overwriting an existing
+installation.
 
 This guide covers downloading the image, writing it to USB, the boot
 menu, installing to disk, the first boot of the installed system,
@@ -39,7 +40,7 @@ common problems. Build instructions are in
 | Secure Boot | **Not supported** - boot with Secure Boot disabled (see below) |
 | RAM | 2 GB minimum (usable); 4 GB recommended |
 | USB stick | 8 GB or larger; a good USB 3 stick is strongly recommended |
-| Disk (for installation) | At least 10 GiB for existing-partition mode; a whole disk for Guided (erase) mode |
+| Disk (for installation) | At least 16 GiB (20 GiB or more recommended) for Manual mode; a whole disk for Guided (erase) mode |
 | Network | Needed for updates after installation |
 
 USB write speed matters on a 2 GB machine: the installer runs from the
@@ -60,7 +61,7 @@ this release, and release signing is not yet implemented.
 
 ## Download and verify
 
-The hybrid BIOS/UEFI ISO is about 2.3-2.6 GiB, which is larger than
+The hybrid BIOS/UEFI ISO is well over 2 GiB, which is larger than
 GitHub's 2 GiB release-asset limit, so it is **not** a GitHub Release
 asset. There is no release page for it. Every successful build of the
 "Build Eagle OS" workflow publishes the image as a GitHub Actions
@@ -107,7 +108,7 @@ do not, do not write the image; download the artifact again.
 ## Create the USB stick
 
 Writing the image overwrites the whole USB stick. Back up anything on it
-first. You need a stick of 8 GB or larger; the ISO is about 2.3-2.6 GiB.
+first. You need a stick of 8 GB or larger; the ISO is well over 2 GiB.
 
 ### balenaEtcher (recommended GUI, all platforms)
 
@@ -191,39 +192,32 @@ balenaEtcher, Rufus (DD mode), or `dd` as described above.
 
 ### Boot menu entries
 
-The BIOS (isolinux) and UEFI (GRUB) first boot screens offer
+BIOS and UEFI boot the same GRUB menu. On a fresh boot it offers
 **Install Eagle OS** as the default entry. There are no live-session
 entries, no "Try Eagle OS" entry, and no "safe graphics" entry, because
 the medium boots straight into the installer. Selecting **Install Eagle
 OS**, or letting the 30 seconds run out, starts the text installer.
 There is no live desktop and no login on the boot medium.
 
-Both menus also offer installed-system entries. On UEFI, GRUB searches
-for the `/etc/eagle-os/installed` marker that the installer writes on
-the target after installing GRUB; when it is found, **Boot installed
-Eagle OS** becomes the default after the 30-second timeout, while
-**Install Eagle OS** remains selectable. On BIOS, isolinux cannot test
-files at boot, so **Install Eagle OS** stays the default and you pick an
-installed-system entry manually (or boot the hard disk normally after
-removing the stick).
+The menu also offers **Boot installed Eagle OS**. GRUB searches for the
+`/etc/eagle-os/installed` marker that the installer writes on the target
+after installing GRUB; when it is found, **Boot installed Eagle OS**
+becomes the default after the 30-second timeout on both BIOS and UEFI,
+while **Install Eagle OS** remains selectable. That means a reboot with
+the stick or ISO still attached can still start the installed system.
 
 | Menu | Entry | What it does |
 | --- | --- | --- |
-| BIOS (isolinux) | **Install Eagle OS** | Default. Runs the text installer. |
-| BIOS (isolinux) | **Boot installed Eagle OS (first hard disk)** | Boots from the first hard disk (`localboot 0x80`) instead of the stick. |
-| BIOS (isolinux) | **Boot installed Eagle OS (next BIOS boot device)** | Hands over to the next device in the BIOS boot order (`localboot -1`) if the first entry loops. |
-| BIOS (isolinux) | **Utilities > Hardware Detection Tool** | Hardware detection utility. |
-| UEFI (GRUB) | **Install Eagle OS** | Default when no installation is found; runs the text installer. |
-| UEFI (GRUB) | **Boot installed Eagle OS** | Default after 30 seconds when `/etc/eagle-os/installed` is found; boots the installed system's GRUB configuration. |
-| UEFI (GRUB) | **Utilities > UEFI Firmware Settings** | Reboots into the UEFI firmware setup. |
-| UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** | Verifies the integrity of the boot medium, then reboots. |
+| BIOS and UEFI (GRUB) | **Install Eagle OS** | Default on a fresh boot; runs the text installer. |
+| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** | Default after 30 seconds when `/etc/eagle-os/installed` is found; boots the installed system's GRUB configuration. |
+| UEFI only (GRUB) | **Utilities > UEFI Firmware Settings** | Reboots into the UEFI firmware setup. |
+| BIOS and UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** | Verifies the integrity of the boot medium, then reboots. |
 
 If the screen stays black after the boot menu, the graphics driver may
 be the problem. There is no safe-graphics boot entry on this
-install-only image; instead, edit the **Install Eagle OS** boot entry
-in GRUB (press `e`) to add the `nomodeset` kernel parameter, or press
-`Tab` on the BIOS menu to edit the command line and add `nomodeset`, and
-boot again.
+install-only image; instead, highlight **Install Eagle OS**, press `e`
+to edit the entry, add `nomodeset` to the `linux` line, and boot with
+Ctrl-X or F10.
 See the troubleshooting section below.
 
 If nothing boots, work through the steps in
@@ -234,8 +228,9 @@ order, and Secure Boot are the usual causes.
 
 Eagle OS installs normally in VirtualBox, VMware, QEMU/KVM with
 virt-manager, Hyper-V, and other x86 hypervisors. Give the VM at least
-2 GB RAM, 2 vCPUs, and a virtual hard disk of at least 10 GiB (16 GiB or
-more recommended), and attach the ISO to the VM's optical drive.
+2 GB RAM, 2 vCPUs, and a virtual hard disk of at least 16 GiB (20 GiB
+or more recommended, given the expanded security toolkit), and attach
+the ISO to the VM's optical drive.
 
 The installer detects the virtual machine from firmware and CPU
 virtualization data and displays it on the welcome, target-disk,
@@ -262,18 +257,17 @@ recommended sequence is:
      `virsh change-media <vm-name> <target> --eject`.
    - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
      VM settings.
-3. Start the VM again. On UEFI the boot menu detects the installed
-   system and defaults to **Boot installed Eagle OS** after the timeout.
-   On BIOS choose **Boot installed Eagle OS (first hard disk)**, or
-   **Boot installed Eagle OS (next BIOS boot device)** if the first one
-   loops. If the VM still boots the installer menu, move the hard disk
-   above the CD/DVD drive in the VM's boot order.
+3. Start the VM again. If the ISO is still attached, the GRUB boot
+   menu detects the installed system and defaults to **Boot installed
+   Eagle OS** after the 30-second timeout on both BIOS and UEFI. If the
+   VM still boots the installer menu, move the hard disk above the
+   CD/DVD drive in the VM's boot order, or choose **Boot installed Eagle
+   OS** at the GRUB menu.
 
-If you choose **Reboot now** without detaching the ISO, the VM may boot
-the installer medium again. A freshly installed UEFI system is still
-picked by the **Boot installed Eagle OS** default; on BIOS the installer
-detects the existing installation and warns you instead of silently
-installing a second time.
+If you choose **Reboot now** without detaching the ISO, the machine
+starts the installed system automatically after the 30-second boot-menu
+timeout once the installation marker is found. Detaching the ISO first
+remains the fastest and most direct path.
 
 ## Install Eagle OS to disk
 
@@ -288,8 +282,14 @@ the live account on the medium is locked, and LightDM is disabled
 there, so there is no desktop to install from and nothing to log into.
 Boot the stick, press Enter at the first boot screen (or wait out the
 30 seconds), and the installer starts. It refuses to install onto the
-disk that holds the running boot medium. Read each prompt carefully;
-the steps, in order, are:
+disk that holds the running boot medium. Read each prompt carefully.
+
+Before the disk is written, every question has a visible **Back** control
+(Cancel or No on ordinary prompts, Back on Yes/No confirmations, or Escape):
+it returns to the previous question and keeps the answers you already
+entered. On the first screen (**Welcome**) the button is **Exit installer**,
+because there is nothing before it. Once you accept the final confirmation,
+partitioning starts and there is no Back path any more.
 
 1. **Welcome.** The installer shows the detected environment (virtual
    machine or physical machine), the boot medium, and a warning that
@@ -313,7 +313,9 @@ the steps, in order, are:
    system directly, so the target system's PAM complexity settings
    cannot reject it. The account is created with a home directory and
    your full name, and is added to the `sudo` group; the root account
-   stays locked on the installed system.
+   stays locked on the installed system. Back inside this step returns
+   to the previous account prompt; for security the password fields are
+   not pre-filled and must be typed again.
 8. **Backup confirmation.** Confirm that you have backed up your data
    before anything on the disk is changed.
 9. **Select target disk.** Choose the disk from the list (for example
@@ -326,46 +328,48 @@ the steps, in order, are:
       installs Eagle OS on it, or
     - **Manual - use an existing partition** - installs on an existing
       partition, which becomes `/`. Its contents will be erased. The
-      partition must be at least 10 GiB and must not be an EFI, BIOS
+      partition must be at least 16 GiB and must not be an EFI, BIOS
       boot, Microsoft reserved or swap partition. Other partitions on
       the disk are left in place.
-11. **ESP handling (UEFI machines).** The installer handles the EFI
-    system partition (ESP) according to the mode you picked:
-    - Guided mode: a new 512 MB EFI system partition is created
-      automatically on the selected disk.
-    - Manual mode: enter an existing `vfat` EFI system partition on the
-      selected disk (a candidate is pre-filled). Because that partition
-      is kept, the installer asks before replacing its fallback boot
-      loader (`EFI/BOOT/BOOTX64.EFI`) - that file may belong to another
-      operating system.
-
-    Boot mode follows how the machine booted: if the machine booted in
-    UEFI mode, the installed system uses UEFI boot; if it booted in
-    legacy BIOS mode, the installed system uses BIOS boot. On a GPT
-    disk, BIOS boot needs a 1 MB `ef02` BIOS boot partition; Guided mode
-    creates one automatically. In Manual mode on a GPT disk without one,
-    GRUB installation will fail - add an `ef02` partition first (for
-    example with `gdisk`), or use Guided mode.
-12. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
+11. **Root partition (Manual mode only).** Choose the partition that
+    will become `/`. Its contents will be erased.
+12. **Boot mode (UEFI machines only).** If the machine booted in UEFI
+    mode, choose UEFI boot (the default and recommended choice) or
+    BIOS/legacy boot. Choosing BIOS on a UEFI machine shows a warning
+    and requires confirmation. Machines that booted in legacy BIOS mode
+    skip this step and install for BIOS boot. On a GPT disk, BIOS boot
+    needs a 1 MB `ef02` BIOS boot partition; Guided mode creates one
+    automatically. In Manual mode on a GPT disk without one, GRUB
+    installation will fail - add an `ef02` partition first (for example
+    with `gdisk`), or use Guided mode.
+13. **ESP handling (UEFI boot + Manual mode only).** Enter an existing
+    `vfat` EFI system partition on the selected disk (a candidate is
+    pre-filled). Because that partition is kept, the installer then
+    asks before replacing its fallback boot loader
+    (`EFI/BOOT/BOOTX64.EFI`) - that file may belong to another operating
+    system. In Guided mode a new 512 MB EFI system partition is created
+    automatically on the selected disk.
+14. **Filesystem.** Choose `ext4` (the reliable default) or `btrfs` for
     the root partition.
-13. **Installation summary.** Check the summary screen before
+15. **Installation summary.** Check the summary screen before
     confirming: detected environment, boot medium, language, keyboard
     layout, time zone, hostname, domain, user, root login locked (use
     sudo), disk, mode, filesystem, and boot mode. Then confirm.
     - Guided mode: read the warning (it repeats the detected environment
       and disk identity), confirm, then type the exact device path (for
       example `/dev/sda`) when asked. If the typed path does not match,
-      nothing is changed and the installer stops.
+      nothing is changed and you return to the summary; Back in the
+      confirmations also returns to the summary.
     - Manual mode: confirm that the contents of the selected partition
       will be erased (the confirmation also shows the detected
-      environment).
-14. **Partitioning and formatting.** The installer writes the partition
+      environment). Back returns to the summary.
+16. **Partitioning and formatting.** The installer writes the partition
     table if needed, formats the partitions, and mounts the target
     system.
-15. **Copying.** The system is copied to the disk while a progress bar
+17. **Copying.** The system is copied to the disk while a progress bar
     runs. This can take several minutes, especially from a slow USB
     stick on a 2 GB machine. Leave the machine alone until it finishes.
-16. **Boot loader and cleanup.** The installer:
+18. **Boot loader and cleanup.** The installer:
     - writes `/etc/fstab` by UUID;
     - applies your language/locale, keyboard layout, time zone, and
       hostname/domain choices;
@@ -387,20 +391,23 @@ the steps, in order, are:
       version, timestamp, environment, disk, root partition, and
       filesystem. The ISO boot menus use this marker to detect an
       installed system; it is never present on the ISO itself.
-17. **Installation complete.** The installer shows **Power off
+19. **Installation complete.** The installer shows **Power off
     (recommended)**, **Reboot now**, and **Show boot instructions**.
     **Power off** is the default and is the recommended choice: detach
     the USB stick or virtual ISO, then start the machine again. **Show
     boot instructions** lists per-hypervisor ISO detach steps. If you
-    choose **Reboot now**, the installer warns that the boot medium must
-    be removed first.
+    choose **Reboot now**, the boot menu finds the installed system and
+    starts it after its 30-second timeout, even with the boot medium
+    still attached.
 
 Two exits are worth knowing about before you start:
 
-- **Cancelling** any prompt before changes are written shows an
-  "Installation cancelled" message and powers the machine off. There is
-  no fallback to a desktop on the boot medium; start the machine again
-  (with the medium still attached if you are retrying) to retry.
+- **Going back** with Back (or Escape) returns to the previous question
+  with your answers kept; Back on the first screen exits the installer.
+  Exiting shows an "Installation cancelled" message and powers the
+  machine off. There is no fallback to a desktop on the boot medium;
+  start the machine again (with the medium still attached if you are
+  retrying) to retry.
 - A **failed installation** shows the log at
   `/var/log/eagle-installer.log`, unmounts the target, and powers the
   machine off. When the target filesystem is mounted, the log is also
@@ -419,10 +426,9 @@ RAID or Intel RST storage mode in firmware - see
 1. Remove or detach the USB stick or virtual ISO and start the machine
    (or boot the installed disk from the firmware boot menu). If the
    installer boot menu appears anyway, choose **Boot installed Eagle OS**
-   on UEFI, or **Boot installed Eagle OS (first hard disk)** (or
-   **Boot installed Eagle OS (next BIOS boot device)**) on BIOS. On a VM,
-   also check that the hard disk is above the CD/DVD drive in the VM
-   boot order.
+   (it also becomes the default after 30 seconds once the installed
+   system is found). On a VM, also check that the hard disk is above the
+   CD/DVD drive in the VM boot order.
 2. The GRUB menu offers Eagle OS; boot it. The LightDM greeter then
    appears and asks for your password - there is no autologin on the
    installed system. Log in with the username and password you chose
@@ -496,32 +502,48 @@ toolkit and repository policy.
 Note that the installed system keeps the custom `-eagle` kernel from the
 image; Debian kernel packages from the archive are a separate product.
 Because the kernel is unsigned, keep Secure Boot disabled when installing
-third-party drivers or kernel modules.
+third-party drivers or kernel modules. Optional security daemons are
+installed but disabled at boot; enable only the ones you need on demand
+(`sudo systemctl start <unit>`) rather than running several firewalls or
+IDS engines at once.
 
 ## Security tools
 
-Eagle OS ships a broad, Debian-based penetration-testing and forensics
-toolkit, plus Metasploit Framework from a strictly pinned Kali source
-(`metasploit-framework`, pinned so Kali does not replace Debian packages).
-All tools are grouped under **Applications > Eagle Security**.
-Categories include:
+Eagle OS ships a 529-entry security toolkit on top of Debian 13
+(trixie): 144 core tools plus a 385-package extended set. All are Debian
+packages except Metasploit Framework (`metasploit-framework`), which
+comes from a strictly pinned Kali source (pinned so Kali does not replace
+Debian packages). 99 curated launchers are grouped under
+**Applications > Eagle Security**; the remaining command-line tools are
+installed and run from any terminal (see [SECURITY_TOOLS.md](SECURITY_TOOLS.md)
+for how to find binaries). Categories include:
 
 | Category | Examples |
 | --- | --- |
-| Recon and scanning | `nmap`, `masscan`, `arp-scan`, `hping3`, `dnsrecon` |
-| Web testing | `nikto`, `sqlmap`, `gobuster`, `ffuf`, `whatweb` |
-| Sniffing and MITM | `tcpdump`, `tshark`, `dsniff`, `bettercap`, `ettercap-text-only` |
-| Wireless | `aircrack-ng`, `reaver`, `hcxdumptool`, `hcxtools`, `macchanger` |
-| Passwords | `hashcat`, `john`, `hydra`, `medusa`, `crunch` |
-| Exploitation | `metasploit-framework` |
-| Forensics and reverse engineering | `sleuthkit`, `testdisk`, `binwalk`, `rkhunter`, `lynis`, `gdb`, `apktool` |
-| Anonymity and tunnels | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools` |
+| Recon, scanning and network analysis | `nmap`, `masscan`, `arp-scan`, `hping3`, `zmap`, `dnsrecon`, `suricata`, `netsniff-ng` |
+| Web testing and exploitation | `nikto`, `sqlmap`, `gobuster`, `ffuf`, `whatweb`, `websploit`, `metasploit-framework` |
+| Sniffing and MITM | `tcpdump`, `tshark`, `dsniff`, `bettercap`, `ettercap-text-only`, `tcpflow`, `sslsplit` |
+| Wireless, RF and SDR | `aircrack-ng`, `reaver`, `hcxdumptool`, `hcxtools`, `wifite`, `rtl-sdr`, `hackrf`, `gqrx-sdr` |
+| Passwords, hashing and cryptanalysis | `hashcat`, `john`, `hydra`, `medusa`, `ophcrack`, `hashid`, `keepassxc`, `rhash` |
+| Forensics and anti-malware | `sleuthkit`, `testdisk`, `binwalk`, `guymager`, `clamav`, `yara`, `lynis`, `rkhunter` |
+| Reverse engineering and fuzzing | `gdb`, `lldb`, `apktool`, `python3-ropgadget`, `afl++`, `zzuf`, `zydis-tools` |
+| Anonymity and tunnels | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools`, `sshuttle`, `onionshare-cli` |
+| Hardware, embedded and smartcard | `flashrom`, `openocd`, `avrdude`, `urjtag`, `i2c-tools`, `pcscd`, `yubikey-manager` |
+| Hardening and network defence | `ufw`, `apparmor`, `fail2ban`, `crowdsec`, `firejail`, `openscap-scanner`, `tripwire`, `usbauth` |
+
+Optional security daemons (for example `fail2ban`, `crowdsec`, `tor`,
+`suricata`, `opensnitch`, `hostapd`, `dnsmasq`, `shorewall`, `firehol`
+and ClamAV's update timer) are installed but disabled at boot so they do
+not consume RAM, open ports or interfere with the default UFW firewall.
+Start one on demand with `sudo systemctl start <unit>` (see
+[SECURITY_TOOLS.md](SECURITY_TOOLS.md#optional-security-services)).
 
 Use these tools only on systems you own or have explicit permission to
 test. Most tools need root privileges for raw sockets, monitor mode, or
-packet capture, for example `sudo nmap ...`. The full list and legal
-notes are in [SECURITY_TOOLS.md](SECURITY_TOOLS.md). Additional packages
-can be installed on a running system with `sudo apt install <package>`.
+packet capture, for example `sudo nmap ...`. The full list, launcher
+notes, hardware requirements and legal notes are in
+[SECURITY_TOOLS.md](SECURITY_TOOLS.md). Additional packages can be
+installed on a running system with `sudo apt install <package>`.
 
 ## Customising the desktop
 
@@ -554,13 +576,13 @@ The detailed version of this section is
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The short answers:
 
 - **Black screen after the boot menu:** there is no safe-graphics boot
-  entry on this install-only image. Edit the **Install Eagle OS** entry
-  in GRUB to add `nomodeset` to the kernel command line (on BIOS, use
-  the equivalent fallback option the boot menu offers) and boot again.
-  If the installed system reaches the desktop but boots to a black
-  screen afterwards, add `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in
-  `/etc/default/grub` on the installed system and run
-  `sudo update-grub`.
+  entry on this install-only image, and BIOS and UEFI use the same GRUB
+  menu. Highlight **Install Eagle OS** (or **Boot installed Eagle OS**),
+  press `e` to edit the entry, add `nomodeset` to the `linux` line, and
+  boot with Ctrl-X or F10. If the installed system reaches the desktop
+  but boots to a black screen afterwards, add `nomodeset` to
+  `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` on the installed
+  system and run `sudo update-grub`.
 - **Mouse seems stuck in a virtual machine:** the virtual mouse is
   probably in relative/PS2 mode. Enable USB tablet (absolute pointing)
   support in the VM settings, or add a PS/2 mouse, then reboot the guest.
@@ -577,8 +599,9 @@ The detailed version of this section is
 - **Secure Boot rejection:** expected with the unsigned custom kernel.
   Disable Secure Boot in firmware setup (or use Setup Mode/CSM as
   appropriate); do not search for a signed image for this release.
-- **Installer cancelled and the machine powered off:** expected.
-  Cancelling any prompt before changes are written shows "Installation
+- **Installer cancelled and the machine powered off:** expected. Back
+  returns to the previous question; exiting from the first screen (or
+  declining an existing-installation warning) shows "Installation
   cancelled" and powers the machine off - there is no desktop to fall
   back to on the boot medium. Start the machine again with the install
   medium attached to restart the installer.
@@ -589,13 +612,13 @@ The detailed version of this section is
   start the machine again with the install medium.
 - **After installation the machine returns to the installer menu (VM
   reboot loop):** the VM is still booting the ISO/CD-ROM ahead of the
-  hard disk. Detach the ISO from the VM's optical drive, then start the
-  VM again. On UEFI, **Boot installed Eagle OS** becomes the default
-  when the installer's `/etc/eagle-os/installed` marker is found; on
-  BIOS choose **Boot installed Eagle OS (first hard disk)** or **Boot
-  installed Eagle OS (next BIOS boot device)**. If you see "Eagle OS is
-  already installed", do not continue - power off, detach the ISO, and
-  start the VM again. See
+  hard disk. GRUB on the ISO detects the installer's
+  `/etc/eagle-os/installed` marker and makes **Boot installed Eagle OS**
+  the default after 30 seconds on both BIOS and UEFI; you can also
+  choose it immediately. Detaching the ISO and moving the hard disk
+  above the CD/DVD drive in the VM boot order avoids the timeout. If you
+  see "Eagle OS is already installed", do not continue - power off,
+  detach the ISO, and start the VM again. See
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md#after-installation-the-machine-returns-to-the-installer-menu).
 - **Installer cannot see the disk:** switch firmware storage settings
   from RAID / Intel RST mode to AHCI/NVMe mode if they are set that way,

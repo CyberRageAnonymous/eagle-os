@@ -1,6 +1,0 @@
-label live-@FLAVOUR@
-	menu label ^Install Eagle OS
-	menu default
-	linux @LINUX@
-	initrd @INITRD@
-	append @APPEND_LIVE@ eagle.installer=1

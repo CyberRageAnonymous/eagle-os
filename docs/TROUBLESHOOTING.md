@@ -39,16 +39,16 @@ Check these in order:
 Graphics hardware is the usual cause. There is no separate safe-graphics
 entry, so edit the install entry instead:
 
-1. Reboot and, at the boot menu, highlight **Install Eagle OS**.
-2. On isolinux press Tab to edit the command line, or on GRUB press `e`.
-3. Append `nomodeset` to the kernel line (and `vga=normal` if the console
-   stays garbled), then boot with Enter / Ctrl-X.
+1. Reboot and, at the GRUB boot menu, highlight **Install Eagle OS**.
+2. Press `e` to edit the entry.
+3. Append `nomodeset` to the `linux` line (and `vga=normal` if the console
+   stays garbled), then boot with Ctrl-X or F10.
 4. The text installer should now appear on a basic framebuffer console.
 
-The **Utilities** submenu is also useful here: on BIOS, **Hardware Detection
-Tool** lists the hardware the firmware exposes; on UEFI, **Verify integrity of
-the boot medium** checks the stick before you spend time on an install (it
-reboots when the check passes).
+The **Utilities** submenu is also useful here: **Verify integrity of the
+boot medium** checks the stick before you spend time on an install (it
+reboots when the check passes); on UEFI it also offers **UEFI Firmware
+Settings**.
 
 If the console is completely silent, the machine may be outputting to a
 different console than the one you are watching. The image already passes
@@ -111,19 +111,15 @@ error, so check `dmesg` before reinstalling anything.
 ## After installation the machine returns to the installer menu
 
 This is usually a virtual machine that is still booting the ISO ahead of
-the hard disk, not a failed installation. The installer's boot menu now
-handles it in three ways:
+the hard disk, not a failed installation. Both BIOS and UEFI use the same
+GRUB boot menu, which handles it on both firmware types:
 
-- **UEFI (GRUB):** after GRUB is installed, the installer writes
-  `/etc/eagle-os/installed` on the target root filesystem (labelled
-  `eagle-root`). The ISO's GRUB menu searches for that marker; when it
-  is found, **Boot installed Eagle OS** is the default entry after the
-  30-second timeout, so a reboot with the ISO still attached starts the
-  installed system. **Install Eagle OS** remains selectable.
-- **BIOS (isolinux):** isolinux cannot test files at boot, so **Install
-  Eagle OS** stays the default, but the main menu includes **Boot
-  installed Eagle OS (first hard disk)** and **Boot installed Eagle OS
-  (next BIOS boot device)**.
+- **Marker search on both BIOS and UEFI:** after GRUB is installed, the
+  installer writes `/etc/eagle-os/installed` on the target root filesystem
+  (labelled `eagle-root`). The ISO's GRUB menu searches for that marker;
+  when it is found, **Boot installed Eagle OS** becomes the default entry
+  after the 30-second timeout, so a reboot with the ISO still attached
+  starts the installed system. **Install Eagle OS** remains selectable.
 - **Existing-install warning:** before the installer asks any question,
   it looks for the `eagle-root` root filesystem with the
   `/etc/eagle-os/installed` marker. If it finds one, it shows "Eagle OS
@@ -148,18 +144,19 @@ What to do:
      `virsh change-media <vm-name> <target> --eject`.
    - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
      VM settings.
-3. Move the virtual hard disk above the CD/DVD drive in the VM boot
-   order, then start the VM again.
-4. If the installer boot menu still appears, choose **Boot installed
-   Eagle OS** (UEFI), **Boot installed Eagle OS (first hard disk)**
-   (BIOS), or **Boot installed Eagle OS (next BIOS boot device)** (BIOS,
-   if the first entry loops).
+3. If you leave the ISO attached, start the VM again and let the 30-second
+   timeout expire, or choose **Boot installed Eagle OS** at the GRUB menu.
+4. If it still does not boot the installed system, move the virtual hard
+   disk above the CD/DVD drive in the VM boot order, then start the VM
+   again (or select the hard disk from the firmware boot menu).
 5. If none of those boots the installed system, the installation did not
    finish cleanly. Boot the ISO again, check
    `/var/log/eagle-installer.log`, and reinstall after fixing the cause.
 
-On a physical machine, remove the USB stick and use the same
-installed-system entries if the firmware still prefers the stick.
+On a physical machine, remove the USB stick and start the machine again.
+If the firmware still prefers the stick, move the hard disk above USB in
+the firmware boot order or select **Boot installed Eagle OS** at the GRUB
+menu.
 
 The installer displays **Detected environment: Virtual machine (...)** or
 **Detected environment: Physical machine** on its welcome, target-disk,
@@ -202,8 +199,10 @@ Common causes:
   formatted. Unmount it and start the installer again from the install
   medium.
 - **Target is the boot medium.** Choose a different disk.
-- **Disk too small.** The root filesystem needs several GB, plus 512 MB
-  for the EFI system partition in UEFI erase mode.
+- **Disk too small.** The installed system needs roughly 16 GiB or more
+  for the base desktop and expanded security toolkit, plus 512 MB for the
+  EFI system partition in UEFI erase mode. Use a larger disk or partition;
+  Manual mode refuses a root partition smaller than 16 GiB.
 - **UEFI/BIOS mismatch.** Boot mode follows how the machine booted. If
   GRUB ends up installed for the wrong firmware mode, start the install
   medium again in the intended mode and reinstall.
@@ -252,12 +251,12 @@ tty1 and is ordered before LightDM; it is gated by
 
 The boot medium has no login, so diagnose from the boot menu instead:
 
-- Edit the entry (Tab on isolinux, `e` on GRUB) and remove `quiet splash` to
+- Edit the GRUB entry (`e` at the boot menu) and remove `quiet splash` to
   see the kernel and systemd messages on the console.
 - In a VM, read the serial console log: systemd reports a skipped unit, and
   the installer prints `EAGLE-INSTALLER-READY` when it starts.
-- On UEFI, use **Utilities > Verify integrity of the boot medium** to rule
-  out a corrupt stick; the check reboots after it passes.
+- Use **Utilities > Verify integrity of the boot medium** to rule out a
+  corrupt stick; the check reboots after it passes.
 
 LightDM is disabled on the boot medium by
 `/etc/systemd/system/lightdm.service.d/50-eagle-live.conf`, so a greeter should
@@ -271,10 +270,17 @@ the machine off, because there is no live desktop to fall back to.
 - Check for failed or repeatedly restarting units: `systemctl --failed`.
 - The image masks `systemd-oomd` and relies on `earlyoom` only; check
   `systemctl status earlyoom`. The tune is in `/etc/default/earlyoom`.
-- ClamAV signature downloads, ModemManager and the standalone
+- **ClamAV signature downloads, ModemManager and the standalone
   wpa_supplicant service are disabled at boot. Start them on demand with
   `sudo systemctl start ModemManager` or
   `sudo systemctl start clamav-freshclam`.
+- Optional security daemons from the expanded toolkit (for example
+  `fail2ban`, `crowdsec`, `suricata`, `tor`, `privoxy`, `hostapd`,
+  `dnsmasq`, `shorewall`, `firehol`) are installed but disabled at boot.
+  Leave unused ones off; start only the one you need with
+  `sudo systemctl start <unit>`. Do not enable alternative firewalls
+  (`firewalld`, `shorewall`, `firehol`) alongside UFW without deciding
+  which one should own the ruleset.
 - CUPS is socket-activated; the daemon starts with the first print job.
 - Shutdown is bounded by `/etc/systemd/system.conf.d/90-eagle-timeouts.conf`
   (`DefaultTimeoutStopSec=20s`). A service that still takes the full

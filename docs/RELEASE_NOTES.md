@@ -40,21 +40,23 @@ RAM (4 GB recommended).
   telemetry, no sponsored tiles, reduced animation). The desktop is
   copied to the target by the installer; the boot medium itself never
   starts it.
-- **Security menu.** The toolkit is no longer terminal-only: every tool
-  has a launcher under **Applications > Eagle Security**, grouped into
-  Recon and Scanning, Web and Exploitation, Passwords, Wireless,
-  Sniffing and MITM, Forensics, Reverse Engineering, Anonymity and
-  Tunnels, and Firewall and Hardening. CLI entries open a terminal with
-  the tool's help text and a ready shell; graphical tools (Wireshark,
-  Zenmap, Gufw, ClamTK, Metasploit) start directly.
-- **Boot menu.** BIOS (isolinux) and UEFI (GRUB) menus are install-only
-  and stay visible for 30 seconds: **Install Eagle OS** is the default
-  on a fresh boot, and both menus offer **Boot installed Eagle OS**
-  entries (first hard disk / next BIOS boot device on BIOS; a GRUB
-  marker search that also becomes the default once an installation is
-  detected on UEFI). **Utilities** holds the Hardware Detection Tool
-  (BIOS), or UEFI Firmware Settings and medium verification (UEFI).
-  There is no live-session or safe-graphics entry.
+- **Security menu.** The toolkit has 99 curated launchers under
+  **Applications > Eagle Security**, grouped into Recon and Scanning, Web
+  and Exploitation, Passwords, Wireless, Sniffing and MITM, Forensics,
+  Reverse Engineering, Anonymity and Tunnels, and Firewall and Hardening.
+  CLI entries open a terminal with the tool's help text and a ready shell;
+  graphical tools (Wireshark, Zenmap, Gufw, ClamTK and others) start
+  directly, and Metasploit opens a terminal running `msfconsole`. The
+  remaining command-line packages in the 529-entry toolkit run from any
+  terminal without a dedicated launcher.
+- **Boot menu.** BIOS and UEFI boot the same GRUB menu, which is
+  install-only and stays visible for 30 seconds: **Install Eagle OS** is
+  the default on a fresh boot, and **Boot installed Eagle OS** searches
+  for the installed-system marker and becomes the default once an
+  installation is detected, so a reboot with the ISO still attached
+  starts the installed system on both BIOS and UEFI. **Utilities** holds
+  UEFI Firmware Settings (UEFI) and medium verification. There is no
+  live-session or safe-graphics entry.
 - **Installer.** A guided terminal installer (`eagle-installer`) that runs
   on tty1 before any display manager, asking first for language (English),
   keyboard layout, time zone, hostname/domain and your user account, then
@@ -70,10 +72,14 @@ RAM (4 GB recommended).
   firmware allows), writes an
   `/etc/eagle-os/installed` marker on the target, and removes the locked
   live account, its defence-in-depth sudo rule and any autologin. The root
-  password is locked; the user you create is the only login. The completion
-  screen offers **Power off (recommended)**, **Reboot now**, and per-VM
-  boot instructions. Cancelling or a failure powers the machine off,
-  because there is no live desktop to fall back to.
+  password is locked; the user you create is the only login. Every question
+  before the disk is written has a **Back** control that returns to the
+  previous question with answers kept (some security-sensitive fields are
+  deliberately not pre-filled); **Back** on the first Welcome screen exits
+  the installer, and cancelling or a failure powers the machine off,
+  because there is no live desktop to fall back to. The completion screen
+  offers **Power off (recommended)**, **Reboot now**, and per-VM boot
+  instructions.
 - **Account safety.** The boot medium creates a live account only so
   live-config can run; it is locked immediately, LightDM is disabled on the
   medium, and there is no autologin. The installed system shows the LightDM
@@ -81,15 +87,24 @@ RAM (4 GB recommended).
   password policy is deliberately usable, matching Kali: at least 8
   characters, no required character classes, no dictionary check, and the
   username is rejected.
-- **Security toolkit.** A broad, Debian-based penetration-testing and
-  forensics collection covering reconnaissance, web testing, sniffing,
-  wireless, password attacks, exploitation, forensics, reverse
-  engineering, anonymity, and hardware/RF tools, plus
-  `metasploit-framework` from a strictly pinned Kali source (Kali
-  packages are pinned below Debian so only explicitly requested packages
-  are installed from Kali). PowerShell 7 is the Kali build; its ICU
-  requirement is met by Debian's `libicu76`, and no Kali repository
-  remains in the image. See [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
+- **Security toolkit.** A 529-entry, Debian-based penetration-testing and
+  forensics collection (144 core plus a 385-package extended set):
+  reconnaissance, scanning and network analysis; SMB/LDAP/Active
+  Directory; web testing and exploitation; packet capture and TLS
+  interception; wireless, RF and SDR; password attacks, hashing and
+  cryptanalysis; forensics, anti-malware and incident response; reverse
+  engineering, debugging and fuzzing; anonymity, tunnels, proxies and
+  VPNs; hardware, embedded and smartcard security; and host hardening and
+  network defence. All are Debian trixie packages except
+  `metasploit-framework`, which comes from a strictly pinned Kali source
+  (Kali packages are pinned below Debian so only explicitly requested
+  packages are installed from Kali). PowerShell 7 is the Kali build; its
+  ICU requirement is met by Debian's `libicu76`, and no Kali repository
+  remains in the image. Optional security daemons ship installed but
+  disabled at boot so they do not consume RAM, open ports or bypass the
+  UFW baseline; start what you need on demand. 99 launchers cover common
+  workflows and the rest are available from the terminal. See
+  [SECURITY_TOOLS.md](SECURITY_TOOLS.md).
 - **Hardening.** Locked root account, AppArmor profiles loaded, UFW
   firewall enabled with a default-deny incoming policy (check with
   `sudo ufw status verbose` and `sudo aa-status`), tuned sysctl
@@ -99,11 +114,11 @@ RAM (4 GB recommended).
 - **Low-RAM design.** Compressed zram swap (zstd, 50% of RAM), one
   `earlyoom` out-of-memory policy (systemd-oomd is masked so it cannot
   kill whole desktop cgroups), a small volatile journal, TLP power
-  tuning, socket-activated CUPS, and trimmed boot services keep the
-  installer and the installed desktop usable on 2 GB. Bounded systemd
-  stop timeouts prevent a single wedged service from holding shutdown for
-  minutes. Broad Xorg drivers, Wi-Fi/GPU firmware, and extra filesystems
-  widen laptop support.
+  tuning, socket-activated CUPS, trimmed boot services, and optional
+  security daemons disabled at boot keep the installer and the installed
+  desktop usable on 2 GB. Bounded systemd stop timeouts prevent a single
+  wedged service from holding shutdown for minutes. Broad Xorg drivers,
+  Wi-Fi/GPU firmware, and extra filesystems widen laptop support.
 
 ## Installation
 
