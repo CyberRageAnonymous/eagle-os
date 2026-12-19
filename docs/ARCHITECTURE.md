@@ -51,13 +51,24 @@ medium always starts the text installer and never opens a live desktop.
 4. `eagle-installer.service` is enabled at `multi-user.target`, gated by
    `ConditionPathExists=/run/live/medium`, ordered after
    `live-config.service` and before `getty@tty1.service` and
-   `display-manager.service`, and conflicts with `getty@tty1`. It takes
-   over tty1 and runs the installer. A LightDM
+   `display-manager.service`, and conflicts with `getty@tty1`. It switches
+   the active VT to tty1 (`chvt 1`), runs the installer under
+   `setsid --wait --ctty` so tty1 is both its standard stream and its
+   controlling terminal (`/dev/tty`), and uses `TTYPath=/dev/tty1`. The
+   kernel command line puts `console=ttyS0,115200n8` first and
+   `console=tty0` last, so the local VGA console is the preferred console
+   and whiptail cannot draw on the serial console or an inactive VT. It
+   also sets `consoleblank=0` so a question left on screen is not blanked,
+   and `plymouth.enable=0` so no graphical splash/console handoff can
+   leave the VM display black when the text installer starts. The
+   installer still writes `EAGLE-INSTALLER-READY` to `/dev/ttyS0` for the
+   smoke tests. A LightDM
    drop-in (`ConditionKernelCommandLine=!boot=live` and
    `ConditionPathExists=!/run/live/medium`) keeps the display manager
    stopped on the boot medium while it starts normally on the installed
    system.
-5. Plymouth draws the boot splash. Cancelling the installer or a failed
+5. The boot medium has no Plymouth splash; the installed system keeps its
+   branded Plymouth theme. Cancelling the installer or a failed
    installation powers the machine off, because there is no live desktop
    to fall back to.
 
@@ -239,8 +250,8 @@ Key `lb config` options:
 | `--image-name` / `--iso-*` | `eagle-os`, "Eagle OS", publisher URL, volume `EAGLE_OS` |
 | `--linux-packages` / `--linux-flavours` | derived custom kernel package and `eagle` flavour |
 | `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
-| `--bootappend-live` | `boot=live components live-config.noautologin quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8` |
-| `--bootappend-live-failsafe` | `boot=live components loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0` (no boot-menu entry uses it now) |
+| `--bootappend-live` | `boot=live components live-config.noautologin quiet plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=ttyS0,115200n8 console=tty0 consoleblank=0` (serial first, local VGA preferred; Plymouth off on the boot medium) |
+| `--bootappend-live-failsafe` | `boot=live components plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 consoleblank=0` (no boot-menu entry uses it now) |
 | `--apt-indices` / `--checksums` / `--compression` | `false` / `sha256` / `xz` |
 | `--debootstrap-options` | `--variant=minbase` |
 | `--apt-recommends` | `false` when the installed live-build supports it |
@@ -298,7 +309,8 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   live sudoers rule, writes the installer README, removes Calamares and stale
   live-session files (the `eagle-live-info.service` enablement and the
   installer desktop entry), and enables `eagle-installer.service`. The service
-  owns tty1 and runs before `display-manager.service`; LightDM is disabled on
+  activates tty1, runs the installer with tty1 as its controlling terminal
+  and runs before `display-manager.service`; LightDM is disabled on
   the boot medium by its condition drop-in, and cancelling the installer or a
   failed installation powers the machine off.
 - `0400-locale.hook.chroot`: generates `en_US.UTF-8`, sets `LANG` and

@@ -28,7 +28,7 @@ VM appears there too and is treated as a normal target.
 
 The default wallpaper is the cobalt "cobalt-halo" artwork (six supplied
 wallpapers plus the generated `eagle-wallpaper.png` default alias ship
-with the image); the boot splash, GRUB theme, and
+with the image); the installed system's boot splash, GRUB theme, and
 desktop use the same identity. See `config/branding/` in the repository
 for the artwork sources.
 
@@ -200,7 +200,7 @@ machine-id, and live-boot configs).
 | Security tools | 529-package pentest/forensics toolkit (144 core plus a 385-package extended set covering recon, web, wireless, passwords, exploitation, forensics, reverse engineering and fuzzing, anonymity, hardware/SDR, and host hardening). All are Debian trixie packages except `metasploit-framework`, which comes from a strictly pinned Kali source. 99 curated launchers sit under **Applications > Eagle Security** (including Wireshark, Zenmap, Gufw and ClamTK as graphical front ends, plus a Metasploit terminal launcher); the remaining CLI tools run from any terminal. Optional security daemons ship installed but disabled at boot. PowerShell 7 comes from the same pinned source and uses Debian's ICU 76 |
 | Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
-| Boot | One hybrid install-only ISO with the same GRUB menu on BIOS and UEFI: the first boot screen stays visible for 30 seconds with **Install Eagle OS** as the default entry on a fresh boot (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** becomes the default; Utilities submenu (UEFI Firmware Settings on UEFI, Verify integrity of the boot medium); Plymouth splash |
+| Boot | One hybrid install-only ISO with the same GRUB menu on BIOS and UEFI: the first boot screen stays visible for 30 seconds with **Install Eagle OS** as the default entry on a fresh boot (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** becomes the default; Utilities submenu (UEFI Firmware Settings on UEFI, Verify integrity of the boot medium); installer boots straight to the local text console (Plymouth off on the boot medium), installed system keeps the branded Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
 
 ## Security posture

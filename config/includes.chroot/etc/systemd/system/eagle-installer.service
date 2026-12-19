@@ -12,7 +12,12 @@ Conflicts=getty@tty1.service
 Type=oneshot
 Environment=TERM=linux
 ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=/usr/local/bin/eagle-installer
+# Make sure the local VT is active and is the controlling terminal. Otherwise
+# whiptail opens /dev/tty on the preferred console (which may be ttyS0 when a
+# serial console is present) or draws on an inactive VT, leaving the VM's VGA
+# display black even though the installer is running.
+ExecStartPre=-/usr/bin/chvt 1
+ExecStart=/usr/bin/setsid --wait --ctty /usr/local/bin/eagle-installer
 StandardInput=tty
 StandardOutput=tty
 StandardError=tty

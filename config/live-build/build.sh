@@ -197,8 +197,15 @@ ARGS=(
     # Use GRUB for both firmware paths so the same marker search and
     # installed-system default work on BIOS and UEFI.
     --bootloaders "grub-pc,grub-efi"
-    --bootappend-live "boot=live components live-config.noautologin quiet splash loglevel=3 systemd.show_status=0 plymouth.ignore-serial-consoles hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=tty0 console=ttyS0,115200n8"
-    --bootappend-live-failsafe "boot=live components loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0"
+    # The preferred console (the last console= option) must be the local VGA
+    # console, not the serial port. The installer still writes its smoke-test
+    # marker explicitly to /dev/ttyS0, and kernel messages reach both.
+    # Plymouth stays off on the install-only medium: a graphical splash that
+    # exits while the text installer starts can leave the VM display black.
+    # The installed system keeps its branded Plymouth splash. consoleblank=0
+    # keeps long installer questions visible instead of blanking tty1.
+    --bootappend-live "boot=live components live-config.noautologin quiet plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=ttyS0,115200n8 console=tty0 consoleblank=0"
+    --bootappend-live-failsafe "boot=live components plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 consoleblank=0"
     --memtest none
     --apt-indices false
     --checksums sha256
@@ -285,10 +292,13 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         ../eagle-installer.service|/etc/systemd/system/eagle-installer.service)
             if unsquashfs -cat "$SQUASH" \
                 etc/systemd/system/eagle-installer.service 2>/dev/null |
-                grep -q 'ExecStart=/usr/local/bin/eagle-installer'; then
-                log "OK: boot-time installer unit is enabled"
+                grep -q 'ExecStart=/usr/bin/setsid --wait --ctty /usr/local/bin/eagle-installer' &&
+                unsquashfs -cat "$SQUASH" \
+                etc/systemd/system/eagle-installer.service 2>/dev/null |
+                grep -q 'ExecStartPre=-/usr/bin/chvt 1'; then
+                log "OK: boot-time installer unit is enabled on tty1"
             else
-                die "boot-time installer unit has no eagle-installer ExecStart"
+                die "boot-time installer unit does not run on tty1"
             fi
             ;;
         *)
@@ -419,6 +429,8 @@ if [ -f "$GRUB_CFG" ] &&
     grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' "$GRUB_CFG" &&
     grep -qF 'set timeout=30' "$GRUB_CFG" &&
     grep -qF 'eagle.installer=1' "$GRUB_CFG" &&
+    grep -qF 'plymouth.enable=0' "$GRUB_CFG" &&
+    grep -qF 'console=ttyS0,115200n8 console=tty0 consoleblank=0' "$GRUB_CFG" &&
     ! grep -qF 'Try Eagle OS' "$GRUB_CFG"; then
     log "OK: GRUB install-only menu with installed-system default present"
 else

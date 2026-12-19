@@ -51,9 +51,13 @@ reboots when the check passes); on UEFI it also offers **UEFI Firmware
 Settings**.
 
 If the console is completely silent, the machine may be outputting to a
-different console than the one you are watching. The image already passes
-`console=tty0` and `console=ttyS0,115200n8`; headless and serial setups may
-need their own console device.
+different console than the one you are watching. The image passes
+`console=ttyS0,115200n8` first and `console=tty0` last, so the local VGA
+console is preferred; it also activates tty1 and sets `consoleblank=0` to
+prevent blacking out during long prompts. Plymouth is disabled on the
+install medium, so the text installer starts directly on the local
+console without a graphical splash handoff. Headless and serial setups
+may need their own console device.
 
 If the installer starts but the screen is unreadable, keep `nomodeset` on the
 installed system too: edit `/etc/default/grub`, add it to
@@ -223,8 +227,8 @@ installer is slow:
   installed system (or from a console, if one is available) check them
   with `zramctl`, `swapon --show`, and `systemctl status earlyoom`.
 - Use a fast USB 3 stick; the installer environment runs from it.
-- Remove `quiet splash` from the boot command line (edit the entry in
-  the boot menu) to see where boot stalls.
+- Remove `quiet` from the boot command line (edit the entry in the boot
+  menu) to see where boot stalls.
 - The installer copies the whole system to disk, so give it time on a
   2 GB machine instead of assuming it has hung.
 - On the installed system, add a disk swap file if you need one; the
@@ -251,8 +255,8 @@ tty1 and is ordered before LightDM; it is gated by
 
 The boot medium has no login, so diagnose from the boot menu instead:
 
-- Edit the GRUB entry (`e` at the boot menu) and remove `quiet splash` to
-  see the kernel and systemd messages on the console.
+- Edit the GRUB entry (`e` at the boot menu) and remove `quiet` to see
+  the kernel and systemd messages on the console.
 - In a VM, read the serial console log: systemd reports a skipped unit, and
   the installer prints `EAGLE-INSTALLER-READY` when it starts.
 - Use **Utilities > Verify integrity of the boot medium** to rule out a
@@ -285,12 +289,16 @@ the machine off, because there is no live desktop to fall back to.
 - Shutdown is bounded by `/etc/systemd/system.conf.d/90-eagle-timeouts.conf`
   (`DefaultTimeoutStopSec=20s`). A service that still takes the full
   timeout is named in `journalctl -b -1` and should be reported.
-- For a boot that appears stuck before the installer, remove `quiet splash`
+- For a boot that appears stuck before the installer, remove `quiet`
   from the boot entry to see the last kernel and systemd message.
 
-## Plymouth splash does not appear
+## No Plymouth splash before the installer
 
-- Plymouth is shown at boot, before the installer. Check
+- Expected on the install-only medium: the live kernel command line sets
+  `plymouth.enable=0`, so the text installer appears directly on the local
+  console instead of a graphical splash that can leave a VM display black
+  when the installer starts.
+- On the installed system, Plymouth draws the branded boot splash. Check
   `/etc/default/grub` for `quiet splash`; removing `quiet` shows boot
   messages instead.
 - The theme is at `/usr/share/plymouth/themes/eagle`; verify with
@@ -342,7 +350,7 @@ compare with the published hash. Only then write the USB stick.
 | Log | Location |
 | --- | --- |
 | Installer output and failures | `/var/log/eagle-installer.log` (also copied to the installed system) |
-| Boot problems | Boot the USB stick with `quiet splash` removed and read the console, or read the serial log in a VM |
+| Boot problems | Boot the USB stick with `quiet` removed and read the console, or read the serial log in a VM |
 | Kernel boot test in CI | The GitHub Actions run page for the workflow job |
 | Kernel build | stdout of `scripts/build-kernel.sh`; manifest in `out/kernel/kernel-build-info.txt` |
 | ISO build | stdout of `scripts/docker-build.sh` and `config/live-build/build.sh` |

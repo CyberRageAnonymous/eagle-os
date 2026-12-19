@@ -56,7 +56,11 @@ RAM (4 GB recommended).
   installation is detected, so a reboot with the ISO still attached
   starts the installed system on both BIOS and UEFI. **Utilities** holds
   UEFI Firmware Settings (UEFI) and medium verification. There is no
-  live-session or safe-graphics entry.
+  live-session or safe-graphics entry. On the install medium Plymouth is
+  disabled and the local VGA console is preferred, with tty1 activated
+  explicitly and console blanking off, so selecting the installer goes
+  straight to the text wizard; the installed system keeps the branded
+  Plymouth splash.
 - **Installer.** A guided terminal installer (`eagle-installer`) that runs
   on tty1 before any display manager, asking first for language (English),
   keyboard layout, time zone, hostname/domain and your user account, then

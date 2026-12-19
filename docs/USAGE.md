@@ -575,14 +575,17 @@ directory.
 The detailed version of this section is
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The short answers:
 
-- **Black screen after the boot menu:** there is no safe-graphics boot
-  entry on this install-only image, and BIOS and UEFI use the same GRUB
-  menu. Highlight **Install Eagle OS** (or **Boot installed Eagle OS**),
-  press `e` to edit the entry, add `nomodeset` to the `linux` line, and
-  boot with Ctrl-X or F10. If the installed system reaches the desktop
-  but boots to a black screen afterwards, add `nomodeset` to
-  `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` on the installed
-  system and run `sudo update-grub`.
+- **Black screen after the boot menu:** the install medium already
+  disables Plymouth and console blanking, activates tty1, and prefers
+  the local VGA console over serial output. If the screen is still
+  black, the graphics driver is likely the cause. There is no
+  safe-graphics boot entry on this install-only image, and BIOS and UEFI
+  use the same GRUB menu; highlight **Install Eagle OS** (or **Boot
+  installed Eagle OS**), press `e` to edit the entry, add `nomodeset` to
+  the `linux` line, and boot with Ctrl-X or F10. If the installed system
+  reaches the desktop but boots to a black screen afterwards, add
+  `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` on
+  the installed system and run `sudo update-grub`.
 - **Mouse seems stuck in a virtual machine:** the virtual mouse is
   probably in relative/PS2 mode. Enable USB tablet (absolute pointing)
   support in the VM settings, or add a PS/2 mouse, then reboot the guest.

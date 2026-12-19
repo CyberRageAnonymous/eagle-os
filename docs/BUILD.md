@@ -165,10 +165,9 @@ bash scripts/uefi-smoke-test.sh  # boots the ISO through OVMF (UEFI)
 
 The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2` and a
 file-backed serial console, then waits up to `BOOT_TIMEOUT` seconds (default
-600) for `EAGLE-INSTALLER-READY`, the marker the installer prints to the console
-and serial port when it starts. A kernel panic fails immediately; a timeout on
-success is expected because QEMU is left running. Logs go to
-`out/smoke-test.log`.
+600) for `EAGLE-INSTALLER-READY`, the marker the installer prints to the serial
+port when it starts. It stops QEMU and passes as soon as the marker appears; a
+kernel panic fails immediately. Logs go to `out/smoke-test.log`.
 
 `uefi-smoke-test.sh` boots the same image through OVMF and waits for the same
 `EAGLE-INSTALLER-READY` marker on the serial console (default 600 s), failing

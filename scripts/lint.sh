@@ -273,6 +273,30 @@ else
     bad "ISO build is missing the marker leak gate or menu escape-hatch check"
 fi
 
+# The installer must render on the local VGA console, not on the serial port.
+INSTALLER_UNIT=config/includes.chroot/etc/systemd/system/eagle-installer.service
+if grep -qF 'ExecStartPre=-/usr/bin/chvt 1' "$INSTALLER_UNIT" &&
+    grep -qF 'ExecStart=/usr/bin/setsid --wait --ctty /usr/local/bin/eagle-installer' "$INSTALLER_UNIT" &&
+    grep -qF 'TTYPath=/dev/tty1' "$INSTALLER_UNIT"; then
+    ok "installer activates tty1 as its controlling terminal"
+else
+    bad "installer service must activate tty1 and own its controlling terminal"
+fi
+if grep -qF 'console=ttyS0,115200n8 console=tty0' config/live-build/build.sh &&
+    ! grep -qF 'console=tty0 console=ttyS0' config/live-build/build.sh; then
+    ok "local VGA console is the preferred console on the boot medium"
+else
+    bad "boot medium must prefer console=tty0 over the serial console"
+fi
+if grep -qE '^[[:space:]]*--bootappend-live ".*plymouth.enable=0.*console=ttyS0,115200n8 console=tty0 consoleblank=0"' \
+        config/live-build/build.sh &&
+    ! grep -qE '^[[:space:]]*--bootappend-live ".*[[:space:]]splash([[:space:]]|")' \
+        config/live-build/build.sh; then
+    ok "boot medium disables Plymouth and console blanking"
+else
+    bad "boot medium must disable Plymouth splash and console blanking"
+fi
+
 # Back navigation is limited to the reversible wizard. The final
 # confirmation leads to the install state and never back into a step.
 if grep -q '^wizard_run()' "$INSTALLER" &&
