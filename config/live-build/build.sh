@@ -263,6 +263,16 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
     else
         warn "plymouth theme missing from image"
     fi
+    grub_defaults="$(unsquashfs -cat "$SQUASH" etc/default/grub 2>/dev/null || true)"
+    if grep -q '^GRUB_TIMEOUT=2$' <<<"$grub_defaults" &&
+        grep -q '^GRUB_TIMEOUT_STYLE=hidden$' <<<"$grub_defaults" &&
+        grep -q '^GRUB_RECORDFAIL_TIMEOUT=2$' <<<"$grub_defaults" &&
+        grep -q '^GRUB_TERMINAL=console$' <<<"$grub_defaults" &&
+        ! grep -q '^GRUB_THEME=' <<<"$grub_defaults"; then
+        log "OK: installed GRUB defaults to hidden text auto-boot"
+    else
+        die "installed /etc/default/grub is missing hidden text auto-boot settings"
+    fi
     # The final image must default to the Kali-styled QTerminal.
     if unsquashfs -cat "$SQUASH" etc/xdg/qterminal.org/qterminal.ini 2>/dev/null |
         grep -qx 'colorScheme=Kali-Dark'; then
@@ -408,6 +418,8 @@ fi
 # grub-pc and UEFI grub-efi) survived the live-build templates.
 GRUB_DIR="$WORK/binary/boot/grub"
 GRUB_CFG="$GRUB_DIR/grub.cfg"
+GRUB_SETUP_CFG="$GRUB_DIR/config.cfg"
+[ -f "$GRUB_SETUP_CFG" ] || GRUB_SETUP_CFG="$WORK/config/bootloaders/grub-pc/config.cfg"
 if [ -f "$GRUB_CFG" ] &&
     grep -qF 'Install Eagle OS' "$GRUB_CFG" &&
     grep -qF 'Boot installed Eagle OS' "$GRUB_CFG" &&
@@ -427,14 +439,29 @@ if [ -f "$GRUB_CFG" ] &&
     grep -qF 'if [ -n "$eagle_inst_dev" ]; then' "$GRUB_CFG" &&
     grep -qF 'set default=eagle-installed' "$GRUB_CFG" &&
     grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' "$GRUB_CFG" &&
-    grep -qF 'set timeout=30' "$GRUB_CFG" &&
+    grep -qF 'set timeout=10' "$GRUB_CFG" &&
+    grep -qF 'set timeout=2' "$GRUB_CFG" &&
+    grep -qF 'set timeout_style=hidden' "$GRUB_CFG" &&
+    grep -qF 'set timeout_style=menu' "$GRUB_CFG" &&
+    grep -qF 'terminal_output console' "$GRUB_SETUP_CFG" &&
     grep -qF 'eagle.installer=1' "$GRUB_CFG" &&
     grep -qF 'plymouth.enable=0' "$GRUB_CFG" &&
     grep -qF 'console=ttyS0,115200n8 console=tty0 consoleblank=0' "$GRUB_CFG" &&
-    ! grep -qF 'Try Eagle OS' "$GRUB_CFG"; then
+    ! grep -qF 'Try Eagle OS' "$GRUB_CFG" &&
+    ! grep -qF 'submenu' "$GRUB_CFG" &&
+    ! grep -qF 'Utilities' "$GRUB_CFG" &&
+    ! grep -qF 'fwsetup' "$GRUB_CFG"; then
     log "OK: GRUB install-only menu with installed-system default present"
 else
-    die "GRUB menu is missing the install entries, modules, font, or installed-system search"
+    die "GRUB menu is missing entries, modules, font, installed-system search, minimal timeouts, or text-only setup"
+fi
+active_setup="$(grep -vE '^[[:space:]]*#' "$GRUB_SETUP_CFG" 2>/dev/null || true)"
+if [ -f "$GRUB_SETUP_CFG" ] &&
+    grep -qF 'terminal_output console' "$GRUB_SETUP_CFG" &&
+    ! grep -qE 'gfxterm|loadfont|gfxmode|unicode\.pf2|theme\.cfg|insmod[[:space:]]+(png|efi_gop|efi_uga|all_video|video_bochs|video_cirrus|play)|terminal_output[[:space:]]+gfxterm|(^|[[:space:]])play[[:space:]]' <<<"$active_setup"; then
+    log "OK: GRUB platform setup is text-only (terminal_output console)"
+else
+    die "GRUB platform setup is not text-only; expected terminal_output console with no graphical setup"
 fi
 if [ -f "$GRUB_DIR/grub_eltorito" ] &&
     [ -f "$GRUB_DIR/efi.img" ] &&

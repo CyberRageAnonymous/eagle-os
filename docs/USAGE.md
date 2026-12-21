@@ -7,23 +7,26 @@ penetration-testing and forensics toolkit. It is intended for people who
 want a ready-to-use Debian desktop on modest hardware, and for security
 practitioners who want their tools available on an installed system.
 
-The ISO never boots a live desktop. Its first boot screen always stays
-visible for 30 seconds and offers **Install Eagle OS** as the default
-entry; if you do nothing, the installer starts automatically. The
-filesystem on the boot medium exists only internally to run the text
-(whiptail) installer - the live account is locked and LightDM is
-disabled on the boot medium, so there is no live login to sign into.
-The installer applies your language (English), keyboard layout, and
-time zone choices to the installed system.
+The ISO never boots a live desktop. Its first boot screen is a plain
+text GRUB menu, visible for 10 seconds on a fresh boot, with **Install
+Eagle OS** as the default entry; if you do nothing, the installer starts
+automatically. When an installation already exists, the installed system
+boots automatically after a 2-second hidden delay (hold Esc during those
+2 seconds to show the text menu). The filesystem on the boot medium
+exists only internally to run the text (whiptail) installer - the live
+account is locked and LightDM is disabled on the boot medium, so there
+is no live login to sign into. The installer applies your language
+(English), keyboard layout, and time zone choices to the installed
+system.
 
 The installer detects whether it is running in a virtual machine
 (VirtualBox, VMware, QEMU/KVM, Hyper-V, Xen) or on physical hardware
 and shows that environment, the boot medium, and the target disk
 identity on the welcome, target-disk, confirmation, and summary
 screens. When an Eagle OS installation already exists, the GRUB boot
-menu on both BIOS and UEFI defaults to **Boot installed Eagle OS** after
-the timeout, and the installer warns before overwriting an existing
-installation.
+menu on both BIOS and UEFI defaults to **Boot installed Eagle OS** and
+starts it automatically after a 2-second hidden delay, and the installer
+warns before overwriting an existing installation.
 
 This guide covers downloading the image, writing it to USB, the boot
 menu, installing to disk, the first boot of the installed system,
@@ -185,33 +188,38 @@ balenaEtcher, Rufus (DD mode), or `dd` as described above.
    Secure Boot option, and disable it (or use Setup Mode/CSM as
    appropriate for your firmware), then save and retry. The custom
    kernel is unsigned and will not boot with Secure Boot enabled.
-4. The Eagle OS first boot screen appears and stays visible for
-   30 seconds. Press Enter to start the installer immediately, or do
-   nothing and the installer starts automatically when the timeout
-   expires.
+4. The Eagle OS first boot screen appears as a plain text GRUB menu and
+   stays visible for 10 seconds on a fresh boot. Press Enter to start
+   the installer immediately, or do nothing and the installer starts
+   automatically when the timeout expires. If an Eagle OS installation
+   is found, it boots automatically after a 2-second hidden delay; hold
+   Esc during those 2 seconds to show the menu and choose **Install
+   Eagle OS** instead.
 
 ### Boot menu entries
 
-BIOS and UEFI boot the same GRUB menu. On a fresh boot it offers
-**Install Eagle OS** as the default entry. There are no live-session
-entries, no "Try Eagle OS" entry, and no "safe graphics" entry, because
-the medium boots straight into the installer. Selecting **Install Eagle
-OS**, or letting the 30 seconds run out, starts the text installer.
-There is no live desktop and no login on the boot medium.
+BIOS and UEFI boot the same plain text GRUB menu: the console only, with
+no graphical theme, splash image, font loading, video driver probing or
+PC-speaker beep. On a fresh boot it offers **Install Eagle OS** as the
+default entry, with the menu visible for 10 seconds. There are no
+live-session entries, no "Try Eagle OS" entry, and no "safe graphics"
+entry, because the medium boots straight into the installer. Selecting
+**Install Eagle OS**, or letting the 10 seconds run out, starts the text
+installer. There is no live desktop and no login on the boot medium.
 
 The menu also offers **Boot installed Eagle OS**. GRUB searches for the
 `/etc/eagle-os/installed` marker that the installer writes on the target
-after installing GRUB; when it is found, **Boot installed Eagle OS**
-becomes the default after the 30-second timeout on both BIOS and UEFI,
-while **Install Eagle OS** remains selectable. That means a reboot with
-the stick or ISO still attached can still start the installed system.
+after installing GRUB; when it is found on either BIOS or UEFI, that
+entry becomes the default and the menu is hidden, so the installed
+system starts automatically after a 2-second hidden delay. Holding Esc
+during those 2 seconds shows the text menu, where **Install Eagle OS**
+remains selectable for a reinstall. A reboot with the stick or ISO still
+attached therefore starts the installed system by default.
 
 | Menu | Entry | What it does |
 | --- | --- | --- |
-| BIOS and UEFI (GRUB) | **Install Eagle OS** | Default on a fresh boot; runs the text installer. |
-| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** | Default after 30 seconds when `/etc/eagle-os/installed` is found; boots the installed system's GRUB configuration. |
-| UEFI only (GRUB) | **Utilities > UEFI Firmware Settings** | Reboots into the UEFI firmware setup. |
-| BIOS and UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** | Verifies the integrity of the boot medium, then reboots. |
+| BIOS and UEFI (GRUB) | **Install Eagle OS** | Default on a fresh boot with a visible 10-second menu; boots the installer with `eagle.installer=1`. |
+| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** (`id=eagle-installed`) | Default with a 2-second hidden delay when `/etc/eagle-os/installed` is found; loads the installed system's GRUB configuration. Hold Esc during the delay to show the menu. |
 
 If the screen stays black after the boot menu, the graphics driver may
 be the problem. There is no safe-graphics boot entry on this
@@ -259,14 +267,15 @@ recommended sequence is:
      VM settings.
 3. Start the VM again. If the ISO is still attached, the GRUB boot
    menu detects the installed system and defaults to **Boot installed
-   Eagle OS** after the 30-second timeout on both BIOS and UEFI. If the
-   VM still boots the installer menu, move the hard disk above the
-   CD/DVD drive in the VM's boot order, or choose **Boot installed Eagle
-   OS** at the GRUB menu.
+   Eagle OS**, starting it automatically after a 2-second hidden delay
+   on both BIOS and UEFI. If the VM still boots the installer menu, move
+   the hard disk above the CD/DVD drive in the VM's boot order, or hold
+   Esc during the 2-second delay to show the menu and choose **Boot
+   installed Eagle OS**.
 
 If you choose **Reboot now** without detaching the ISO, the machine
-starts the installed system automatically after the 30-second boot-menu
-timeout once the installation marker is found. Detaching the ISO first
+starts the installed system automatically after the 2-second hidden
+delay once the installation marker is found. Detaching the ISO first
 remains the fastest and most direct path.
 
 ## Install Eagle OS to disk
@@ -281,7 +290,7 @@ the stick exists only internally to run this text (whiptail) installer,
 the live account on the medium is locked, and LightDM is disabled
 there, so there is no desktop to install from and nothing to log into.
 Boot the stick, press Enter at the first boot screen (or wait out the
-30 seconds), and the installer starts. It refuses to install onto the
+10-second menu), and the installer starts. It refuses to install onto the
 disk that holds the running boot medium. Read each prompt carefully.
 
 Before the disk is written, every question has a visible **Back** control
@@ -397,8 +406,8 @@ partitioning starts and there is no Back path any more.
     the USB stick or virtual ISO, then start the machine again. **Show
     boot instructions** lists per-hypervisor ISO detach steps. If you
     choose **Reboot now**, the boot menu finds the installed system and
-    starts it after its 30-second timeout, even with the boot medium
-    still attached.
+    starts it automatically after a 2-second hidden delay, even with
+    the boot medium still attached.
 
 Two exits are worth knowing about before you start:
 
@@ -425,14 +434,22 @@ RAID or Intel RST storage mode in firmware - see
 
 1. Remove or detach the USB stick or virtual ISO and start the machine
    (or boot the installed disk from the firmware boot menu). If the
-   installer boot menu appears anyway, choose **Boot installed Eagle OS**
-   (it also becomes the default after 30 seconds once the installed
-   system is found). On a VM, also check that the hard disk is above the
-   CD/DVD drive in the VM boot order.
-2. The GRUB menu offers Eagle OS; boot it. The LightDM greeter then
-   appears and asks for your password - there is no autologin on the
-   installed system. Log in with the username and password you chose
-   during installation.
+   installer boot menu appears anyway, hold Esc during the first 2
+   seconds to show the text menu and choose **Boot installed Eagle OS**;
+   otherwise it is the default and the installed system starts
+   automatically after a 2-second hidden delay. On a VM, also check that
+   the hard disk is above the CD/DVD drive in the VM boot order.
+2. The installed system boots automatically: there is no visible GRUB
+   menu during a normal boot (it is hidden with a 2-second delay). Hold
+   Esc during those first 2 seconds to show the plain text GRUB menu if
+   you need to change the boot entry. That fallback menu contains only
+   Eagle OS (and its Advanced options), with no firmware-setup shortcut
+   and no recovery entry. If you need a rescue shell, hold Esc (or Shift)
+   during the first 2 seconds, press `e` on the Eagle OS entry, append
+   `systemd.unit=rescue.target` (or `single`) to the `linux` line, and
+   boot with Ctrl-X or F10. The LightDM greeter then appears and asks for
+   your password - there is no autologin on the installed system. Log in
+   with the username and password you chose during installation.
 3. You land on the XFCE desktop (in English, with the keyboard layout
    and time zone you picked in the installer already applied), with
    QTerminal, the security tools menu (**Applications > Eagle
@@ -580,12 +597,21 @@ The detailed version of this section is
   the local VGA console over serial output. If the screen is still
   black, the graphics driver is likely the cause. There is no
   safe-graphics boot entry on this install-only image, and BIOS and UEFI
-  use the same GRUB menu; highlight **Install Eagle OS** (or **Boot
-  installed Eagle OS**), press `e` to edit the entry, add `nomodeset` to
-  the `linux` line, and boot with Ctrl-X or F10. If the installed system
+  use the same text GRUB menu; highlight **Install Eagle OS** (or **Boot
+  installed Eagle OS**), press `e` to edit the entry, add `nomodeset`
+  (or `vga=normal`) to the `linux` line, and boot with Ctrl-X or F10. On
+  the installed system, hold Esc during the first 2 seconds to show the
+  hidden text menu before editing its entry. If the installed system
   reaches the desktop but boots to a black screen afterwards, add
   `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` on
   the installed system and run `sudo update-grub`.
+- **Need a rescue shell on the installed system:** recovery entries are
+  disabled and the normal menu is hidden. Hold Esc (or Shift) during the
+  first 2 seconds of boot to show the plain text menu, press `e` on the
+  Eagle OS entry, append `systemd.unit=rescue.target` (or `single`) to the
+  `linux` line, and boot with Ctrl-X or F10. You can also boot a Linux
+  rescue medium and chroot into the installed system (see
+  [Recovery and uninstalling](#recovery-and-uninstalling)).
 - **Mouse seems stuck in a virtual machine:** the virtual mouse is
   probably in relative/PS2 mode. Enable USB tablet (absolute pointing)
   support in the VM settings, or add a PS/2 mouse, then reboot the guest.
@@ -616,11 +642,12 @@ The detailed version of this section is
 - **After installation the machine returns to the installer menu (VM
   reboot loop):** the VM is still booting the ISO/CD-ROM ahead of the
   hard disk. GRUB on the ISO detects the installer's
-  `/etc/eagle-os/installed` marker and makes **Boot installed Eagle OS**
-  the default after 30 seconds on both BIOS and UEFI; you can also
-  choose it immediately. Detaching the ISO and moving the hard disk
-  above the CD/DVD drive in the VM boot order avoids the timeout. If you
-  see "Eagle OS is already installed", do not continue - power off,
+  `/etc/eagle-os/installed` marker, hides the menu and starts **Boot
+  installed Eagle OS** automatically after a 2-second delay on both
+  BIOS and UEFI; hold Esc during that delay to show the text menu and
+  choose it yourself. Detaching the ISO and moving the hard disk above
+  the CD/DVD drive in the VM boot order gives the most direct boot. If
+  you see "Eagle OS is already installed", do not continue - power off,
   detach the ISO, and start the VM again. See
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md#after-installation-the-machine-returns-to-the-installer-menu).
 - **Installer cannot see the disk:** switch firmware storage settings

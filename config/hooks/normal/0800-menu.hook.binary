@@ -2,8 +2,8 @@
 # 0800-menu.hook.binary
 #
 # live-build generates boot/grub/grub.cfg with "Live system" labels; rewrite
-# it to offer the install entry, a boot-installed-system escape hatch and
-# utilities. Both BIOS (grub-pc) and UEFI (grub-efi) boot from this menu. Keep
+# it to offer only the install entry and a boot-installed-system escape
+# hatch. Both BIOS (grub-pc) and UEFI (grub-efi) boot from this menu. Keep
 # the kernel and initrd paths and the whole kernel command line from the
 # generated file, findiso=${iso_path} included.
 set -euo pipefail
@@ -38,11 +38,6 @@ if [ ! -f boot/grub/unicode.pf2 ] && [ -f boot/grub/i386-pc/unicode.pf2 ]; then
 fi
 
 live_append="$(printf '%s\n' "${linux_lines[0]}" | strip_linux)"
-verify_append="$live_append"
-case " $verify_append " in
-    *" verify-checksums "*) ;;
-    *) verify_append="$verify_append verify-checksums" ;;
-esac
 
 {
     echo 'source /boot/grub/config.cfg'
@@ -65,10 +60,13 @@ esac
     echo 'search --no-floppy --file --set=eagle_inst_dev /etc/eagle-os/installed'
     echo 'if [ -n "$eagle_inst_dev" ]; then'
     echo '    set default=eagle-installed'
+    echo '    set timeout=2'
+    echo '    set timeout_style=hidden'
     echo 'else'
     echo '    set default=0'
+    echo '    set timeout=10'
+    echo '    set timeout_style=menu'
     echo 'fi'
-    echo 'set timeout=30'
     echo
     echo 'menuentry "Install Eagle OS" --hotkey=i {'
     echo "    linux $kernel $live_append eagle.installer=1"
@@ -84,18 +82,6 @@ esac
     echo '        echo "No installed Eagle OS found; remove the boot medium and retry."'
     echo '        sleep 5'
     echo '    fi'
-    echo '}'
-    echo
-    echo 'submenu "Utilities" --hotkey=u {'
-    echo '    if [ "${grub_platform}" = "efi" ]; then'
-    echo '        menuentry "UEFI Firmware Settings" --hotkey=f {'
-    echo '            fwsetup'
-    echo '        }'
-    echo '    fi'
-    echo '    menuentry "Verify integrity of the boot medium" --hotkey=v {'
-    echo "        linux $kernel $verify_append"
-    echo "        initrd $initrd"
-    echo '    }'
     echo '}'
 } > "$GRUB_CFG"
 

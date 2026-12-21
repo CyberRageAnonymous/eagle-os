@@ -283,11 +283,14 @@ Edit files under `config/branding/`:
   `wallpapers/source/cobalt-halo.png` to 1920x1080
   (`-resize '1920x1080^' -gravity center -extent 1920x1080`) to create
   the default wallpaper, `/usr/share/backgrounds/eagle/eagle-wallpaper.png`;
-  the same file is copied to the GRUB theme as its `background.png`. To
+  the same file is staged as an optional GRUB theme `background.png` (not
+  enabled by default). To
   change the default, point the `DEFAULT_SRC` candidate list in
   `build.sh` at a different supplied PNG, or replace
   `wallpapers/source/cobalt-halo.png`.
-- Boot themes: `plymouth/eagle/` (uses the crest image) and `grub/theme.txt`.
+- Boot themes: `plymouth/eagle/` (uses the crest image, enabled on the
+  installed system) and `grub/theme.txt` (optional, not enabled by default;
+  Eagle OS uses the text console for reliability).
 - Desktop: `xfce4/xfce4-desktop.xml`; greeter and XFCE settings are applied by
   `config/hooks/normal/0200-desktop.hook.chroot`.
 - Text: `ascii-logo.txt`, shown by `eagle-info`.
@@ -302,46 +305,66 @@ splash no longer shows the old numerals.
 
 ### Boot menus
 
-BIOS and UEFI boot the same GRUB menu (`grub-pc` and `grub-efi`), so the
-install-only menu and the installed-system detection behave identically on
-both firmware types. The menu shares a 30-second timeout, **Install Eagle
-OS** is the default entry on a fresh boot, and **Boot installed Eagle OS**
-becomes the default once an installation is found. There is no
-live-session or safe-graphics entry:
+BIOS and UEFI boot the same plain text GRUB menu (`grub-pc` and `grub-efi`),
+so the install-only menu and the installed-system detection behave
+identically on both firmware types. On a fresh boot the menu is visible
+for 10 seconds and **Install Eagle OS** is the default; when an
+installation is found, **Boot installed Eagle OS** is the default with
+`timeout=2` and a hidden menu, so the installed system starts
+automatically after the 2-second delay. Holding Esc during that delay
+shows the text menu. There are no live-session, safe-graphics or extra
+utility entries:
 
 | Entry | Behaviour |
 | --- | --- |
-| **Install Eagle OS** | Default when no installed system is found; boots with `eagle.installer=1` and starts the text installer on tty1 |
-| **Boot installed Eagle OS** | Entry with `--id=eagle-installed`; searches for `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and loads its `grub.cfg`. Becomes the default after the 30-second timeout when the marker is found. |
-| **Utilities** | Sub-menu. UEFI Firmware Settings (UEFI only) and verify the boot medium (the check reboots after a successful verification). |
+| **Install Eagle OS** | Default on a fresh boot with a visible 10-second menu; boots with `eagle.installer=1` and starts the text installer on tty1 |
+| **Boot installed Eagle OS** | Entry with `--id=eagle-installed`; searches for `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and loads its `grub.cfg`. Becomes the default with `timeout=2` and `timeout_style=hidden` when the marker is found. |
 
-The splash SVG `config/branding/syslinux/splash.svg` is staged by
-`config/live-build/build.sh` into `config/bootloaders/splash.svg` and
-rendered by live-build for the 800x600 GRUB menu. The shared GRUB platform
-setup is `config/bootloaders/grub-pc/config.cfg` (it loads `all_video` on
-BIOS and `efi_gop`/`efi_uga` on UEFI). `config/hooks/normal/0800-menu.hook.binary`
-rewrites the generated GRUB menu with `set timeout=30`, a marker search for
-`/etc/eagle-os/installed` that sets `default=eagle-installed` when found
-(otherwise `default=0`), and the **Boot installed Eagle OS** entry. The hook
-loads `part_gpt`, `part_msdos`, `ext2` and `btrfs` before the marker search
-so the search can read installed roots, loads the `search` module from the
-ISO on BIOS (it is built into the EFI core image), and stages
-`boot/grub/unicode.pf2` for the BIOS theme. The build fails if the packaged
-`ext2`, `btrfs` or `search` GRUB modules or font are not staged for the
-relevant platform, or if either the BIOS `grub_eltorito` or the UEFI
-`efi.img` El Torito boot image is missing. The installed system's GRUB menu
-is a separate, plain menu written by the installer (timeout 5,
-`quiet splash`) and does not use the boot-menu entries.
+The splash SVG `config/branding/syslinux/splash.svg` is still staged by
+`config/live-build/build.sh` into `config/bootloaders/splash.svg` for
+live-build, but the text-only menu does not load a splash or theme. The
+shared GRUB platform setup is `config/bootloaders/grub-pc/config.cfg`,
+which is text-only (`terminal_output console`) with no graphical terminal,
+font loading, video driver probing or PC-speaker beep.
+`config/hooks/normal/0800-menu.hook.binary` rewrites the generated GRUB
+menu with exactly the two entries above and branch-specific timeouts: a
+marker search for `/etc/eagle-os/installed` sets `default=eagle-installed`,
+`timeout=2` and `timeout_style=hidden` when found, otherwise `default=0`,
+`timeout=10` and `timeout_style=menu`. The hook loads `part_gpt`,
+`part_msdos`, `ext2` and `btrfs` before the marker search so the search can
+read installed roots, and loads the `search` module from the ISO on BIOS
+(it is built into the EFI core image); it never sets `root=`. A copy of
+`boot/grub/unicode.pf2` is still staged next to `config.cfg` but is not
+loaded. The build fails if the packaged `ext2`, `btrfs` or `search` GRUB
+modules are not staged for the relevant platform, if the platform setup is
+not text-only, or if either the BIOS `grub_eltorito` or the UEFI `efi.img`
+El Torito boot image is missing.
+
+The installed system's GRUB defaults come from `0100-branding.hook.chroot`:
+`GRUB_DEFAULT=0`, `GRUB_TIMEOUT=2`, `GRUB_TIMEOUT_STYLE=hidden`,
+`GRUB_RECORDFAIL_TIMEOUT=2`, `GRUB_DISABLE_OS_PROBER=true`,
+`GRUB_DISABLE_RECOVERY=true`, `GRUB_TERMINAL=console`, no `GRUB_THEME`, and
+`quiet splash` so the branded Plymouth splash still shows. The hook also
+removes the execute bit on `/etc/grub.d/30_uefi-firmware` (`chmod -x`), so
+the installed fallback text menu contains only Eagle OS (and its Advanced
+options) with no firmware-setup shortcut. The installed system therefore
+boots automatically with no visible menu; hold Esc (or Shift) during the
+first 2 seconds to show the plain text GRUB menu. With recovery entries
+disabled, boot into a rescue shell by pressing `e` on the Eagle OS entry and
+appending `systemd.unit=rescue.target` (or `single`) to the `linux` line.
 
 If you rename a boot entry, update the hook, and update
 [USAGE.md](USAGE.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) to match.
 `config/live-build/build.sh` asserts that the install-only menu is present
 (`Install Eagle OS`, `eagle.installer=1`, the installed-system entry,
 `configfile ($eagle_inst_dev)/boot/grub/grub.cfg`, `set default=eagle-installed`,
-no `Try Eagle OS`) and fails if `/etc/eagle-os/installed` leaks into the
-squashfs image, since that would make the ISO match itself.
-`scripts/test-boot-menu.sh` covers the hook, font staging, BIOS module
-loading and platform setup.
+`set timeout=10`, `set timeout=2`, `set timeout_style=hidden`,
+`terminal_output console`, no `Try Eagle OS` and no submenu) and fails if
+`/etc/eagle-os/installed` leaks into the squashfs image, since that would
+make the ISO match itself. It also checks the installed `/etc/default/grub`
+has the hidden text auto-boot settings. `scripts/test-boot-menu.sh` covers
+the hook, branch-specific timeouts, text-only platform setup, harmless
+font staging and BIOS module loading.
 
 Then rebuild the ISO. The hooks treat every branding source as optional, so a
 missing file degrades gracefully instead of failing the build.

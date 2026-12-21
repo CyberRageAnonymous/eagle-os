@@ -183,14 +183,23 @@ fi
 
 cat > /etc/default/grub <<EOF
 GRUB_DEFAULT=0
-GRUB_TIMEOUT=5
+GRUB_TIMEOUT=2
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_RECORDFAIL_TIMEOUT=2
 GRUB_DISTRIBUTOR="Eagle OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
 GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX_VALUE"
-GRUB_THEME="$GRUB_THEME_DIR/theme.txt"
-GRUB_DISABLE_OS_PROBER=false
+GRUB_DISABLE_OS_PROBER=true
+GRUB_DISABLE_RECOVERY=true
+GRUB_TERMINAL=console
 EOF
 log "wrote /etc/default/grub (update-grub is not run here)"
+
+# Keep the installed fallback menu minimal: no BIOS/UEFI setup shortcut.
+if [ -e /etc/grub.d/30_uefi-firmware ]; then
+    chmod -x /etc/grub.d/30_uefi-firmware
+    log "disabled the GRUB UEFI Firmware Settings entry"
+fi
 
 # --- Hostname and hosts -------------------------------------------------------
 printf 'eagle-os\n' > /etc/hostname

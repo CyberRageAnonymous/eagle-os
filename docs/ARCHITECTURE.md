@@ -31,15 +31,21 @@ medium always starts the text installer and never opens a live desktop.
    `config/live-build/build.sh`). The shared menu is implemented by
    `config/hooks/normal/0800-menu.hook.binary`, which rewrites the generated
    `grub.cfg` while preserving live-build's kernel command line, and the
-   platform setup lives in `config/bootloaders/grub-pc/config.cfg`. The menu
-   stays visible for 30 seconds: **Install Eagle OS** is the default on a
-   fresh boot and boots with `eagle.installer=1`; **Boot installed Eagle OS**
-   searches for `/etc/eagle-os/installed`, sets the installed disk's
-   `prefix`, and loads its `grub.cfg`. When the marker is found, that entry
-   becomes the default, so a reboot with the ISO still attached boots the
-   installed system on both BIOS and UEFI. A **Utilities** submenu holds UEFI
-   Firmware Settings on UEFI and medium verification on both. There is no
-   live-session or safe-graphics entry.
+   platform setup lives in `config/bootloaders/grub-pc/config.cfg` as a
+   text-only console setup (`terminal_output console`; no graphical
+   terminal, splash image, font, video probing or PC-speaker beep). The
+   menu has exactly two entries. **Install Eagle OS** is the default on a
+   fresh boot, boots with `eagle.installer=1`, and the menu is visible for
+   10 seconds. **Boot installed Eagle OS** (`id=eagle-installed`) searches
+   for `/etc/eagle-os/installed`, sets the installed disk's `prefix`, and
+   loads its `grub.cfg`. When the marker is found, that entry becomes the
+   default with `timeout=2` and `timeout_style=hidden`: the installed
+   system starts automatically after a 2-second hidden delay on both BIOS
+   and UEFI, and holding Esc during those 2 seconds shows the text menu so
+   a user can choose Install instead. Both firmwares load `part_gpt`,
+   `part_msdos`, `ext2` and `btrfs`; BIOS additionally loads `search`
+   (built into the EFI core image), and no `set root=` is used. There are
+   no live-session, safe-graphics or extra utility entries.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh` (it includes `live-config.noautologin`).
@@ -78,9 +84,13 @@ which the installer writes to `/dev/console` and `/dev/ttyS0` at startup;
 `scripts/uefi-smoke-test.sh` does the same through OVMF.
 `scripts/test-boot-menu.sh` runs the GRUB menu hook against a synthetic
 `grub.cfg` (validated with `grub-script-check` when installed) and checks
-the BIOS search loading, font staging and installed-system default. Manual
-VM testing covers the rest of the installer, including an installation and
-the post-install reboot.
+the two-entry text menu, the branch-specific timeouts (10-second visible
+menu on a fresh boot; 2-second hidden auto-boot when installed), the
+installed-system default, BIOS search loading, harmless `unicode.pf2`
+font staging, and the text-only platform setup. `config/live-build/build.sh`
+asserts the menu and installed GRUB defaults too. Manual VM testing covers
+the rest of the installer, including an installation and the post-install
+reboot.
 
 ## Source tree
 
@@ -90,7 +100,7 @@ eagle-os/
 |   |-- branding/                     os-release, lsb-release, issue, motd,
 |   |   |                             ascii-logo.txt, wallpapers/, plymouth/,
 |   |   |                             grub/, syslinux/, xfce4/
-|   |-- bootloaders/                  GRUB menu setup (BIOS/UEFI) and live theme
+|   |-- bootloaders/                  GRUB text-console setup (BIOS/UEFI)
 |   |-- hooks/normal/
 |   |   |-- 0100-branding.hook.chroot identity, theme, hostname, GRUB config
 |   |   |-- 0150-initramfs.hook.chroot create missing initrd images
@@ -227,11 +237,13 @@ packages, `shim-signed`, `mtools`, `dosfstools` and helpers, then calls
    the glob allows adding more without changing the build script.
 4. Copy `config/branding/` into a staging area at
    `usr/share/eagle/branding-staging`, install every wallpaper PNG under
-   `usr/share/backgrounds/eagle`, centre-crop
+   `usr/share/backgrounds/eagle`, and centre-crop
    `wallpapers/source/cobalt-halo.png` to the default 1920x1080
-   `eagle-wallpaper.png`, reuse it as the GRUB theme background, and copy
-   `grub/theme.txt`. Place `syslinux/splash.svg` in `config/bootloaders/`;
-   live-build renders it for the GRUB boot menu (800x600).
+   `eagle-wallpaper.png`. A copy is staged as `/boot/grub/themes/eagle/
+   background.png` alongside `grub/theme.txt` for optional use, but the
+   text-only GRUB menu does not load a theme or splash. Place
+   `syslinux/splash.svg` in `config/bootloaders/` for live-build's splash,
+   which the plain console menu likewise does not load.
 5. Call `lb config` with the options below and then `lb build`.
 6. Copy the largest produced ISO to
    `out/eagle-os-<VERSION>-amd64.hybrid.iso` and write its `.sha256`.
@@ -267,11 +279,22 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
 - `0100-branding.hook.chroot`: installs `os-release`, `lsb-release`, `issue`,
   `issue.net`, `motd`, wallpaper, ASCII logo, Plymouth theme (set as default via
   `plymouth-set-default-theme -R eagle`, with a `plymouthd.conf` fallback),
-  GRUB theme (with wallpaper fallback for `background.png`), writes
-  `/etc/default/grub` (timeout 5, distributor "Eagle OS", `quiet splash`,
-  theme path; `update-grub` is deliberately not run here), sets hostname
-  `eagle-os` and `/etc/hosts`, installs the XFCE desktop channel XML and a
-  `profile.d` alias, and disables apt daily timers and services.
+  and stages the optional GRUB theme assets (with wallpaper fallback for
+  `background.png`) without enabling them. It writes `/etc/default/grub`
+  with `GRUB_DEFAULT=0`, `GRUB_TIMEOUT=2`, `GRUB_TIMEOUT_STYLE=hidden`,
+  `GRUB_RECORDFAIL_TIMEOUT=2`, distributor "Eagle OS", `quiet splash`,
+  `GRUB_DISABLE_OS_PROBER=true`, `GRUB_DISABLE_RECOVERY=true` and
+  `GRUB_TERMINAL=console`, with no `GRUB_THEME`, so the installed system
+  auto-boots with a hidden 2-second text menu while retaining the Plymouth
+  splash (`update-grub` is deliberately not run here). It also runs
+  `chmod -x` on `/etc/grub.d/30_uefi-firmware`, so the installed fallback
+  menu contains only Eagle OS (and its Advanced options) with no firmware
+  setup shortcut; recovery entries are disabled as well. A rescue shell is
+  reached by holding Esc (or Shift) during the first 2 seconds, pressing
+  `e` on the Eagle OS entry and appending `systemd.unit=rescue.target`
+  (or `single`). The hook sets hostname `eagle-os` and `/etc/hosts`,
+  installs the XFCE desktop channel XML and a `profile.d` alias, and
+  disables apt daily timers and services.
 - `0150-initramfs.hook.chroot`: runs `update-initramfs -c -k all` and checks
   that every installed kernel has a non-empty initrd. This matters because
   live-build's own `update-initramfs -u` only updates images that already
@@ -334,14 +357,18 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
 - `0700-customization.hook.chroot`: mirrors the shipped Xfce and terminal
   defaults into the skeleton profile and refreshes desktop caches.
 - `0800-menu.hook.binary`: runs after the binary stage and rewrites the
-  generated `boot/grub/grub.cfg` into the install-only menu: **Install Eagle
-  OS**, **Boot installed Eagle OS** (searches for
+  generated `boot/grub/grub.cfg` into a two-entry, text-only install menu:
+  **Install Eagle OS** and **Boot installed Eagle OS** (searches for
   `/etc/eagle-os/installed`, sets `prefix` to the installed `/boot/grub`, and
-  loads its `grub.cfg`), the **Utilities** submenu, and a 30-second timeout.
-  It keeps live-build's kernel command line (`findiso` and every live-boot
-  argument) and flips the default to **Boot installed Eagle OS** when the
-  marker is found without changing `$root`, so the Install entry still
-  resolves `/live/vmlinuz` through the ISO root.
+  loads its `grub.cfg`). On a fresh boot it sets `default=0`, `timeout=10`
+  and `timeout_style=menu`; when the marker is found it sets
+  `default=eagle-installed`, `timeout=2` and `timeout_style=hidden`. It
+  keeps live-build's kernel command line (`findiso` and every live-boot
+  argument) and flips the default without changing `$root`, so the Install
+  entry still resolves `/live/vmlinuz` through the ISO root. No extra
+  submenu or utility entries are generated. A copy of `unicode.pf2` is
+  still staged next to `config.cfg`, but the text-only setup does not
+  load it.
 
 Branding source files are treated as optional by the hooks, so a missing asset
 degrades gracefully instead of failing a build.
@@ -355,10 +382,10 @@ degrades gracefully instead of failing a build.
 | `branding/issue`, `issue.net`, `motd` | login banners |
 | `branding/ascii-logo.txt` | `/usr/share/eagle/ascii-logo.txt`, printed by `eagle-info` |
 | `branding/logo/` | metallic Eagle OS lockup, installed to `/usr/share/eagle` and `/usr/share/pixmaps` |
-| `branding/wallpapers/` | six supplied source artworks; `eagle-wallpaper.png` is centre-cropped 1920x1080 from `source/cobalt-halo.png` and is the default desktop/GRUB background. The stock Xfce wallpaper set is removed at build time. |
+| `branding/wallpapers/` | six supplied source artworks; `eagle-wallpaper.png` is centre-cropped 1920x1080 from `source/cobalt-halo.png` and is the default desktop wallpaper. A copy is staged as `/boot/grub/themes/eagle/background.png`, but the text-only GRUB menu loads no theme. The stock Xfce wallpaper set is removed at build time. |
 | `branding/plymouth/eagle/` | `/usr/share/plymouth/themes/eagle`, default Plymouth theme (crest + progress bar) |
-| `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` |
-| `branding/syslinux/splash.svg` | GRUB boot splash via `config/bootloaders/` |
+| `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` (staged but not enabled; see its README to opt in) |
+| `branding/syslinux/splash.svg` | Staged via `config/bootloaders/` for live-build's splash; not loaded by the text-only GRUB menu |
 | `branding/xfce4/xfce4-desktop.xml` | XFCE desktop channel settings |
 
 ## Installer design
@@ -419,7 +446,10 @@ needed. The script's main flow:
     GRUB is installed it writes `/etc/eagle-os/installed` on the target
     (version, timestamp, environment, disk, root, filesystem), which the ISO
     boot menus use to detect the installation. It then writes the target
-    defaults and regenerates the initramfs.
+    defaults and regenerates the initramfs. The installed `/etc/default/grub`
+    (from the branding hook) hides the menu with a 2-second console timeout,
+    so the installed system boots automatically; holding Esc during that
+    delay shows the plain text GRUB menu.
 12. Show the completion menu with **Power off (recommended)** (default),
     **Reboot now**, and **Show boot instructions** (per-hypervisor ISO
     detach steps). The installer never ejects the live optical device while

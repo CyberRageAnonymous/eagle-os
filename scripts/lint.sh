@@ -272,6 +272,20 @@ if grep -qF 'installed-system marker leaked into the live image' config/live-bui
 else
     bad "ISO build is missing the marker leak gate or menu escape-hatch check"
 fi
+if grep -qF 'GRUB_TIMEOUT_STYLE=hidden' "$INSTALLER" &&
+    grep -qF 'GRUB_TIMEOUT=2' "$INSTALLER" &&
+    grep -qF 'GRUB_RECORDFAIL_TIMEOUT=2' "$INSTALLER" &&
+    grep -qF 'GRUB_TERMINAL=console' "$INSTALLER" &&
+    grep -qF 'GRUB_DISABLE_RECOVERY=true' "$INSTALLER" &&
+    ! grep -qF 'GRUB_THEME=' "$INSTALLER" &&
+    grep -qF 'GRUB_TIMEOUT_STYLE=hidden' config/hooks/normal/0100-branding.hook.chroot &&
+    grep -qF 'GRUB_TERMINAL=console' config/hooks/normal/0100-branding.hook.chroot &&
+    grep -qF 'chmod -x /etc/grub.d/30_uefi-firmware' config/hooks/normal/0100-branding.hook.chroot &&
+    ! grep -qE '^GRUB_THEME=' config/hooks/normal/0100-branding.hook.chroot; then
+    ok "installed GRUB defaults to a hidden text boot without a theme or BIOS shortcut"
+else
+    bad "installed GRUB must hide the menu, use the text console, skip the theme and disable the UEFI Firmware Settings entry"
+fi
 
 # The installer must render on the local VGA console, not on the serial port.
 INSTALLER_UNIT=config/includes.chroot/etc/systemd/system/eagle-installer.service

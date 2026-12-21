@@ -40,8 +40,8 @@ Eagle OS installer
 ====================
 
 How to install
- 1. Boot the USB stick. The install-only menu offers "Install Eagle OS";
-    choose it, or wait 30 seconds for the default entry.
+ 1. Boot the USB stick. The install-only text menu offers "Install Eagle OS";
+    choose it, or wait 10 seconds for the default entry.
  2. The installer asks for the language, keyboard layout, time zone,
     hostname/domain and your user account, like Kali.
  3. Choose the target disk, the partitioning mode and the filesystem.
@@ -49,7 +49,8 @@ How to install
  4. In whole-disk mode, type the device path at the final confirmation.
  5. Wait for the system copy, the initramfs regeneration and the boot
     loader steps to finish. Remove the USB stick when the installer asks
-    you to reboot.
+    you to reboot. The installed system boots automatically; hold Esc for
+    the first 2 seconds if you need the text boot menu.
 
 There is no live session. The USB stick always installs to a disk.
 

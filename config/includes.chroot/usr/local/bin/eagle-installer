@@ -286,7 +286,7 @@ medium_removal_hint() {
 }
 
 boot_menu_hint() {
-    printf 'Choose "Boot installed Eagle OS" at the GRUB boot menu.\nIt also becomes the default after the 30-second timeout once the\ninstallation marker is found.'
+    printf 'The installed system starts automatically after a short hidden\nboot delay. If the live boot menu appears, choose "Boot installed\nEagle OS". Hold Esc during the first 2 seconds of boot to show the\nmenu.'
 }
 
 show_existing_install() {
@@ -1190,9 +1190,8 @@ create_user() {
 }
 
 configure_grub_defaults() {
-    local theme_line="" cmdline="" snippet
+    local cmdline="" snippet
     if [ -f "$TARGET/etc/default/grub" ]; then
-        theme_line=$(sed -n 's/^GRUB_THEME=.*/&/p' "$TARGET/etc/default/grub" | head -n 1)
         cmdline=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/p' \
             "$TARGET/etc/default/grub" | head -n 1)
     fi
@@ -1233,14 +1232,15 @@ configure_grub_defaults() {
     fi
     {
         printf 'GRUB_DEFAULT=0\n'
-        printf 'GRUB_TIMEOUT=5\n'
+        printf 'GRUB_TIMEOUT=2\n'
+        printf 'GRUB_TIMEOUT_STYLE=hidden\n'
+        printf 'GRUB_RECORDFAIL_TIMEOUT=2\n'
         printf 'GRUB_DISTRIBUTOR="Eagle OS"\n'
         printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "$cmdline"
         printf 'GRUB_CMDLINE_LINUX=""\n'
-        printf 'GRUB_DISABLE_OS_PROBER=false\n'
-        if [ -n "$theme_line" ]; then
-            printf '%s\n' "$theme_line"
-        fi
+        printf 'GRUB_DISABLE_OS_PROBER=true\n'
+        printf 'GRUB_DISABLE_RECOVERY=true\n'
+        printf 'GRUB_TERMINAL=console\n'
     } > "$TARGET/etc/default/grub"
     log "wrote /etc/default/grub with kernel arguments: $cmdline"
 }
@@ -1499,11 +1499,12 @@ QEMU / virt-manager
 Hyper-V
   Media > DVD Drive > Eject.
 
-Then start the machine again. Both BIOS and UEFI boot the same GRUB menu,
-which offers "Boot installed Eagle OS". With an installed system present it
-becomes the default after the 30-second timeout, so leaving the ISO attached
-still starts the installed system. If the installer menu still wins, move the
-hard disk above the CD/DVD in the VM boot order.
+Then start the machine again. Both BIOS and UEFI boot the same simple GRUB
+menu. With an installed system present the live menu is hidden and the
+installed system starts automatically after 2 seconds, so leaving the ISO
+attached still starts the installed system. Hold Esc during those 2 seconds
+to show the menu (for example to reinstall). If the installer menu still
+wins, move the hard disk above the CD/DVD in the VM boot order.
 EOF
 }
 
@@ -1534,9 +1535,9 @@ Choose what to do next:" 24 78 3 \
                     "$(boot_instructions)" 24 78 || true
                 ;;
             reboot)
-                if ! yesno "Reboot now" "If the installer medium is still attached, the machine may start the installer again instead of the installed system.
+                if ! yesno "Reboot now" "If the installer medium is still attached, the installed system starts automatically after a short hidden boot delay.
 
-Remove or detach it first, then continue.
+Remove or detach it first if possible, then continue.
 
 Reboot now?"; then
                     continue

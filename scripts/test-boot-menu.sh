@@ -2,8 +2,9 @@
 # Eagle OS - regression tests for the install-only boot menu.
 #
 # Runs the GRUB menu hook against a synthetic live-build grub.cfg and checks
-# the install-only entries, installed-system default, BIOS search loading and
-# font staging. Both BIOS and UEFI use this GRUB menu.
+# the two-entry text menu, branch-specific timeouts, installed-system
+# default, BIOS search loading, font staging and the text-only platform
+# setup. Both BIOS and UEFI use this GRUB menu.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -78,8 +79,50 @@ grep -qF 'set prefix=($eagle_inst_dev)/boot/grub' "$cfg" ||
     fail "installed-system prefix is missing"
 grep -qF 'configfile ($eagle_inst_dev)/boot/grub/grub.cfg' "$cfg" ||
     fail "installed-system configfile target is missing"
-grep -qF 'set timeout=30' "$cfg" ||
-    fail "30-second timeout is missing"
+grep -qF 'set timeout=2' "$cfg" ||
+    fail "installed-system 2-second timeout is missing"
+grep -qF 'set timeout=10' "$cfg" ||
+    fail "fresh-medium 10-second timeout is missing"
+grep -qF 'set timeout_style=hidden' "$cfg" ||
+    fail "installed-system hidden timeout style is missing"
+grep -qF 'set timeout_style=menu' "$cfg" ||
+    fail "fresh-medium menu timeout style is missing"
+if ! awk '
+    /^if \[ -n "\$eagle_inst_dev" \]; then$/ { in_if = 1; next }
+    /^else$/ && in_if { seen_if = 1; in_if = 0; in_else = 1; next }
+    /^fi$/ && (in_if || in_else) {
+        if (in_if) { seen_if = 1 }
+        if (in_else) { seen_else = 1 }
+        in_if = 0; in_else = 0; next
+    }
+    in_if && /set default=eagle-installed/ { def_inst = 1 }
+    in_if && /set timeout=2$/ { timeout_inst = 1 }
+    in_if && /set timeout_style=hidden/ { style_inst = 1 }
+    in_else && /set default=0/ { def_fresh = 1 }
+    in_else && /set timeout=10$/ { timeout_fresh = 1 }
+    in_else && /set timeout_style=menu/ { style_fresh = 1 }
+    END {
+        exit !(seen_if && seen_else && def_inst && timeout_inst && style_inst && \
+               def_fresh && timeout_fresh && style_fresh)
+    }
+' "$cfg"; then
+    fail "timeout/default settings are not split correctly between the installed and fresh branches"
+fi
+if grep -E '^[[:space:]]*set timeout=' "$cfg" | grep -qvE 'set timeout=(2|10)$'; then
+    fail "grub.cfg sets an unexpected timeout value"
+fi
+if grep -qF 'submenu' "$cfg" || grep -qF 'Utilities' "$cfg" ||
+    grep -qF 'fwsetup' "$cfg" || grep -qF 'Verify integrity' "$cfg"; then
+    fail "grub.cfg still contains the removed extra menu entries"
+fi
+grep -qF 'terminal_output console' "$GRUB_SETUP" ||
+    fail "GRUB setup does not select the text console"
+grep -qF 'set default=0' "$GRUB_SETUP" ||
+    fail "GRUB setup does not default to the first entry"
+active_setup="$(grep -vE '^[[:space:]]*#' "$GRUB_SETUP" || true)"
+if grep -qE 'gfxterm|loadfont|gfxmode|unicode\.pf2|theme\.cfg|insmod[[:space:]]+(png|efi_gop|efi_uga|all_video|video_bochs|video_cirrus|play)|terminal_output[[:space:]]+gfxterm|(^|[[:space:]])play[[:space:]]' <<<"$active_setup"; then
+    fail "GRUB setup is not text-only (graphical/font/video setup is still active)"
+fi
 if grep -qF 'Try Eagle OS' "$cfg" || grep -qiF 'chainloader' "$cfg"; then
     fail "grub.cfg contains a live entry or chainloader"
 fi
@@ -93,6 +136,7 @@ fi
 
 if command -v grub-script-check >/dev/null 2>&1; then
     grub-script-check "$cfg" || fail "grub-script-check rejected the generated menu"
+    grub-script-check "$GRUB_SETUP" || fail "grub-script-check rejected the GRUB setup config"
 fi
 
 # The hook must fail on an input it cannot rewrite rather than ship a blank
@@ -107,8 +151,15 @@ grep -qF -- '--bootloaders "grub-pc,grub-efi"' "$BUILD" ||
     fail "build.sh does not select grub-pc for BIOS and grub-efi for UEFI"
 grep -qF 'grub_eltorito' "$BUILD" ||
     fail "build.sh does not verify the BIOS GRUB El Torito boot image"
-grep -qF 'if [ "${grub_platform}" = "efi" ]; then' "$GRUB_SETUP" &&
-    grep -qF 'insmod all_video' "$GRUB_SETUP" ||
-    fail "GRUB setup is not guarded for BIOS and UEFI video modules"
+grep -qF 'set timeout=10' "$BUILD" ||
+    fail "build.sh does not check the fresh-medium menu timeout"
+grep -qF 'set timeout=2' "$BUILD" ||
+    fail "build.sh does not check the installed-system timeout"
+grep -qF 'set timeout_style=hidden' "$BUILD" ||
+    fail "build.sh does not check the hidden timeout style"
+grep -qF 'set timeout_style=menu' "$BUILD" ||
+    fail "build.sh does not check the menu timeout style"
+grep -qF 'terminal_output console' "$BUILD" ||
+    fail "build.sh does not check the text-only GRUB setup"
 
 echo "boot menu tests: PASS"

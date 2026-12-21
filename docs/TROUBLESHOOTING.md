@@ -45,10 +45,11 @@ entry, so edit the install entry instead:
    stays garbled), then boot with Ctrl-X or F10.
 4. The text installer should now appear on a basic framebuffer console.
 
-The **Utilities** submenu is also useful here: **Verify integrity of the
-boot medium** checks the stick before you spend time on an install (it
-reboots when the check passes); on UEFI it also offers **UEFI Firmware
-Settings**.
+Both BIOS and UEFI use the same plain text GRUB menu, with no graphical
+theme and no extra entries. If an installed system is detected the menu
+is hidden and the installed system auto-boots after 2 seconds; hold Esc
+during those first 2 seconds to show the text menu before editing an
+entry.
 
 If the console is completely silent, the machine may be outputting to a
 different console than the one you are watching. The image passes
@@ -122,8 +123,10 @@ GRUB boot menu, which handles it on both firmware types:
   installer writes `/etc/eagle-os/installed` on the target root filesystem
   (labelled `eagle-root`). The ISO's GRUB menu searches for that marker;
   when it is found, **Boot installed Eagle OS** becomes the default entry
-  after the 30-second timeout, so a reboot with the ISO still attached
-  starts the installed system. **Install Eagle OS** remains selectable.
+  and the menu is hidden, so a reboot with the ISO still attached starts
+  the installed system automatically after a 2-second delay. Hold Esc
+  during those 2 seconds to show the text menu; **Install Eagle OS**
+  remains selectable for a reinstall.
 - **Existing-install warning:** before the installer asks any question,
   it looks for the `eagle-root` root filesystem with the
   `/etc/eagle-os/installed` marker. If it finds one, it shows "Eagle OS
@@ -148,8 +151,9 @@ What to do:
      `virsh change-media <vm-name> <target> --eject`.
    - **Hyper-V:** Media > DVD Drive > Eject, or remove the DVD drive in
      VM settings.
-3. If you leave the ISO attached, start the VM again and let the 30-second
-   timeout expire, or choose **Boot installed Eagle OS** at the GRUB menu.
+3. If you leave the ISO attached, start the VM again and let the 2-second
+   hidden delay pass, or hold Esc to show the GRUB menu and choose
+   **Boot installed Eagle OS**.
 4. If it still does not boot the installed system, move the virtual hard
    disk above the CD/DVD drive in the VM boot order, then start the VM
    again (or select the hard disk from the firmware boot menu).
@@ -170,6 +174,27 @@ physical disk passed through to the VM appears as a normal disk and is
 erased if selected. The host's disks do not appear unless they were
 attached to the VM. The detection is a heuristic based on firmware and
 CPU virtualization data.
+
+## Booting the installed system into a rescue shell
+
+The installed system boots automatically with a hidden 2-second text
+menu, and GRUB recovery entries are disabled. When you show the menu, it
+contains only Eagle OS (and its Advanced options) - there is no
+UEFI/BIOS firmware-setup shortcut and no recovery entry. To get a rescue
+shell:
+
+1. Hold Esc (or Shift) during the first 2 seconds of boot to show the
+   plain text GRUB menu.
+2. Highlight the Eagle OS entry and press `e` to edit it.
+3. Append `systemd.unit=rescue.target` (or `single`) to the `linux` line,
+   then boot with Ctrl-X or F10.
+
+You get a root maintenance shell for repairs; boot normally again once the
+problem is fixed. The same hidden-menu trick exposes the plain text menu
+when you need to pass other boot parameters, such as `nomodeset` for a
+black screen. You can also boot any Linux rescue medium and chroot into
+the installed system, as described in
+[USAGE.md](USAGE.md#recovery-and-uninstalling).
 
 ## The installer cannot see the target disk
 
@@ -259,8 +284,9 @@ The boot medium has no login, so diagnose from the boot menu instead:
   the kernel and systemd messages on the console.
 - In a VM, read the serial console log: systemd reports a skipped unit, and
   the installer prints `EAGLE-INSTALLER-READY` when it starts.
-- Use **Utilities > Verify integrity of the boot medium** to rule out a
-  corrupt stick; the check reboots after it passes.
+- Verify the ISO checksum before writing the stick to rule out a corrupt
+  image (there is no boot-menu integrity entry); see
+  [USAGE.md](USAGE.md#verify-the-checksum).
 
 LightDM is disabled on the boot medium by
 `/etc/systemd/system/lightdm.service.d/50-eagle-live.conf`, so a greeter should
@@ -364,5 +390,6 @@ Include the release version, the hardware (CPU, GPU, disk controller,
 firmware mode, whether Secure Boot is disabled), and the exact steps to
 reproduce. For installation problems, attach the relevant tail of
 `/var/log/eagle-installer.log`; for boot problems, name the boot menu
-entry used (**Install Eagle OS** or a **Utilities** entry). For build
-problems, include the CI run URL or the local command and its output.
+entry used (**Install Eagle OS** or **Boot installed Eagle OS**). For
+build problems, include the CI run URL or the local command and its
+output.

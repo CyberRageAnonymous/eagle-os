@@ -8,15 +8,17 @@ guided terminal installer, and a broad penetration-testing and forensics
 toolkit. It targets modest hardware: 2 GB of RAM is usable, 4 GB is
 recommended.
 
-The ISO does not boot a live desktop. Its first boot screen stays
-visible for 30 seconds and offers **Install Eagle OS** as the default
-entry; if you do nothing, the installer starts automatically after
-30 seconds. There are no live-session entries and no "Try Eagle OS"
+The ISO does not boot a live desktop. Its first boot screen is a plain
+text GRUB menu, visible for 10 seconds on a fresh boot, with **Install
+Eagle OS** as the default entry; if you do nothing, the installer starts
+automatically. There are no live-session entries and no "Try Eagle OS"
 entry. The system on the boot medium exists only internally to run the
 text (whiptail) installer: the live account is locked and LightDM is
 disabled on the boot medium. When an Eagle OS installation already
 exists, the GRUB boot menu on both BIOS and UEFI defaults to **Boot
-installed Eagle OS** after the timeout, and the installer warns before
+installed Eagle OS** and starts it automatically after a 2-second hidden
+delay; holding Esc during those 2 seconds shows the text menu so you can
+choose **Install Eagle OS** to reinstall. The installer also warns before
 touching an existing install.
 
 The installer detects whether it runs in a virtual machine (VirtualBox,
@@ -28,9 +30,9 @@ VM appears there too and is treated as a normal target.
 
 The default wallpaper is the cobalt "cobalt-halo" artwork (six supplied
 wallpapers plus the generated `eagle-wallpaper.png` default alias ship
-with the image); the installed system's boot splash, GRUB theme, and
-desktop use the same identity. See `config/branding/` in the repository
-for the artwork sources.
+with the image); the installed system's Plymouth boot splash and desktop
+use the same identity. The GRUB menu is text-only, with no graphical
+theme. See `config/branding/` in the repository for the artwork sources.
 
 [![Build Eagle OS](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml/badge.svg)](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml)
 
@@ -81,12 +83,11 @@ or more recommended) for the expanded toolkit and desktop.
    `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256`.
 2. **Write USB and boot.** Write the ISO to a USB stick in DD/image mode
    (balenaEtcher, Rufus in DD mode - not ISO mode - or `dd`), disable
-   Secure Boot in firmware, and boot the stick. The first boot screen
-   always stays visible for 30 seconds (GRUB on both BIOS and UEFI)
-   and offers **Install Eagle OS** as the default entry. Press Enter to
-   start immediately, or do nothing and the installer starts
-   automatically after 30 seconds. There is no live desktop or live
-   login to try first.
+   Secure Boot in firmware, and boot the stick. The first boot screen is
+   a plain text GRUB menu on both BIOS and UEFI, visible for 10 seconds
+   on a fresh boot, with **Install Eagle OS** as the default entry. Press
+   Enter to start immediately, or do nothing and the installer starts
+   automatically. There is no live desktop or live login to try first.
 3. **Install.** Follow the Kali-like installer prompts: Welcome,
    Language, keyboard layout, time zone, hostname, domain, user account,
    backup confirmation, target disk, installation mode, EFI system
@@ -102,7 +103,8 @@ or more recommended) for the expanded toolkit and desktop.
    Detaching the installation medium (on a VM, the virtual ISO/CD-ROM) is
    still recommended; if you choose **Reboot now** with the ISO still
    attached, the boot menu finds the installed system and starts it
-   automatically after 30 seconds.
+   automatically after a 2-second hidden delay (hold Esc during those
+   2 seconds to show the text menu).
 
 Cancelling from the first Welcome screen, or choosing **No** at the
 existing-installation warning, shows "Installation cancelled" and powers
@@ -116,27 +118,36 @@ Full instructions: [Usage guide](docs/USAGE.md),
 
 ## Boot menu
 
-The first boot screen is the same GRUB menu on BIOS and UEFI, always
-visible for 30 seconds. **Install Eagle OS** is the default entry on a
-fresh boot, so leaving the machine alone starts the installer
-automatically. There are no live-session entries, no "Try Eagle OS"
-entry, and no "safe graphics" entry.
+The first boot screen is the same plain text GRUB menu on BIOS and UEFI.
+It uses the console only: no graphical theme, splash image, font loading,
+video driver probing or PC-speaker beep. **Install Eagle OS** is the
+default entry on a fresh boot, so leaving the machine alone starts the
+installer automatically after the 10-second menu. There are no
+live-session entries, no "Try Eagle OS" entry, and no "safe graphics"
+entry.
 
 Once an Eagle OS installation exists (a root filesystem labelled
 `eagle-root` containing `/etc/eagle-os/installed`, written by the
 installer after GRUB is installed), GRUB searches for that marker on
 both firmware paths. When it is found, **Boot installed Eagle OS**
-becomes the default after the 30-second timeout, so a reboot with the
-ISO still attached starts the installed system instead of the
-installer. **Install Eagle OS** remains selectable, and the installer
-still refuses to silently reinstall over an existing installation.
+becomes the default and the menu is hidden: a reboot with the ISO still
+attached starts the installed system automatically after a 2-second
+hidden delay. Holding Esc during those 2 seconds shows the text menu so
+you can choose **Install Eagle OS** to reinstall. **Install Eagle OS**
+remains selectable, and the installer still refuses to silently
+reinstall over an existing installation.
 
 | Firmware | Entry |
 | --- | --- |
-| BIOS and UEFI (GRUB) | **Install Eagle OS** (default on a fresh boot; flips to **Boot installed Eagle OS** when an installed system is found) |
-| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** (loads the installed disk's GRUB configuration) |
-| UEFI only (GRUB) | **Utilities > UEFI Firmware Settings** |
-| BIOS and UEFI (GRUB) | **Utilities > Verify integrity of the boot medium** |
+| BIOS and UEFI (GRUB) | **Install Eagle OS** (default on a fresh boot with a visible 10-second menu; boots the installer with `eagle.installer=1`) |
+| BIOS and UEFI (GRUB) | **Boot installed Eagle OS** (`id=eagle-installed`; loads the installed disk's GRUB configuration; default with a 2-second hidden delay when `/etc/eagle-os/installed` is found) |
+
+The installed system uses the same text console menu, hidden for 2 seconds
+on a normal boot. Its fallback menu contains only Eagle OS (and its
+Advanced options); there is no firmware-setup shortcut and no recovery
+entry. For a rescue shell, hold Esc (or Shift) during the first 2 seconds
+of boot, press `e` on the Eagle OS entry and append
+`systemd.unit=rescue.target` (or `single`) to the `linux` line.
 
 ## Installer at a glance
 
@@ -200,8 +211,8 @@ machine-id, and live-boot configs).
 | Security tools | 529-package pentest/forensics toolkit (144 core plus a 385-package extended set covering recon, web, wireless, passwords, exploitation, forensics, reverse engineering and fuzzing, anonymity, hardware/SDR, and host hardening). All are Debian trixie packages except `metasploit-framework`, which comes from a strictly pinned Kali source. 99 curated launchers sit under **Applications > Eagle Security** (including Wireshark, Zenmap, Gufw and ClamTK as graphical front ends, plus a Metasploit terminal launcher); the remaining CLI tools run from any terminal. Optional security daemons ship installed but disabled at boot. PowerShell 7 comes from the same pinned source and uses Debian's ICU 76 |
 | Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
-| Boot | One hybrid install-only ISO with the same GRUB menu on BIOS and UEFI: the first boot screen stays visible for 30 seconds with **Install Eagle OS** as the default entry on a fresh boot (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** becomes the default; Utilities submenu (UEFI Firmware Settings on UEFI, Verify integrity of the boot medium); installer boots straight to the local text console (Plymouth off on the boot medium), installed system keeps the branded Plymouth splash |
-| Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), GRUB/Plymouth themes, `eagle-info` |
+| Boot | One hybrid install-only ISO with the same plain text GRUB menu on BIOS and UEFI: on a fresh boot the menu is visible for 10 seconds with **Install Eagle OS** as the default (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** is the default and starts automatically after a 2-second hidden delay (hold Esc to show the menu). Installer boots straight to the local text console (Plymouth off on the boot medium); the installed system boots automatically with a hidden 2-second text menu and keeps the branded Plymouth splash |
+| Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), Plymouth splash theme, `eagle-info` |
 
 ## Security posture
 

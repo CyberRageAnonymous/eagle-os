@@ -13,12 +13,12 @@ RAM (4 GB recommended).
 
 - **Branding.** A single identity across `/etc/os-release`,
   `/etc/lsb-release`, motd/issue, the hostname `eagle-os`, the Plymouth
-  splash, the GRUB theme, the desktop wallpaper, and the `eagle-info`
-  summary tool. English is the default locale (`en_US.UTF-8`, US
-  keyboard, UTC). Six supplied wallpapers plus the generated default
-  alias ship in `/usr/share/backgrounds/eagle/`; the default
-  (`eagle-wallpaper.png`) is the cobalt "cobalt-halo" artwork,
-  centre-cropped to 1920x1080.
+  splash, the desktop wallpaper, and the `eagle-info` summary tool. The
+  GRUB menu is text-only with no graphical theme. English is the default
+  locale (`en_US.UTF-8`, US keyboard, UTC). Six supplied wallpapers plus
+  the generated default alias ship in `/usr/share/backgrounds/eagle/`;
+  the default (`eagle-wallpaper.png`) is the cobalt "cobalt-halo"
+  artwork, centre-cropped to 1920x1080.
 - **Custom kernel with input/USB fix.** Linux 6.12.121-eagle, built from
   kernel.org sources with a Debian-derived configuration plus
   `config/kernel/fragment.config`. The build enforces the x86-64
@@ -49,18 +49,23 @@ RAM (4 GB recommended).
   directly, and Metasploit opens a terminal running `msfconsole`. The
   remaining command-line packages in the 529-entry toolkit run from any
   terminal without a dedicated launcher.
-- **Boot menu.** BIOS and UEFI boot the same GRUB menu, which is
-  install-only and stays visible for 30 seconds: **Install Eagle OS** is
-  the default on a fresh boot, and **Boot installed Eagle OS** searches
-  for the installed-system marker and becomes the default once an
-  installation is detected, so a reboot with the ISO still attached
-  starts the installed system on both BIOS and UEFI. **Utilities** holds
-  UEFI Firmware Settings (UEFI) and medium verification. There is no
-  live-session or safe-graphics entry. On the install medium Plymouth is
-  disabled and the local VGA console is preferred, with tty1 activated
-  explicitly and console blanking off, so selecting the installer goes
-  straight to the text wizard; the installed system keeps the branded
-  Plymouth splash.
+- **Boot menu.** BIOS and UEFI boot the same plain text GRUB menu (console
+  only, no graphical theme). On a fresh boot the menu is visible for 10
+  seconds and **Install Eagle OS** is the default. **Boot installed Eagle
+  OS** searches for the installed-system marker; when found it becomes
+  the default and the menu is hidden, so a reboot with the ISO still
+  attached starts the installed system automatically after a 2-second
+  delay on both BIOS and UEFI. Hold Esc during those 2 seconds to show
+  the text menu. There is no live-session, safe-graphics or extra utility
+  entry. On the install medium Plymouth is disabled and the local VGA
+  console is preferred, with tty1 activated explicitly and console
+  blanking off, so selecting the installer goes straight to the text
+  wizard. The installed system boots automatically with a hidden 2-second
+  text menu and keeps the branded Plymouth splash. Its fallback menu
+  contains only Eagle OS (and its Advanced options) with no firmware-setup
+  shortcut; with recovery entries disabled, hold Esc (or Shift) during the
+  first 2 seconds, press `e` on the Eagle OS entry and append
+  `systemd.unit=rescue.target` (or `single`) for a rescue shell.
 - **Installer.** A guided terminal installer (`eagle-installer`) that runs
   on tty1 before any display manager, asking first for language (English),
   keyboard layout, time zone, hostname/domain and your user account, then
@@ -140,10 +145,12 @@ RAM (4 GB recommended).
 3. Write the ISO to a USB stick (8 GB or larger) in DD/image mode:
    balenaEtcher, Rufus in DD mode (not ISO mode), or `dd`.
 4. Disable Secure Boot in firmware - it is not supported, because the
-   custom kernel is unsigned - then boot the stick. The boot menu stays
-   visible for 30 seconds and **Install Eagle OS** is the default entry;
-   choose it, or on UEFI use **Utilities > Verify integrity of the boot
-   medium** first (the check reboots when it passes).
+   custom kernel is unsigned - then boot the stick. On a fresh boot the
+   plain text menu stays visible for 10 seconds and **Install Eagle OS**
+   is the default entry; choose it. If an installation is already found,
+   it boots automatically after a 2-second hidden delay - hold Esc during
+   those 2 seconds to show the menu and choose **Install Eagle OS** to
+   reinstall instead.
 5. The installer asks for language, keyboard layout, time zone,
    hostname/domain and your user account first, then the target disk.
    It shows whether it detected a virtual machine or physical hardware.
