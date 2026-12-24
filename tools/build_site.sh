@@ -12,6 +12,7 @@ public_files=(
     docs.html
     404.html
     _headers
+    _redirects
     site.webmanifest
 )
 public_dirs=(
@@ -36,5 +37,8 @@ done
 for item in "${public_dirs[@]}"; do
     cp -R "$ROOT/$item" "$DIST/$item"
 done
+
+# Root copy for the Netlify rewrite; Drop uploads omit .well-known.
+cp "$ROOT/.well-known/security.txt" "$DIST/security.txt"
 
 printf 'Built %s\n' "$DIST"

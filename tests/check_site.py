@@ -562,6 +562,24 @@ def check_deploy_files(errors: list[str]):
     build_script = ROOT / "tools" / "build_site.sh"
     if not build_script.is_file():
         errors.append("missing tools/build_site.sh")
+    else:
+        build_text = build_script.read_text(encoding="utf-8")
+        if "_redirects" not in build_text:
+            errors.append("tools/build_site.sh must publish _redirects")
+        if 'cp "$ROOT/.well-known/security.txt" "$DIST/security.txt"' not in build_text:
+            errors.append("tools/build_site.sh must create the root security.txt copy")
+
+    redirects_path = ROOT / "_redirects"
+    if not redirects_path.is_file():
+        errors.append("missing _redirects")
+    else:
+        rules = [
+            line.split()
+            for line in redirects_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        if ["/.well-known/security.txt", "/security.txt", "200!"] not in rules:
+            errors.append("_redirects must rewrite /.well-known/security.txt to /security.txt")
 
     gitignore = ROOT / ".gitignore"
     if not gitignore.is_file() or "dist/" not in [

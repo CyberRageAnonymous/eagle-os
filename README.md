@@ -23,6 +23,7 @@ trackers or third-party requests.
 |-- data/latest.json        machine-readable latest ISO metadata
 |-- .well-known/security.txt RFC 9116 security contact
 |-- _headers                Netlify / Cloudflare Pages headers
+|-- _redirects              Netlify rewrite from .well-known/security.txt to security.txt
 |-- netlify.toml            Netlify build command and publish directory
 |-- tools/
 |   |-- build_site.sh       builds the clean public dist/ directory
@@ -33,8 +34,11 @@ trackers or third-party requests.
 ```
 
 `dist/` is the generated deploy directory (ignored by git); it contains only
-the public pages, `_headers`, `site.webmanifest`, `data/`, `assets/` and
-`.well-known/`.
+the public pages, `_headers`, `_redirects`, `site.webmanifest`, `security.txt`,
+`data/`, `assets/` and `.well-known/`. The build copies `.well-known/security.txt`
+to the root as `security.txt`; `_redirects` rewrites the RFC 9116 path to that
+copy so the file stays reachable on Netlify Drop, which omits hidden
+directories from uploaded archives.
 
 All pages are plain HTML, CSS and JavaScript. Content is readable without
 JavaScript; the toolkit tabs fall back to showing every category, and the
@@ -152,8 +156,10 @@ contains `serve.py`, `tools/`, `tests/`, `deploy/` and this README).
   rules; `404.html` and `.well-known/security.txt` are picked up
   automatically.
 - **Netlify Drop:** run `bash tools/build_site.sh` and upload the resulting
-  `dist` folder. It already contains `_headers`, `404.html` and
-  `.well-known/security.txt`.
+  `dist` folder. It already contains `_headers`, `_redirects`, `404.html`,
+  `security.txt` and `.well-known/security.txt`. Because Drop omits hidden
+  directories, the `_redirects` rewrite is what keeps
+  `/.well-known/security.txt` working there.
 - **Cloudflare Pages:** set the build command to `bash tools/build_site.sh`
   and the output directory to `dist` (`_headers` is honored there too).
 - **nginx:** point `root` at `dist` and start from

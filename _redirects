@@ -1,0 +1,2 @@
+# Netlify Drop omits hidden directories; serve the RFC 9116 file from a root copy.
+/.well-known/security.txt  /security.txt  200!
