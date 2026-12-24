@@ -64,8 +64,8 @@ medium always starts the text installer and never opens a live desktop.
    kernel command line puts `console=ttyS0,115200n8` first and
    `console=tty0` last, so the local VGA console wins and whiptail does
    not draw on serial or an inactive VT. `consoleblank=0` keeps a question
-   on screen; `plymouth.enable=0` stops a splash handoff leaving the VM
-   display black when the installer starts. The
+   on screen; `plymouth.enable=0` prevents a splash handoff from leaving
+   the VM display black when the installer starts. The
    installer still writes `EAGLE-INSTALLER-READY` to `/dev/ttyS0` for the
    smoke tests. A LightDM
    drop-in (`ConditionKernelCommandLine=!boot=live` and

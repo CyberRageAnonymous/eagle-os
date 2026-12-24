@@ -43,7 +43,8 @@ The authoritative package list is
   sandbox for arbitrary binaries you run yourself.
 - Optional security daemons (alternative firewalls, IDS/IPS engines, proxies,
   Tor, access-point and smartcard services) ship installed but disabled at
-  boot. Enabling one changes network exposure, so think first;
+  boot. Enabling one changes network exposure, so review the service
+  configuration first;
   see [SECURITY_TOOLS.md](SECURITY_TOOLS.md#optional-security-services).
 
 ## Defaults at a glance
