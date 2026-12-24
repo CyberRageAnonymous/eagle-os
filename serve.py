@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from email.utils import formatdate
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+MAX_FILE_SIZE = 16 * 1024 * 1024
+CHUNK_SIZE = 64 * 1024
 
 CSP = (
     "default-src 'self'; "
@@ -22,13 +26,19 @@ CSP = (
     "style-src 'self'; "
     "script-src 'self'; "
     "connect-src 'self'; "
-    "manifest-src 'self'"
+    "manifest-src 'self'; "
+    "worker-src 'none'; "
+    "frame-src 'none'; "
+    "media-src 'none'; "
+    "require-trusted-types-for 'script'"
 )
 
 PERMISSIONS_POLICY = (
-    "accelerometer=(), autoplay=(), camera=(), geolocation=(), "
-    "gyroscope=(), magnetometer=(), microphone=(), midi=(), "
-    "payment=(), usb=()"
+    "accelerometer=(), autoplay=(), camera=(), document-domain=(), "
+    "encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), "
+    "gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), "
+    "picture-in-picture=(), speaker=(), usb=(), vibrate=(), "
+    "xr-spatial-tracking=()"
 )
 
 MIME_TYPES = {
@@ -63,6 +73,7 @@ def make_handler(root: Path):
             self.send_header("Permissions-Policy", PERMISSIONS_POLICY)
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("X-Permitted-Cross-Domain-Policies", "none")
             self.send_header("Cache-Control", "no-cache")
             super().end_headers()
 
@@ -107,21 +118,33 @@ def make_handler(root: Path):
                 self._not_found(send_body)
                 return
             try:
-                data = target.read_bytes()
+                handle = target.open("rb")
             except OSError:
                 self._not_found(send_body)
                 return
-            stat = target.stat()
-            mime = MIME_TYPES[target.suffix.lower()]
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header(
-                "Last-Modified", formatdate(stat.st_mtime, usegmt=True)
-            )
-            self.end_headers()
-            if send_body:
-                self.wfile.write(data)
+            with handle:
+                try:
+                    stat = os.fstat(handle.fileno())
+                except OSError:
+                    self._not_found(send_body)
+                    return
+                if stat.st_size > MAX_FILE_SIZE:
+                    self._not_found(send_body)
+                    return
+                mime = MIME_TYPES[target.suffix.lower()]
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(stat.st_size))
+                self.send_header(
+                    "Last-Modified", formatdate(stat.st_mtime, usegmt=True)
+                )
+                self.end_headers()
+                if send_body:
+                    while True:
+                        chunk = handle.read(CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
 
         def _not_found(self, send_body: bool):
             page = root / "404.html"

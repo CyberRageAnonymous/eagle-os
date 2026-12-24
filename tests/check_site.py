@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import re
 import sys
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,6 +23,40 @@ CODENAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 -]{0,39}$")
 FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 RUN_ID_RE = re.compile(r"^[0-9]{1,20}$")
+
+MALICIOUS_URLS = [
+    "/\\evil.example",
+    "/\\\\evil.example",
+    "/\t/evil.example",
+    "/\r\n//evil.example",
+    "//evil.example",
+    "https://user@evil.example/file",
+    "http://evil.example/file",
+    "javascript:alert(1)",
+]
+VALID_URLS = [
+    "/downloads/iso.iso",
+    "https://example.org/eagle.iso",
+]
+
+CSP_REQUIRED = (
+    "default-src 'self'",
+    "worker-src 'none'",
+    "frame-src 'none'",
+    "media-src 'none'",
+    "require-trusted-types-for 'script'",
+)
+PERMISSIONS_REQUIRED = (
+    "accelerometer=()",
+    "document-domain=()",
+    "encrypted-media=()",
+    "fullscreen=()",
+    "gamepad=()",
+    "picture-in-picture=()",
+    "speaker=()",
+    "vibrate=()",
+    "xr-spatial-tracking=()",
+)
 
 RESOURCE_ATTRS = {
     "img": ("src",),
@@ -132,13 +170,13 @@ def split_ref(base_file: Path, ref: str) -> tuple[Path, str]:
     if not path:
         return base_file, parts.fragment
     if path.startswith("/"):
-        resolved = ROOT / path.lstrip("/")
+        resolved = (ROOT / path.lstrip("/")).resolve()
     else:
         resolved = (base_file.parent / path).resolve()
-        try:
-            resolved.relative_to(ROOT)
-        except ValueError:
-            raise ValueError("path escapes site root")
+    try:
+        resolved.relative_to(ROOT)
+    except ValueError:
+        raise ValueError("path escapes site root")
     if str(resolved).endswith("/") or resolved.is_dir():
         resolved = resolved / "index.html"
     return resolved, parts.fragment
@@ -267,6 +305,63 @@ def check_css(errors: list[str]):
         errors.append("site.css is missing :focus-visible styling")
 
 
+def valid_download_url(value: str) -> bool:
+    if not isinstance(value, str) or len(value) > 500 or any(char.isspace() for char in value):
+        return False
+    if any(ord(char) < 0x20 or ord(char) == 0x7F or char == "\\" for char in value):
+        return False
+    if value.startswith("/"):
+        if value.startswith("//"):
+            return False
+        parts = urlsplit(value)
+        return not parts.scheme and not parts.netloc
+    parts = urlsplit(value)
+    return parts.scheme == "https" and bool(parts.netloc) and not parts.username and not parts.password
+
+
+def check_url_validators(errors: list[str]):
+    updater_path = ROOT / "tools" / "update_latest.py"
+    if not updater_path.is_file():
+        errors.append("missing tools/update_latest.py")
+        return
+    spec = importlib.util.spec_from_file_location("eagle_update_latest", updater_path)
+    if spec is None or spec.loader is None:
+        errors.append("could not load tools/update_latest.py")
+        return
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as error:
+        errors.append(f"could not import tools/update_latest.py: {error}")
+        return
+
+    for value in MALICIOUS_URLS:
+        if valid_download_url(value):
+            errors.append(f"valid_download_url accepted malicious URL {value!r}")
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                accepted = module.validate_download_url(value, "1", "1")
+            except SystemExit:
+                accepted = None
+        if accepted is not None:
+            errors.append(f"tools/update_latest.py accepted malicious URL {value!r}: {accepted!r}")
+    for value in VALID_URLS:
+        if not valid_download_url(value):
+            errors.append(f"valid_download_url rejected valid URL {value!r}")
+        try:
+            accepted = module.validate_download_url(value, "1", "1")
+        except SystemExit:
+            accepted = None
+        if accepted != value:
+            errors.append(f"tools/update_latest.py rejected valid URL {value!r}")
+
+    js_path = ROOT / "assets" / "js" / "site.js"
+    if js_path.is_file():
+        js = js_path.read_text(encoding="utf-8")
+        if r"/[\\\u0000-\u001f\u007f\s]/" not in js:
+            errors.append("site.js safeUrl must reject backslashes, control characters and whitespace")
+
+
 def check_manifest(errors: list[str]):
     path = ROOT / "data" / "latest.json"
     if not path.is_file():
@@ -290,14 +385,6 @@ def check_manifest(errors: list[str]):
     source = data.get("source")
     if source not in ("pending", "github-actions"):
         errors.append("data/latest.json: source must be pending or github-actions")
-
-    def valid_download_url(value: str) -> bool:
-        if not isinstance(value, str) or len(value) > 500 or any(char.isspace() for char in value):
-            return False
-        if value.startswith("/") and not value.startswith("//"):
-            return True
-        parts = urlsplit(value)
-        return parts.scheme == "https" and bool(parts.netloc) and not parts.username and not parts.password
 
     optional_checks = [
         ("sizeBytes", lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 < v <= 200 * 1024**3),
@@ -337,60 +424,176 @@ def check_webmanifest(errors: list[str]):
             errors.append(f"site.webmanifest: missing icon {src}")
 
 
+def parse_headers_blocks(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    blocks: list[tuple[str, list[tuple[str, str]]]] = []
+    path: str | None = None
+    headers: list[tuple[str, str]] = []
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            if path is not None:
+                blocks.append((path, headers))
+                path, headers = None, []
+            continue
+        if line.startswith("#"):
+            continue
+        if not raw.startswith((" ", "\t")):
+            if path is not None:
+                blocks.append((path, headers))
+                headers = []
+            if not line.startswith("/"):
+                raise ValueError(f"_headers:{lineno}: invalid rule path {line!r}")
+            path = line
+            continue
+        if path is None:
+            raise ValueError(f"_headers:{lineno}: header outside a rule block")
+        if ":" not in line:
+            raise ValueError(f"_headers:{lineno}: invalid header line {line!r}")
+        name, value = line.split(":", 1)
+        if not re.match(r"^[A-Za-z0-9-]+$", name.strip()):
+            raise ValueError(f"_headers:{lineno}: invalid header name {name!r}")
+        headers.append((name.strip(), value.strip()))
+    if path is not None:
+        blocks.append((path, headers))
+    return blocks
+
+
 def check_headers(errors: list[str]):
     headers_path = ROOT / "_headers"
     if not headers_path.is_file():
         errors.append("missing _headers")
     else:
         text = headers_path.read_text(encoding="utf-8")
-        for required in (
+        try:
+            blocks = parse_headers_blocks(text)
+        except ValueError as error:
+            errors.append(str(error))
+            blocks = []
+        if not blocks or blocks[0][0] != "/*":
+            errors.append("_headers must start with a /* global rule block")
+        required = (
             "Content-Security-Policy:",
-            "default-src 'self'",
             "frame-ancestors 'none'",
             "X-Content-Type-Options: nosniff",
             "X-Frame-Options: DENY",
             "Referrer-Policy: strict-origin-when-cross-origin",
             "Permissions-Policy:",
-            "Strict-Transport-Security:",
-            "Cross-Origin-Opener-Policy: same-origin",
-        ):
-            if required not in text:
-                errors.append(f"_headers is missing {required!r}")
+            "Cross-Origin-Resource-Policy: same-origin",
+            "X-Permitted-Cross-Domain-Policies: none",
+            "Strict-Transport-Security: max-age=31536000",
+            "upgrade-insecure-requests",
+        ) + CSP_REQUIRED + PERMISSIONS_REQUIRED
+        for item in required:
+            if item not in text:
+                errors.append(f"_headers is missing {item!r}")
+        hsts = [value for _, block in blocks for name, value in block if name.lower() == "strict-transport-security"]
+        if hsts != ["max-age=31536000"]:
+            errors.append(f"_headers must define exactly one HSTS value 'max-age=31536000', found {hsts!r}")
+        seen_paths = [path for path, _ in blocks]
+        if len(seen_paths) != len(set(seen_paths)):
+            errors.append("_headers has duplicate rule blocks")
 
     server_path = ROOT / "serve.py"
     if not server_path.is_file():
         errors.append("missing serve.py")
     else:
         text = server_path.read_text(encoding="utf-8")
-        for required in (
+        required = (
             "Content-Security-Policy",
             "X-Content-Type-Options",
             "X-Frame-Options",
             "Referrer-Policy",
             "Permissions-Policy",
             "Cross-Origin-Opener-Policy",
+            "Cross-Origin-Resource-Policy",
+            "X-Permitted-Cross-Domain-Policies",
             "Cache-Control",
             "127.0.0.1",
-        ):
-            if required not in text:
-                errors.append(f"serve.py is missing {required!r}")
+        ) + CSP_REQUIRED + PERMISSIONS_REQUIRED
+        for item in required:
+            if item not in text:
+                errors.append(f"serve.py is missing {item!r}")
+        if "upgrade-insecure-requests" in text:
+            errors.append("serve.py must not send upgrade-insecure-requests over local HTTP")
 
     nginx_path = ROOT / "deploy" / "nginx.conf.example"
     if not nginx_path.is_file():
         errors.append("missing deploy/nginx.conf.example")
     else:
         text = nginx_path.read_text(encoding="utf-8")
-        for required in (
+        required = (
             "Content-Security-Policy",
             "X-Content-Type-Options",
             "X-Frame-Options",
             "Referrer-Policy",
             "Permissions-Policy",
+            "Cross-Origin-Opener-Policy",
+            "X-Permitted-Cross-Domain-Policies",
             "Strict-Transport-Security",
+            "upgrade-insecure-requests",
             "autoindex off",
-        ):
+        ) + CSP_REQUIRED + PERMISSIONS_REQUIRED
+        for item in required:
+            if item not in text:
+                errors.append(f"nginx example is missing {item!r}")
+        hsts = [
+            line.strip()
+            for line in text.splitlines()
+            if line.strip().startswith("add_header Strict-Transport-Security")
+        ]
+        if hsts != ['add_header Strict-Transport-Security "max-age=31536000" always;']:
+            errors.append("nginx example must define exactly one HSTS header without includeSubDomains")
+
+
+def check_deploy_files(errors: list[str]):
+    netlify_path = ROOT / "netlify.toml"
+    if not netlify_path.is_file():
+        errors.append("missing netlify.toml")
+    else:
+        text = netlify_path.read_text(encoding="utf-8")
+        for required in ("[build]", 'publish = "dist"', "bash tools/build_site.sh"):
             if required not in text:
-                errors.append(f"nginx example is missing {required!r}")
+                errors.append(f"netlify.toml is missing {required!r}")
+
+    build_script = ROOT / "tools" / "build_site.sh"
+    if not build_script.is_file():
+        errors.append("missing tools/build_site.sh")
+
+    gitignore = ROOT / ".gitignore"
+    if not gitignore.is_file() or "dist/" not in [
+        line.strip() for line in gitignore.read_text(encoding="utf-8").splitlines()
+    ]:
+        errors.append(".gitignore must ignore dist/")
+
+    security_path = ROOT / ".well-known" / "security.txt"
+    if not security_path.is_file():
+        errors.append("missing .well-known/security.txt")
+    else:
+        lines = [
+            line.strip()
+            for line in security_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        fields = {}
+        for line in lines:
+            if ":" not in line:
+                errors.append(f".well-known/security.txt: invalid line {line!r}")
+                continue
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+        if not fields.get("Contact"):
+            errors.append(".well-known/security.txt is missing Contact")
+        expires = fields.get("Expires", "")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", expires):
+            errors.append(".well-known/security.txt is missing a valid Expires timestamp")
+        else:
+            try:
+                expiry = datetime.strptime(expires, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            except ValueError:
+                errors.append(".well-known/security.txt has an invalid Expires date")
+            else:
+                if expiry <= datetime.now(timezone.utc):
+                    errors.append(".well-known/security.txt Expires is in the past")
 
 
 def check_js(errors: list[str]):
@@ -415,6 +618,8 @@ def main() -> int:
     check_manifest(errors)
     check_webmanifest(errors)
     check_headers(errors)
+    check_deploy_files(errors)
+    check_url_validators(errors)
     check_js(errors)
 
     for required in (

@@ -3,11 +3,12 @@
   "version": "1.0",
   "codename": "Genesis",
   "filename": "eagle-os-1.0-amd64.hybrid.iso",
-  "sizeBytes": null,
-  "sha256": null,
-  "publishedAt": null,
-  "runId": null,
-  "downloadUrl": null,
+  "sizeBytes": 3855687680,
+  "sha256": "6238a1d704c14f060063119a066afd2f0c30574a94fd1e053e4fde36f21ebbd8",
+  "publishedAt": "2026-12-21T05:59:07Z",
+  "runId": "50735616858",
+  "artifactId": "17412210055",
+  "downloadUrl": "https://github.com/CyberRageAnonymous/eagle-os/actions/runs/50735616858/artifacts/17412210055",
   "workflowUrl": "https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml",
-  "source": "pending"
+  "source": "github-actions"
 }

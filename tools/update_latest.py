@@ -95,7 +95,14 @@ def validate_download_url(value: str | None, run_id: str, artifact_id: str | Non
     url = value.strip()
     if len(url) > 500 or any(char.isspace() for char in url):
         fail("--download-url contains whitespace or is too long")
-    if url.startswith("/") and not url.startswith("//"):
+    if any(ord(char) < 0x20 or ord(char) == 0x7F or char == "\\" for char in url):
+        fail("--download-url contains backslashes or control characters")
+    if url.startswith("/"):
+        if url.startswith("//"):
+            fail("--download-url must not be a protocol-relative URL")
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme or parts.netloc:
+            fail("--download-url is not a valid root-relative path")
         return url
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -161,6 +168,7 @@ def main() -> int:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
+        os.chmod(temp_name, 0o644)
         os.replace(temp_name, manifest_path)
     except OSError as error:
         try:

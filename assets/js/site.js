@@ -203,19 +203,20 @@
       var full = link.getAttribute("data-full") || "";
       var thumb = link.querySelector("img");
       var title = link.getAttribute("data-title") || (thumb ? thumb.alt : "");
-      if (!/^assets\/img\/wallpapers\/[a-z0-9-]+-full\.webp$/.test(full)) return;
+      if (!/^assets\/img\/wallpapers\/[a-z0-9-]+-full\.webp$/.test(full)) return false;
       if (image) {
         image.src = full;
         image.alt = thumb ? thumb.alt : title;
       }
       if (caption) caption.textContent = title;
+      return true;
     }
 
     links.forEach(function (link, index) {
       link.addEventListener("click", function (event) {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
-        show(index);
+        if (!show(index)) return;
         dialog.showModal();
         document.documentElement.classList.add("dialog-open");
       });
@@ -260,7 +261,16 @@
 
   function safeUrl(raw) {
     if (typeof raw !== "string" || raw.length > 500) return null;
-    if (raw.indexOf("/") === 0 && raw.indexOf("//") !== 0) return raw;
+    if (/[\\\u0000-\u001f\u007f\s]/.test(raw)) return null;
+    if (raw.indexOf("/") === 0) {
+      if (raw.indexOf("//") === 0) return null;
+      try {
+        var local = new URL(raw, window.location.href);
+        return local.origin === window.location.origin ? local.href : null;
+      } catch (error) {
+        return null;
+      }
+    }
     try {
       var url = new URL(raw, window.location.href);
       if (url.protocol !== "https:") return null;

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Features — Eagle OS 1.0 Genesis</title>
-  <meta name="description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 144-package security toolkit, low-RAM tuning, BIOS/UEFI boot and hardware support.">
+  <meta name="description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 529-package security toolkit, low-RAM tuning, plain text GRUB boot on BIOS/UEFI and hardware support.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#04060b">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Eagle OS">
   <meta property="og:title" content="Features — Eagle OS 1.0 Genesis">
-  <meta property="og:description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 144-package security toolkit, low-RAM tuning, BIOS/UEFI boot and hardware support.">
+  <meta property="og:description" content="Explore Eagle OS 1.0 Genesis: install-only flow, XFCE desktop, custom 6.12.121-eagle kernel, 529-package security toolkit, low-RAM tuning, plain text GRUB boot on BIOS/UEFI and hardware support.">
   <meta property="og:image" content="assets/img/og-cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/favicon.ico" sizes="any">
@@ -67,12 +67,12 @@
     <div class="split">
       <div class="split-copy" data-reveal>
         <p class="section-kicker">Install-only</p>
-        <h2>The installer is the whole first act.</h2>
+        <h2>The image exists to run the installer.</h2>
         <p>Eagle OS does not boot a live desktop. The filesystem on the USB stick exists only to run the text installer, so there is no &ldquo;try before you install&rdquo; session, no live login, and no fallback desktop if you change your mind.</p>
         <ul class="checklist">
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span><strong>Install Eagle OS</strong> is the default entry on BIOS and UEFI, with a visible 30-second timeout. Both menus also offer <strong>Boot installed Eagle OS</strong> entries; UEFI makes that the default once an installation is detected.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>One plain text GRUB menu on BIOS and UEFI: on a fresh boot it is visible for 10 seconds with <strong>Install Eagle OS</strong> as the default and the installer starting automatically. When <code>/etc/eagle-os/installed</code> is found, <strong>Boot installed Eagle OS</strong> becomes the default with a 2-second hidden delay (hold Esc or Shift to show the menu).</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The live account is locked and LightDM is disabled on the boot medium.</span></li>
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>There are no live-session, &ldquo;Try Eagle OS&rdquo;, or safe-graphics entries. Utilities have their own submenu.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>There are no live-session, &ldquo;Try Eagle OS&rdquo;, safe-graphics or utility entries &mdash; the GRUB menu has exactly two entries.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The installer shows whether it detected a virtual machine or physical hardware, plus the boot medium and disk identity.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>The installer removes live-only artifacts from the installed system: live account, autologin, live sudo rule, installer services and machine-id.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Cancelling before changes shows &ldquo;Installation cancelled&rdquo; and powers off; failures show the log path, unmount the target, and power off.</span></li>
@@ -83,14 +83,14 @@
         <p>The boot medium is an installer appliance, not a portable desktop. It never asks you to log in, and it never exposes a shell on the medium.</p>
         <div class="code-block">
           <div class="code-head"><span>First boot</span><span>BIOS / UEFI</span></div>
-          <pre><span class="b">EAGLE OS 1.0  /  BOOT MENU</span>
+          <pre><span class="b">EAGLE OS 1.0  /  GRUB</span>
 
   Install Eagle OS   <span class="g">&lt;- default</span>
   Boot installed Eagle OS
-  Utilities &gt;
 
-<span class="c">The installer starts automatically
-after 30 seconds.</span></pre>
+<span class="c">Plain text console GRUB menu.
+Visible 10 seconds on fresh boot;
+installer starts automatically.</span></pre>
         </div>
         <div class="callout callout-warn">
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
@@ -112,7 +112,7 @@ after 30 seconds.</span></pre>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>XFCE with Firefox ESR, Thunar, Mousepad, Galculator and the standard Xfce utilities.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>A Kali-style QTerminal using Kali-Dark, Fira Code, and a two-line prompt.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>PowerShell 7 and a Root Terminal that runs <code>sudo -k -i</code> and prompts for your password.</span></li>
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Every security tool grouped under <strong>Applications &gt; Eagle Security</strong>, with graphical front ends for Wireshark, Zenmap, Gufw and ClamTK.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>99 curated launchers and a Security Shell under <strong>Applications &gt; Eagle Security</strong>, with graphical front ends for Wireshark, Zenmap, Gufw and ClamTK; the remaining CLI tools run from any terminal.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Six supplied wallpapers, with the cobalt <em>Cobalt Halo</em> artwork as the default.</span></li>
         </ul>
       </div>
@@ -140,7 +140,7 @@ Default: deny (incoming), allow (outgoing)</pre>
     <div class="section-head" data-reveal>
       <p class="section-kicker">Security toolkit</p>
       <h2>Coverage from recon to reverse engineering.</h2>
-      <p>The authoritative package list is <code>config/live-build/packages-security.list.chroot</code>. It is a curated set, not a mirror of the full Kali archive: broad coverage while keeping the image usable on 2 GB of RAM. <strong>Metasploit Framework</strong> and PowerShell 7 come from a strictly pinned Kali source; the rest is Debian trixie.</p>
+      <p>The authoritative package list is <code>config/live-build/packages-security.list.chroot</code>: 529 curated packages (144 core plus a 385-package extended set), not a mirror of the full Kali archive, keeping the image usable on 2 GB of RAM. <strong>99 curated launchers and a Security Shell</strong> sit under Applications &gt; Eagle Security. <strong>Metasploit Framework</strong> comes from a strictly pinned Kali source; the rest of the toolkit is Debian trixie, and PowerShell 7 in the base desktop comes from the same source.</p>
     </div>
     <div class="tool-category-grid">
       <article class="tool-category" data-reveal>
@@ -176,7 +176,7 @@ Default: deny (incoming), allow (outgoing)</pre>
     </div>
     <div class="toolkit-foot">
       <a class="btn btn-ghost btn-sm" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY_TOOLS.md" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></svg>Every package and category<span class="sr-only"> (opens in a new tab)</span></a>
-      <span class="toolkit-foot-note">Command-line tools have menu launchers; tools that are not installed are skipped, never left broken.</span>
+      <span class="toolkit-foot-note">99 curated launchers and a Security Shell cover common workflows; the remaining command-line tools run from any terminal.</span>
     </div>
   </div>
 </section>
@@ -211,7 +211,7 @@ ss -ltnp | grep :22</pre>
         <div class="callout-grid">
           <div class="callout callout-warn">
             <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
-            <div><strong>Secure Boot: unsupported</strong>The kernel is unsigned. Keep Secure Boot disabled; there is no signed shim in 1.0. The image boots in UEFI and legacy BIOS modes.</div>
+            <div><strong>Secure Boot: unsupported</strong>The custom kernel is unsigned, so Secure Boot is unsupported in 1.0. Keep it disabled; the image boots in UEFI and legacy BIOS modes.</div>
           </div>
           <div class="callout">
             <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -228,8 +228,8 @@ ss -ltnp | grep :22</pre>
     <div class="split">
       <div class="split-copy" data-reveal>
         <p class="section-kicker">Low RAM</p>
-        <h2>Small footprint. Real desktop.</h2>
-        <p>Eagle OS is designed to be usable at 2 GB of RAM and comfortable at 4 GB. Memory pressure is handled deliberately, not left to chance, and the desktop keeps the features you expect.</p>
+        <h2>Small footprint. Full desktop.</h2>
+        <p>Eagle OS is designed to be usable at 2 GB of RAM and comfortable at 4 GB. zram and earlyoom keep memory pressure under control, TLP handles power saving, and the full XFCE desktop stays available.</p>
         <ul class="checklist">
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>zram compressed swap for memory pressure without a disk swap partition.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>One <code>earlyoom</code> policy, with <code>systemd-oomd</code> masked to avoid competing killers.</span></li>
@@ -259,27 +259,25 @@ ss -ltnp | grep :22</pre>
     <div class="section-head" data-reveal>
       <p class="section-kicker">Boot &amp; kernel</p>
       <h2>One ISO. Both firmware modes.</h2>
-      <p>A single hybrid image boots on BIOS (isolinux) and UEFI (GRUB). The first boot screen stays visible for 30 seconds with <strong>Install Eagle OS</strong> as the default on a fresh boot. Both menus also offer <strong>Boot installed Eagle OS</strong> entries, and UEFI defaults to it once an installation is detected. There are no live-session or safe-graphics entries.</p>
+      <p>A single hybrid image boots the same plain text console GRUB menu on BIOS and UEFI: no graphical theme, splash image, font loading, video driver probing or beep. On a fresh boot the two-entry menu is visible for 10 seconds with <strong>Install Eagle OS</strong> as the default, so the installer starts automatically. When <code>/etc/eagle-os/installed</code> is found, <strong>Boot installed Eagle OS</strong> starts automatically after a 2-second hidden delay on both paths; hold Esc (or Shift) to show the menu. There are no live-session, safe-graphics or utility entries.</p>
     </div>
     <div class="tool-category-grid">
       <article class="tool-category" data-reveal>
-        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg> BIOS (isolinux)</h3>
-        <p>Legacy firmware gets the same installer, installed-system entries, and a small utilities submenu.</p>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg> Install medium (BIOS + UEFI)</h3>
+        <p>One unified text GRUB menu with exactly two entries. GRUB checks for the installed marker on both BIOS and UEFI.</p>
+        <p>On UEFI the installer creates an <code>Eagle OS</code> NVRAM entry, writes the removable <code>/EFI/BOOT/BOOTX64.EFI</code> fallback and promotes the entry to the front of <code>BootOrder</code>; on BIOS it writes GRUB to the selected disk. Detaching the install medium is still recommended.</p>
         <ul class="tool-chips">
-          <li class="chip gui">Install Eagle OS (default)</li>
-          <li class="chip">Boot installed Eagle OS (first hard disk)</li>
-          <li class="chip">Boot installed Eagle OS (next BIOS boot device)</li>
-          <li class="chip">Utilities &gt; Hardware Detection Tool</li>
+          <li class="chip">Install Eagle OS (default, visible 10 s)</li>
+          <li class="chip">Boot installed Eagle OS (default, hidden 2 s when installed)</li>
         </ul>
       </article>
       <article class="tool-category" data-reveal>
-        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-17v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg> UEFI (GRUB)</h3>
-        <p>UEFI firmware gets the same installer, a marker-aware installed-system entry, plus firmware and integrity utilities.</p>
+        <h3><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-17v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg> Installed system GRUB</h3>
+        <p>Hidden text auto-boot on the installed system: <code>GRUB_TIMEOUT=2</code>, <code>GRUB_TIMEOUT_STYLE=hidden</code>, <code>GRUB_RECORDFAIL_TIMEOUT=2</code>, <code>GRUB_TERMINAL=console</code>, no <code>GRUB_THEME</code>, recovery and OS prober disabled, and the UEFI firmware shortcut disabled. <code>quiet splash</code> is kept so the Plymouth splash still runs.</p>
         <ul class="tool-chips">
-          <li class="chip gui">Install Eagle OS (fresh boot default)</li>
-          <li class="chip">Boot installed Eagle OS (default when installed)</li>
-          <li class="chip">Utilities &gt; UEFI Firmware Settings</li>
-          <li class="chip">Utilities &gt; Verify integrity of the boot medium</li>
+          <li class="chip">Auto-boots after 2 s</li>
+          <li class="chip">Hold Esc / Shift for menu</li>
+          <li class="chip">Press e, add systemd.unit=rescue.target or single</li>
         </ul>
       </article>
     </div>
@@ -287,10 +285,10 @@ ss -ltnp | grep :22</pre>
       <div class="split-copy" data-reveal>
         <h3>The 6.12.121-eagle kernel</h3>
         <p>A Debian-derived 6.12.y configuration with an Eagle fragment. The kernel, decompressor and UEFI EFI stub are built for the x86-64 baseline ISA, and USB, HID, PS/2 and I2C input support is built in and enforced at build time.</p>
-        <p>The kernel is unsigned. That is deliberate: you can load out-of-tree modules for Wi-Fi, graphics or VM guests without a module-signature policy, but Secure Boot must remain disabled.</p>
+        <p>The kernel is unsigned, so you can load out-of-tree modules for Wi-Fi, graphics or VM guests without an enforced module-signature policy. Secure Boot must remain disabled.</p>
         <div class="callout callout-warn">
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
-          <div><strong>Black screen after the boot menu?</strong>There is no safe-graphics entry. Edit <strong>Install Eagle OS</strong> in GRUB (press <code>e</code>) or the BIOS command line (press <strong>Tab</strong>), add <code>nomodeset</code>, and boot again.</div>
+          <div><strong>Black screen after the boot menu?</strong>There is no safe-graphics entry. Highlight <strong>Install Eagle OS</strong> (or <strong>Boot installed Eagle OS</strong>) in the GRUB menu, press <code>e</code>, add <code>nomodeset</code> to the <code>linux</code> line, and boot again. On the installed system, hold Esc (or Shift) during the first 2 seconds to show the hidden menu first.</div>
         </div>
       </div>
       <div class="panel-card" data-reveal>
@@ -303,7 +301,7 @@ ss -ltnp | grep :22</pre>
           <div><dt>Firmware</dt><dd>BIOS + UEFI</dd></div>
           <div><dt>Secure Boot</dt><dd>Unsupported (unsigned)</dd></div>
         </dl>
-        <div class="mini-tags"><span class="mini-tag">Plymouth splash</span><span class="mini-tag">GRUB theme</span><span class="mini-tag">30 s menu</span></div>
+        <div class="mini-tags"><span class="mini-tag">Plain text GRUB</span><span class="mini-tag">10 s fresh menu</span><span class="mini-tag">2 s hidden installed</span><span class="mini-tag">Plymouth splash (installed)</span></div>
       </div>
     </div>
   </div>
@@ -358,14 +356,15 @@ ss -ltnp | grep :22</pre>
           <tr><td>Desktop</td><td>XFCE, English; Firefox ESR, Thunar, Mousepad, Galculator, QTerminal, PowerShell 7</td></tr>
           <tr><td>Kernel</td><td><code>6.12.121-eagle</code>, custom unsigned build</td></tr>
           <tr><td>Installer</td><td>Guided text (whiptail) installer; install-only, no live desktop</td></tr>
-          <tr><td>Boot</td><td>Hybrid BIOS/UEFI ISO; 30-second visible menu; Install Eagle OS default (fresh boot); Boot installed Eagle OS entries (UEFI default when installed); Utilities submenu</td></tr>
+          <tr><td>Boot</td><td>Hybrid BIOS/UEFI ISO; unified plain text console GRUB (no theme, splash, font loading, video probing or beep); two entries: Install Eagle OS (default, visible 10 s on fresh boot) and Boot installed Eagle OS (default, 2 s hidden auto-boot when <code>/etc/eagle-os/installed</code> is found; hold Esc/Shift for menu); installed GRUB hides its text menu for 2 s, keeps <code>quiet splash</code> Plymouth, disables recovery entries and the UEFI firmware shortcut</td></tr>
           <tr><td>Secure Boot</td><td>Not supported; disable it in firmware</td></tr>
           <tr><td>Memory</td><td>2 GB usable, 4 GB recommended; zram, earlyoom, TLP, small volatile journal</td></tr>
           <tr><td>Filesystems</td><td><code>ext4</code> or <code>btrfs</code>; Guided whole-disk or Manual existing-partition install</td></tr>
-          <tr><td>Security toolkit</td><td>144 curated packages across recon, web, wireless, exploitation, forensics, RE, anonymity, RF and hardware; Metasploit from pinned Kali source</td></tr>
+          <tr><td>Security toolkit</td><td>529 curated packages (144 core plus 385 extended) across recon, web, wireless, exploitation, forensics, RE, anonymity, RF and hardware; 99 curated launchers plus a Security Shell under Applications &gt; Eagle Security; Metasploit from pinned Kali source; optional security daemons installed but disabled</td></tr>
           <tr><td>Host security</td><td>UFW default-deny incoming; AppArmor profiles; auditd; locked root; password <code>sudo</code>; no SSH server</td></tr>
-          <tr><td>Download</td><td>GitHub Actions <code>iso</code> artifact, about 2.3&ndash;2.6 GiB, retained 30 days</td></tr>
+          <tr><td>Download</td><td>GitHub Actions <code>iso</code> artifact, about 3.6 GiB (3,855,687,680 bytes), retained 30 days</td></tr>
           <tr><td>Verification</td><td>SHA-256 checksum; no release signing in v1.0</td></tr>
+          <tr><td>Updates</td><td>Manual <code>sudo apt update &amp;&amp; sudo apt upgrade</code> (or <code>sudo apt full-upgrade</code>) from Debian trixie sources in the installed system's Debian-only <code>sources.list</code>; apt timers disabled. Does not upgrade the custom <code>-eagle</code> kernel or Eagle OS release components, and Metasploit/PowerShell do not auto-update because the pinned Kali source is removed after install. A new Eagle OS release with a new kernel requires a fresh installation</td></tr>
         </tbody>
       </table>
     </div>

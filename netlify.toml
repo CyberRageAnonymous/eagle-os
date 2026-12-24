@@ -1,0 +1,3 @@
+[build]
+  command = "bash tools/build_site.sh"
+  publish = "dist"

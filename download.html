@@ -217,12 +217,12 @@
         <div class="section-head">
           <p class="section-kicker">Installation</p>
           <h2>Install, detach, sign in.</h2>
-          <p>Insert the stick or attach the ISO to a VM, disable Secure Boot, and boot the USB or optical entry matching your firmware mode. The first boot screen stays visible for 30 seconds and defaults to <strong>Install Eagle OS</strong> on a fresh boot.</p>
+          <p>Insert the stick or attach the ISO to a VM, disable Secure Boot, and boot the USB or optical entry matching your firmware mode. BIOS and UEFI boot the same plain text-only console GRUB menu &mdash; no theme, splash image, font loading, video driver probing or beep &mdash; with exactly two entries. On a fresh boot the menu stays visible for 10 seconds and defaults to <strong>Install Eagle OS</strong>, which then starts the installer automatically.</p>
         </div>
         <ol class="timeline">
           <li>
             <span class="timeline-num">01</span>
-            <div><h3>Boot the installer</h3><p>Select the UEFI or BIOS USB (or VM optical) entry. Press Enter on <strong>Install Eagle OS</strong>, or do nothing and the installer starts after 30 seconds. Utilities live in their own submenu. The welcome screen shows whether the installer detected a virtual machine or physical hardware.</p></div>
+            <div><h3>Boot the installer</h3><p>Select the UEFI or BIOS USB (or VM optical) entry. Press Enter on <strong>Install Eagle OS</strong>, or do nothing and the installer starts automatically after the visible 10-second menu expires. The menu has exactly two entries &mdash; <strong>Install Eagle OS</strong> and <strong>Boot installed Eagle OS</strong> &mdash; on both BIOS and UEFI. The welcome screen shows whether the installer detected a virtual machine or physical hardware.</p></div>
           </li>
           <li>
             <span class="timeline-num">02</span>
@@ -234,7 +234,7 @@
           </li>
           <li>
             <span class="timeline-num">04</span>
-            <div><h3>Finish and power off</h3><p>When installation completes, choose <strong>Power off</strong> (the default), detach the USB stick or virtual ISO, then start the machine again. In a VM, remove the ISO from the optical drive and keep the hard disk ahead of it in the boot order. If the installer menu appears anyway, choose <strong>Boot installed Eagle OS</strong> &mdash; UEFI selects it automatically once an installation is detected. Sign in at LightDM with the password you chose; there is no autologin.</p></div>
+            <div><h3>Finish and power off</h3><p>When installation completes, choose <strong>Power off</strong> (the default), detach the USB stick or virtual ISO, then start the machine again. In a VM, remove the ISO from the optical drive and keep the hard disk ahead of it in the boot order. Removing or detaching the install medium is still recommended. If the installer menu appears anyway, it finds the <code>/etc/eagle-os/installed</code> marker on both BIOS and UEFI, makes <strong>Boot installed Eagle OS</strong> the default, and hides the menu for a 2-second automatic boot; hold Esc (or Shift) during those first 2 seconds to show the text menu, for example to reinstall. On UEFI the installer creates an <strong>Eagle OS</strong> NVRAM entry (with the removable-media fallback at <code>/EFI/BOOT/BOOTX64.EFI</code>) and promotes it to the front of the boot order; on BIOS it writes GRUB to the selected disk. Sign in at LightDM with the password you chose; there is no autologin.</p></div>
           </li>
         </ol>
         <p class="release-note">Cancelling before changes are written shows &ldquo;Installation cancelled&rdquo; and powers the machine off. A failed installation logs to <code>/var/log/eagle-installer.log</code>, unmounts the target, and powers the machine off so it cannot loop back into the installer. Start the machine again to retry.</p>
@@ -247,7 +247,7 @@
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Root Terminal runs <code>sudo -k -i</code> and prompts for your password.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>UFW active with default-deny incoming; AppArmor profiles loaded.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>No SSH server installed or listening on port 22.</span></li>
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Security tools under <strong>Applications &gt; Eagle Security</strong>; six wallpapers included.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>A 529-package curated security toolkit (144 core plus a 385-package extended set), with 99 curated launchers plus a Security Shell under <strong>Applications &gt; Eagle Security</strong>; six wallpapers included.</span></li>
         </ul>
         <p class="side-card-note">Need more help? Read the <a href="docs.html">documentation</a> or the full <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/USAGE.md" target="_blank" rel="noopener noreferrer">usage guide</a>.</p>
       </aside>
@@ -265,11 +265,11 @@
     <div class="faq-list" data-reveal>
       <details class="faq-item">
   <summary>Is there a live desktop or a &ldquo;Try Eagle OS&rdquo; option?</summary>
-  <div class="faq-body"><p>No. Eagle OS is install-only. The boot medium exists only to run the text installer; the live account is locked and LightDM is disabled on the medium. The first boot screen offers <strong>Install Eagle OS</strong> as the default and starts it automatically after 30 seconds.</p></div>
+  <div class="faq-body"><p>No. Eagle OS is install-only with no live desktop or session; the boot medium exists only to run the text installer and there is no login on the medium. The plain text boot screen has exactly two entries on both BIOS and UEFI &mdash; <strong>Install Eagle OS</strong> and <strong>Boot installed Eagle OS</strong> &mdash; and on a fresh boot it shows for 10 seconds with <strong>Install Eagle OS</strong> as the default, starting the installer automatically when the timeout expires.</p></div>
 </details>
 <details class="faq-item">
   <summary>Why is the ISO a GitHub Actions artifact instead of a Release?</summary>
-  <div class="faq-body"><p>The hybrid ISO is about 2.3&ndash;2.6 GiB, which is larger than GitHub's 2 GiB release-asset limit. Every successful run of the <a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build Eagle OS workflow</a> publishes the <code>iso</code> artifact (a zip containing the ISO and its <code>.sha256</code> file), retained for 30 days. There is no GitHub Release page for the image.</p></div>
+  <div class="faq-body"><p>The hybrid ISO is about 3.6 GiB (3,855,687,680 bytes), which is larger than GitHub's 2 GiB release-asset limit. Every successful run of the <a href="https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Build Eagle OS workflow</a> publishes the <code>iso</code> artifact (a zip containing the ISO and its <code>.sha256</code> file), retained for 30 days. There is no GitHub Release page for the image.</p></div>
 </details>
 <details class="faq-item">
   <summary>Which download should I use?</summary>
@@ -277,7 +277,7 @@
 </details>
 <details class="faq-item">
   <summary>Why doesn't Secure Boot work?</summary>
-  <div class="faq-body"><p>The custom <code>6.12.121-eagle</code> kernel is unsigned and there is no signed shim in v1.0. Firmware with Secure Boot enabled will refuse to boot the image. Disable Secure Boot in firmware settings (or use Setup Mode/CSM as appropriate) and keep it disabled on the installed system.</p></div>
+  <div class="faq-body"><p>The custom <code>6.12.121-eagle</code> kernel is unsigned, so Secure Boot is unsupported in v1.0. Firmware with Secure Boot enabled will refuse to boot the image. Disable Secure Boot in firmware settings (or use Setup Mode/CSM as appropriate) and keep it disabled on the installed system.</p></div>
 </details>
 <details class="faq-item">
   <summary>Why must Rufus use DD mode?</summary>
@@ -293,11 +293,11 @@
 </details>
 <details class="faq-item">
   <summary>I installed in a VM and it booted the installer menu again. What now?</summary>
-  <div class="faq-body"><p>The VM is still booting the ISO ahead of its hard disk. Power the VM off, detach the ISO from the virtual optical drive (VirtualBox: Settings &gt; Storage; VMware: VM &gt; Settings &gt; CD/DVD; QEMU / virt-manager: Disconnect, or list the target with <code>virsh domblklist &lt;vm-name&gt; --details</code> and run <code>virsh change-media &lt;vm-name&gt; &lt;target&gt; --eject</code>; Hyper-V: Media &gt; DVD Drive &gt; Eject), move the hard disk above the CD/DVD in the VM boot order, and start it again. The installer writes an <code>/etc/eagle-os/installed</code> marker on the target after installing GRUB: the UEFI menu then defaults to <strong>Boot installed Eagle OS</strong>, and BIOS offers <strong>Boot installed Eagle OS (first hard disk)</strong> and <strong>Boot installed Eagle OS (next BIOS boot device)</strong>. If the installer starts and says &ldquo;Eagle OS is already installed&rdquo;, do not continue &mdash; power off, detach the ISO, and start the VM again.</p></div>
+  <div class="faq-body"><p>The VM is still booting the ISO ahead of its hard disk. Power the VM off, detach the ISO from the virtual optical drive (VirtualBox: Settings &gt; Storage; VMware: VM &gt; Settings &gt; CD/DVD; QEMU / virt-manager: Disconnect, or list the target with <code>virsh domblklist &lt;vm-name&gt; --details</code> and run <code>virsh change-media &lt;vm-name&gt; &lt;target&gt; --eject</code>; Hyper-V: Media &gt; DVD Drive &gt; Eject), move the hard disk above the CD/DVD in the VM boot order, and start it again. The installer writes an <code>/etc/eagle-os/installed</code> marker on the target after installing GRUB, and the medium checks for that marker on both BIOS and UEFI. When it is found, <strong>Boot installed Eagle OS</strong> becomes the default, the text menu is hidden, and the installed system starts automatically after a 2-second delay &mdash; hold Esc (or Shift) during those first 2 seconds to show the menu and choose an entry, for example to reinstall. Detaching the medium is still recommended. If the installer starts and says &ldquo;Eagle OS is already installed&rdquo;, do not continue &mdash; power off, detach the ISO, and start the VM again.</p></div>
 </details>
 <details class="faq-item">
   <summary>The screen is black after the boot menu. What now?</summary>
-  <div class="faq-body"><p>There is no safe-graphics entry on this install-only image. Edit the <strong>Install Eagle OS</strong> entry in GRUB (press <code>e</code>) or the BIOS command line (press <strong>Tab</strong>) to add <code>nomodeset</code>, then boot again. See the <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> for more.</p></div>
+  <div class="faq-body"><p>If the screen stays black after the plain text boot menu, the graphics driver is the likely cause. Highlight <strong>Install Eagle OS</strong>, press <code>e</code> to edit the entry, add <code>nomodeset</code> (or <code>vga=normal</code>) to the <code>linux</code> line, and boot again (Ctrl-X or F10). The install medium already disables Plymouth, activates tty1, prevents console blanking and prefers the local console, so the text installer should appear directly on the console. On an installed system that stays black, hold Esc (or Shift) during the first 2 seconds to show the hidden text menu before editing its entry. See the <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> for more.</p></div>
 </details>
     </div>
   </div>

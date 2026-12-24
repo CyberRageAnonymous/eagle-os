@@ -69,7 +69,7 @@
       <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/USAGE.md" target="_blank" rel="noopener noreferrer" data-reveal>
   <span class="doc-type">Guide</span>
   <h3>Usage guide</h3>
-  <p>Download and verify the image, write USB, read the boot menu, walk through the installer, then use sudo, updates, tools and recovery.</p>
+  <p>Download and verify the image, write USB, read the two-entry text boot menu, walk through the installer, then use sudo, updates, tools and recovery.</p>
   <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
 </a>
 <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer" data-reveal>
@@ -81,7 +81,7 @@
 <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer" data-reveal>
   <span class="doc-type">Security</span>
   <h3>Security policy</h3>
-  <p>The threat model, hardened defaults, deliberate trade-offs, Secure Boot limitations, and how to report a vulnerability.</p>
+  <p>The threat model, hardened defaults, permissive choices, Secure Boot limits, and how to report a vulnerability.</p>
   <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
 </a>
 <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY_TOOLS.md" target="_blank" rel="noopener noreferrer" data-reveal>
@@ -99,7 +99,7 @@
 <a class="doc-card" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" data-reveal>
   <span class="doc-type">Internals</span>
   <h3>Architecture</h3>
-  <p>Boot flow, kernel packaging, installer internals, low-RAM service tuning and the live-build image design.</p>
+  <p>Boot flow, kernel packaging, installer internals, low-RAM service tuning and the install-only image design.</p>
   <span class="doc-arrow">Read on GitHub<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
 </a>
     </div>
@@ -116,10 +116,11 @@
     <div class="cheat-grid">
       <article class="panel-card" data-reveal>
   <h3>Manual updates</h3>
-  <p>Daily apt timers are disabled. Updates are manual from the Debian trixie repositories configured in the image.</p>
+  <p>Daily apt timers are disabled; updates are manual from the Debian trixie repositories configured in the image. The installed system has Debian-only sources and the build-time Kali source is removed, so this does not upgrade the custom <code>-eagle</code> kernel or Eagle OS release components, and build-time Kali tools such as Metasploit and PowerShell do not auto-update. <code>full-upgrade</code> additionally handles dependency-changing upgrades; a new Eagle OS release or custom kernel is a fresh installation &mdash; back up your data first.</p>
   <div class="code-block">
   <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="manual-updates" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
-  <pre><code id="manual-updates">sudo apt update && sudo apt upgrade</code></pre>
+  <pre><code id="manual-updates">sudo apt update && sudo apt upgrade
+sudo apt update && sudo apt full-upgrade -y</code></pre>
 </div>
 </article>
 <article class="panel-card" data-reveal>
@@ -164,7 +165,7 @@ sudo -k          # clear the cached sudo timestamp</code></pre>
 </article>
 <article class="panel-card" data-reveal>
   <h3>Join Wi-Fi from a terminal</h3>
-  <p>Use NetworkManager's CLI when you are not in a graphical session.</p>
+  <p>Use NetworkManager's CLI when you are not in a desktop session.</p>
   <div class="code-block">
   <div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="wifi-connect" aria-label="Copy command"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="copy-label">Copy</span></button></div>
   <pre><code id="wifi-connect">nmcli dev wifi connect &quot;YOUR-SSID&quot; password &quot;YOUR-PASSWORD&quot;</code></pre>
@@ -192,7 +193,15 @@ sudo -k          # clear the cached sudo timestamp</code></pre>
 </details>
 <details class="faq-item">
   <summary>Are updates automatic?</summary>
-  <div class="faq-body"><p>No. Daily apt timers are disabled in the image, so updates are manual: run <code>sudo apt update &amp;&amp; sudo apt upgrade</code>. The installed system keeps the custom <code>-eagle</code> kernel from the image; Debian kernel packages are a separate product.</p></div>
+  <div class="faq-body"><p>No. Daily apt timers are disabled, so updates are manual. On an installed system, <code>sudo apt update &amp;&amp; sudo apt upgrade</code> updates Debian packages from the Debian trixie repositories configured in the image (the installed system has Debian-only sources; the build-time Kali source is removed), and <code>sudo apt update &amp;&amp; sudo apt full-upgrade -y</code> additionally handles dependency-changing upgrades. That does not upgrade the custom <code>-eagle</code> kernel or Eagle OS-specific release components, and Metasploit and PowerShell, installed at build time from Kali, do not auto-update because the Kali source is not kept. A new Eagle OS release or new custom kernel is currently a fresh installation &mdash; back up your data first &mdash; not an apt upgrade.</p></div>
+</details>
+<details class="faq-item">
+  <summary>The screen is black after the boot menu. What now?</summary>
+  <div class="faq-body"><p>On the install medium, highlight <strong>Install Eagle OS</strong>, press <code>e</code> to edit the entry, add <code>nomodeset</code> (or <code>vga=normal</code>) to the <code>linux</code> line, and boot again (Ctrl-X or F10). The medium already disables Plymouth, activates tty1, prevents console blanking and prefers the local console over serial output, so the text installer should appear directly on the console. On the installed system, hold Esc (or Shift) during the first 2 seconds to show the hidden text menu, then edit the Eagle OS entry the same way. The installed system keeps its Plymouth splash (<code>quiet splash</code>); Plymouth is disabled on the install medium only. See the <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> for more.</p></div>
+</details>
+<details class="faq-item">
+  <summary>How do I get a rescue shell on the installed system?</summary>
+  <div class="faq-body"><p>The installed system boots automatically with a hidden 2-second text menu and no recovery entry. Hold Esc (or Shift) during the first 2 seconds to show the plain text menu, press <code>e</code> on the Eagle OS entry, append <code>systemd.unit=rescue.target</code> (or <code>single</code>) to the <code>linux</code> line, and boot again (Ctrl-X or F10). There is no firmware-setup shortcut in that menu either. You can also boot a Linux rescue medium and chroot into the installed system. See the <a href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> for more.</p></div>
 </details>
 <details class="faq-item">
   <summary>UFW is blocking my listener or reverse shell. What do I do?</summary>
@@ -204,11 +213,11 @@ sudo -k          # clear the cached sudo timestamp</code></pre>
 </details>
 <details class="faq-item">
   <summary>Can I install more security tools?</summary>
-  <div class="faq-body"><p>Yes. Debian packages are preferred: <code>sudo apt update</code>, then <code>sudo apt install &lt;package&gt;</code>. The installed system has a Debian-only <code>sources.list</code>; the build-time Kali source and pin are stripped before the image is produced. If you add Kali for a specific tool, keep the pin at priority 100 so rolling packages cannot replace core Debian libraries.</p></div>
+  <div class="faq-body"><p>Eagle OS ships a 529-package curated security toolkit (144 core plus a 385-package extended set), with 99 curated launchers plus a Security Shell under <strong>Applications &gt; Eagle Security</strong>; the remaining tools run from any terminal. To add more, Debian packages are preferred: <code>sudo apt update</code>, then <code>sudo apt install &lt;package&gt;</code>. The installed system has a Debian-only <code>sources.list</code> and the build-time Kali source is removed, so build-time Kali tools do not auto-update. If you add Kali yourself for a specific tool, keep the pin at priority 100 so rolling packages cannot replace core Debian libraries.</p></div>
 </details>
 <details class="faq-item">
   <summary>Can I load Wi-Fi or VirtualBox/VMware kernel modules?</summary>
-  <div class="faq-body"><p>Yes, out-of-tree modules load normally because the custom kernel is unsigned and there is no enforced module-signature policy. Keep Secure Boot disabled. The trade-off is that an attacker who already has root can also load a module; module loading is part of the trust boundary.</p></div>
+  <div class="faq-body"><p>Yes, out-of-tree modules load normally because the custom kernel is unsigned and there is no enforced module-signature policy. Keep Secure Boot disabled. Anyone with root can also load a module, so module loading is part of the trust boundary.</p></div>
 </details>
 <details class="faq-item">
   <summary>How do I report a security issue?</summary>

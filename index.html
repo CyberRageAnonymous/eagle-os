@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Eagle OS 1.0 Genesis — Install-only Debian 13 security desktop</title>
-  <meta name="description" content="Eagle OS 1.0 Genesis is an install-only Debian 13 XFCE desktop with a custom 6.12 kernel and a broad security toolkit. Download the ISO, verify it, and install on BIOS or UEFI.">
+  <meta name="description" content="Eagle OS 1.0 Genesis is an install-only Debian 13 XFCE desktop with a custom 6.12 kernel, a 529-package security toolkit and a plain text GRUB boot menu. Download the ISO, verify it, and install on BIOS or UEFI.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#04060b">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Eagle OS">
   <meta property="og:title" content="Eagle OS 1.0 Genesis — Install-only Debian 13 security desktop">
-  <meta property="og:description" content="Eagle OS 1.0 Genesis is an install-only Debian 13 XFCE desktop with a custom 6.12 kernel and a broad security toolkit. Download the ISO, verify it, and install on BIOS or UEFI.">
+  <meta property="og:description" content="Eagle OS 1.0 Genesis is an install-only Debian 13 XFCE desktop with a custom 6.12 kernel, a 529-package security toolkit and a plain text GRUB boot menu. Download the ISO, verify it, and install on BIOS or UEFI.">
   <meta property="og:image" content="assets/img/og-cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/favicon.ico" sizes="any">
@@ -94,7 +94,7 @@ apparmor module is loaded.</pre>
   <div class="container stat-grid">
     <div class="stat-item"><span class="stat-value">2 GB <em>usable</em></span><span class="stat-label">RAM target / 4 GB recommended</span></div>
     <div class="stat-item"><span class="stat-value">6.12.121<em>-eagle</em></span><span class="stat-label">Custom Linux kernel</span></div>
-    <div class="stat-item"><span class="stat-value">144<em> packages</em></span><span class="stat-label">Curated security toolkit</span></div>
+    <div class="stat-item"><span class="stat-value">529<em> packages</em></span><span class="stat-label">Curated security toolkit</span></div>
     <div class="stat-item"><span class="stat-value">BIOS <em>+</em> UEFI</span><span class="stat-label">One hybrid install-only ISO</span></div>
   </div>
 </section>
@@ -128,7 +128,7 @@ apparmor module is loaded.</pre>
       </article>
       <article class="card span-4" data-reveal>
         <span class="card-icon"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-        <h3>Install-only by design</h3>
+        <h3>Install-only image</h3>
         <p>There is no live desktop to try. The boot medium exists only to run the installer: the live account is locked and LightDM is disabled on the medium.</p>
         <p>The installer removes live-only artifacts from the installed system, including the live account and its sudo rule.</p>
         <a class="card-link" href="features.html#install-only">How it works<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
@@ -154,7 +154,7 @@ apparmor module is loaded.</pre>
       <article class="card span-6" data-reveal>
         <span class="card-icon"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8m-4-4v4M8 9h8"/></svg></span>
         <h3>One ISO. Both firmware modes.</h3>
-        <p>A hybrid BIOS/UEFI image with a 30-second visible boot menu. <strong>Install Eagle OS</strong> is the default on a fresh boot; once installed, both menus offer <strong>Boot installed Eagle OS</strong> (the UEFI default when an installation is detected). Utilities live in their own submenu. No live or safe-graphics entries.</p>
+        <p>A hybrid BIOS/UEFI image with the same plain text GRUB menu on both paths: visible for 10 seconds on a fresh boot, with <strong>Install Eagle OS</strong> as the default and the installer starting automatically. Once installed, <strong>Boot installed Eagle OS</strong> starts after a 2-second hidden delay &mdash; hold Esc to show the menu. No live, safe-graphics or utility entries.</p>
         <a class="card-link" href="features.html#boot">Inspect the boot flow<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
       </article>
     </div>
@@ -165,8 +165,8 @@ apparmor module is loaded.</pre>
   <div class="container">
     <div class="section-head" data-reveal>
       <p class="section-kicker">Security toolkit</p>
-      <h2>A security workbench, organised.</h2>
-      <p>Eagle OS 1.0 ships a broad Debian trixie penetration-testing and forensics toolkit, with Metasploit from a strictly pinned Kali source. <strong>Every category is reachable from one menu</strong>, with launchers that open a terminal and a ready shell.</p>
+      <h2>Security tools in one menu.</h2>
+      <p>Eagle OS 1.0 ships a 529-package Debian trixie penetration-testing and forensics toolkit (144 core plus a 385-package extended set), with Metasploit from a strictly pinned Kali source. <strong>99 curated launchers and a Security Shell</strong> sit under Applications &gt; Eagle Security, with CLI launchers that open a terminal and a ready shell.</p>
     </div>
     <div class="toolkit-shell" data-tabs data-reveal>
       <div class="tab-list" role="tablist" aria-label="Security tool categories">
@@ -308,8 +308,8 @@ apparmor module is loaded.</pre>
     <div class="security-copy" data-reveal>
       <div class="section-head">
         <p class="section-kicker">Security posture</p>
-        <h2>Hardened by default. Documented by design.</h2>
-        <p>Conservative defaults protect the host without getting in the way of authorised testing. The threat model, permissive choices and Secure Boot trade-off are written down, not implied.</p>
+        <h2>Hardened by default.</h2>
+        <p>Conservative defaults protect the host without getting in the way of authorised testing. The threat model, permissive choices and Secure Boot limits are documented in SECURITY.md.</p>
       </div>
       <ul class="checklist">
         <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Locked root account; <code>sudo</code> requires your password, uses a PTY, resets the environment and logs to <code>/var/log/sudo.log</code>.</span></li>
@@ -320,7 +320,7 @@ apparmor module is loaded.</pre>
       <div class="callout-grid">
         <div class="callout callout-warn">
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 3h.01"/></svg>
-          <div><strong>Secure Boot must stay off</strong>The custom kernel is unsigned and there is no signed shim in 1.0. Firmware with Secure Boot enabled will refuse to boot the image.</div>
+          <div><strong>Secure Boot must stay off</strong>The custom kernel is unsigned, so Secure Boot is unsupported in 1.0. Firmware with Secure Boot enabled will refuse to boot the image.</div>
         </div>
         <div class="callout">
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -362,11 +362,11 @@ root L  <span class="dim"># locked</span>
           </li>
           <li>
             <span class="timeline-num">02</span>
-            <div><h3>Boot the installer</h3><p>Disable Secure Boot, pick the UEFI or BIOS USB entry, and leave the 30-second menu alone &mdash; <strong>Install Eagle OS</strong> is the default. The installer tells you whether it detected a virtual machine or physical hardware. Utilities are optional.</p></div>
+            <div><h3>Boot the installer</h3><p>Disable Secure Boot, pick the UEFI or BIOS USB entry, and leave the 10-second plain text GRUB menu alone &mdash; <strong>Install Eagle OS</strong> is the default and starts the installer automatically. The installer tells you whether it detected a virtual machine or physical hardware.</p></div>
           </li>
           <li>
             <span class="timeline-num">03</span>
-            <div><h3>Make your choices</h3><p>Language (English), keyboard layout, time zone, hostname and domain, then your user account. Passwords are 8&ndash;128 characters and cannot contain the username. If an Eagle OS installation already exists, the installer warns before touching it.</p></div>
+            <div><h3>Make your choices</h3><p>Language (English), keyboard layout, time zone, hostname and domain, then your user account. Passwords are 8&ndash;128 characters with no forced character classes, and cannot contain or equal the username. If an Eagle OS installation already exists, the installer warns before touching it.</p></div>
           </li>
           <li>
             <span class="timeline-num">04</span>
@@ -374,7 +374,7 @@ root L  <span class="dim"># locked</span>
           </li>
           <li>
             <span class="timeline-num">05</span>
-            <div><h3>Finish and power off</h3><p>The completion screen offers <strong>Power off</strong> (recommended), <strong>Reboot now</strong>, and <strong>Show boot instructions</strong>. Detach the USB stick or virtual ISO, then start the machine again &mdash; if the installer menu reappears, choose <strong>Boot installed Eagle OS</strong>.</p></div>
+            <div><h3>Finish and power off</h3><p>The completion screen offers <strong>Power off</strong> (recommended), <strong>Reboot now</strong>, and <strong>Show boot instructions</strong>. Detach the USB stick or virtual ISO, then start the machine again &mdash; if the medium is still attached, <strong>Boot installed Eagle OS</strong> starts automatically after 2 seconds (hold Esc for the menu).</p></div>
           </li>
           <li>
             <span class="timeline-num">06</span>
@@ -384,16 +384,15 @@ root L  <span class="dim"># locked</span>
       </div>
       <aside class="boot-card" data-reveal aria-label="Illustrative Eagle OS boot menu">
         <div class="audit-head"><span>Eagle OS &mdash; first boot</span><span>BIOS / UEFI</span></div>
-        <pre class="boot-screen"><span class="title">EAGLE OS 1.0  /  BOOT MENU</span>
+        <pre class="boot-screen"><span class="title">EAGLE OS 1.0  /  GRUB</span>
 
 <span class="selected">  Install Eagle OS  </span>  <span class="dim">(default)</span>
    Boot installed Eagle OS
-   Utilities &gt;
 
-<span class="dim">Press Enter to install now.
-The installer starts automatically
-in 30 seconds.</span></pre>
-        <div class="boot-card-foot">Illustrative screen. The real menu is themed, stays visible for 30 seconds, and differs slightly between BIOS and UEFI. When an installation is detected, UEFI defaults to <strong>Boot installed Eagle OS</strong> after the timeout.</div>
+<span class="dim">Plain text console GRUB menu.
+Visible 10 seconds on fresh boot;
+installer starts automatically.</span></pre>
+        <div class="boot-card-foot">Illustrative screen. The real screen is a plain text GRUB menu (no graphical theme, splash or beep) with exactly these two entries on both BIOS and UEFI. Fresh boot: 10 seconds visible, Install Eagle OS default. When installed: <strong>Boot installed Eagle OS</strong> auto-boots after a 2-second hidden delay; hold Esc (or Shift) during those 2 seconds to show the menu.</div>
       </aside>
     </div>
   </div>
