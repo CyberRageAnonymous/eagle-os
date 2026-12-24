@@ -207,7 +207,7 @@ If the disk list does not contain the disk you want to install to:
 - Confirm what the boot medium can see with `lsblk`. If the disk is
   there but the installer is not offered it, make sure it is not the
   disk holding the running boot medium: the installer refuses that
-  disk by design. Install to a different disk.
+  disk. Install to a different disk.
 - A disk that is completely absent from `lsblk` is a firmware, cable,
   or hardware problem, not an installer setting.
 
@@ -216,8 +216,8 @@ If the disk list does not contain the disk you want to install to:
 The installer logs everything to `/var/log/eagle-installer.log` and shows
 that log on failure. Read the last lines to find the failing step; it
 saves the log to the target when the target is mounted, unmounts it,
-removes any temporary chroot policy, and powers the machine off so it
-cannot immediately boot the installer again. Fix the cause, then start
+removes any temporary chroot policy, and powers off, so the machine
+does not boot straight back into the installer. Fix the cause, then start
 the machine again with the install medium and run the installer again.
 The log is also copied to the installed system at
 `/var/log/eagle-installer.log` when the installation finishes.
@@ -330,7 +330,7 @@ the machine off, because there is no live desktop to fall back to.
 - The theme is at `/usr/share/plymouth/themes/eagle`; verify with
   `plymouth-set-default-theme`.
 - Headless and serial-console boots fall back to text output. That is
-  expected, not a failure.
+  expected.
 
 ## Firewall and AppArmor checks
 
@@ -365,7 +365,7 @@ Log out and back in (or reboot) for the changes to apply.
 
 ## How do I verify the ISO?
 
-See [USAGE.md](USAGE.md#download-and-verify). In short: download the `iso`
+See [USAGE.md](USAGE.md#download-and-verify). Download the `iso`
 artifact (it contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256`),
 then run `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` on Linux/macOS
 or `certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256` on Windows and

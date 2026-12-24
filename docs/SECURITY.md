@@ -4,7 +4,7 @@ Eagle OS is a Debian 13 (trixie) install-only XFCE distribution aimed
 at penetration testing, forensics and everyday desktop use. Its 529-entry
 security toolkit is installed in the image. The USB medium always installs
 to a disk; it never opens a live desktop. This document describes what is
-hardened by default, what is intentionally permissive, and how to report a
+hardened by default, what is permissive, and how to report a
 vulnerability.
 
 The authoritative package list is
@@ -22,7 +22,7 @@ The authoritative package list is
   hardlinks/symlinks are protected, and setuid core dumps are disabled.
 - Abuse of the root account: root has no usable password and `/root` is
   `0700`; administration goes through `sudo`.
-- Remote login: no SSH server is installed, so nothing listens on port 22.
+- Remote login: no SSH server is installed, so port 22 stays closed.
 - Accidental privilege mistakes in `sudo`: commands run on a pseudo-terminal
   with a reset environment and a 15-minute credential cache.
 
@@ -33,8 +33,7 @@ The authoritative package list is
 - The boot medium has no disk encryption. It creates a live account only
   because live-config needs one, locks it immediately, and never starts
   LightDM, so there is no live login and no autologin. Any sudo rule for
-  that account is defence in depth and requires a password; it is never
-  NOPASSWD.
+  that account requires a password; it is never NOPASSWD.
 - The installer does not implement LUKS full-disk encryption. If an attacker
   with physical access to the powered-off disk is in your threat model,
   encrypt the disk before or after installation (for example with the Debian
@@ -44,8 +43,8 @@ The authoritative package list is
   sandbox for arbitrary binaries you run yourself.
 - Optional security daemons (alternative firewalls, IDS/IPS engines, proxies,
   Tor, access-point and smartcard services) ship installed but disabled at
-  boot. Enabling one changes the network exposure and should be a deliberate
-  choice; see [SECURITY_TOOLS.md](SECURITY_TOOLS.md#optional-security-services).
+  boot. Enabling one changes network exposure, so think first;
+  see [SECURITY_TOOLS.md](SECURITY_TOOLS.md#optional-security-services).
 
 ## Defaults at a glance
 
@@ -59,7 +58,7 @@ The authoritative package list is
 | SSH server | not installed | `ss -ltnp \| grep :22` |
 | Optional security daemons | installed but disabled at boot | `systemctl is-enabled fail2ban tor suricata` |
 | auditd | enabled when installed | `systemctl status auditd` |
-| Password quality | `libpam-pwquality` requires at least 8 characters and rejects the username; class, repeat and dictionary checks are disabled, matching Kali's usable-password policy | `sudo cat /etc/security/pwquality.conf` |
+| Password quality | `libpam-pwquality` requires at least 8 characters and rejects the username; class, repeat and dictionary checks are disabled, matching Kali | `sudo cat /etc/security/pwquality.conf` |
 
 ### Kernel and network hardening
 
@@ -80,13 +79,13 @@ Apply them manually with `sudo sysctl --system`, inspect a value with
 Unprivileged user namespaces and `ptrace` are **not** disabled: browsers use
 namespaces for their sandboxes and `gdb`/`strace` need to attach to processes.
 
-## Deliberately permissive choices for a pentesting distro
+## Permissive choices for a pentesting distro
 
 - **A live account and a password-required sudo rule on the boot medium.**
   live-config creates the account at boot and the shipped `0042` component
   locks it; LightDM is disabled on the medium by its condition drop-in. The
   sudo rule written by `0041-eagle-sudo-password` (replacing live-config's
-  NOPASSWD rule) is defence in depth only. The installer removes both from
+  NOPASSWD rule) is only a fallback. The installer removes both from
   the installed system (`sanitize_live_artifacts` in `eagle-installer`).
 - **Outgoing traffic is allowed.** Tooling needs to reach targets, package
   mirrors, VPNs and `tor`.
@@ -137,9 +136,9 @@ legacy BIOS modes.
 
 Because the kernel is unsigned and there is no enforced module-signature
 policy, you can load out-of-tree modules normally, for example a wireless
-driver or a VirtualBox/VMware guest module. The trade-off is that an attacker
-who already has root can load a module; module loading is therefore part of
-the trust boundary you accept on this distro. Listing what is loaded:
+driver or a VirtualBox/VMware guest module. A root attacker can load
+a module too. That is part of the trust model for this distro. To list
+loaded modules:
 
 ```bash
 lsmod
@@ -168,9 +167,10 @@ you change at runtime disappears on reboot; install the system to keep it.
 ## Reporting a vulnerability
 
 If you find a security problem in Eagle OS itself (a build script, an included
-default, the installer, or a shipped configuration), report it privately to
-the project maintainer or through the repository's issue tracker rather than
-opening a public issue with exploit details. Include:
+default, the installer, or a shipped configuration), report it privately
+through GitHub Security Advisories for the repository:
+https://github.com/CyberRageAnonymous/eagle-os/security/advisories/new
+Do not open a public issue with exploit details. Include:
 
 - the Eagle OS version and whether you are on the boot medium or an installed
   system,

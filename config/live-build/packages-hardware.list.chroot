@@ -3,7 +3,7 @@
 # Every name below was verified with apt-cache show in debian:trixie
 # (main contrib non-free non-free-firmware) and with a combined
 # apt-get install -s --no-install-recommends dry-run.
-# power-profiles-daemon is deliberately NOT installed: it conflicts with TLP.
+# power-profiles-daemon is not installed: it conflicts with TLP.
 
 # --- Xorg video and input drivers (as many laptops as possible) ---
 xserver-xorg-video-all

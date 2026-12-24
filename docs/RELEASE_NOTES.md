@@ -27,9 +27,8 @@ RAM (4 GB recommended).
   `DEBUG_INFO_NONE`, and disassembles the compiled early-boot objects,
   failing if any BMI/ADX instruction remains. It also verifies at build
   time that USB host controllers, USB HID, PS/2 mouse and touchpad
-  drivers, and I2C HID are built in - a kernel that cannot see a
-  keyboard, mouse, touchpad, or the boot USB stick itself must fail the
-  build rather than ship.
+  drivers, and I2C HID are built in. The build fails if the kernel would
+  have no keyboard, mouse, touchpad, or boot USB.
 - **XFCE polish.** XFCE 4 with LightDM, Arc Dark / Papirus Dark,
   PipeWire, Firefox ESR, a preconfigured 28-pixel panel with the Whisker
   menu, symbolic tray icons, Super-key shortcuts, and a Kali-style
@@ -58,10 +57,10 @@ RAM (4 GB recommended).
   delay on both BIOS and UEFI. Hold Esc during those 2 seconds to show
   the text menu. There is no live-session, safe-graphics or extra utility
   entry. On the install medium Plymouth is disabled and the local VGA
-  console is preferred, with tty1 activated explicitly and console
-  blanking off, so selecting the installer goes straight to the text
-  wizard. The installed system boots automatically with a hidden 2-second
-  text menu and keeps the branded Plymouth splash. Its fallback menu
+  console is preferred, tty1 is active and console blanking is off, so
+  the installer goes straight to the text wizard. The installed system
+  boots automatically with a hidden 2-second text menu and keeps the
+  branded Plymouth splash. Its fallback menu
   contains only Eagle OS (and its Advanced options) with no firmware-setup
   shortcut; with recovery entries disabled, hold Esc (or Shift) during the
   first 2 seconds, press `e` on the Eagle OS entry and append
@@ -75,25 +74,25 @@ RAM (4 GB recommended).
   overwriting an existing Eagle OS installation. It supports whole-disk
   erase or an existing partition as `/`, for either UEFI or BIOS boot. It
   refuses to install onto the disk holding the boot medium, requires backup
-  confirmation and (in erase mode) typing the exact device path, writes
+  confirmation and (in erase mode) typing the device path, writes
   `/etc/fstab` by UUID, installs GRUB (with a removable UEFI fallback,
   an NVRAM entry created for this install and `BootOrder` promotion when
   firmware allows), writes an
   `/etc/eagle-os/installed` marker on the target, and removes the locked
-  live account, its defence-in-depth sudo rule and any autologin. The root
+  live account, its live sudo rule and any autologin. The root
   password is locked; the user you create is the only login. Every question
   before the disk is written has a **Back** control that returns to the
-  previous question with answers kept (some security-sensitive fields are
-  deliberately not pre-filled); **Back** on the first Welcome screen exits
-  the installer, and cancelling or a failure powers the machine off,
-  because there is no live desktop to fall back to. The completion screen
+  previous question with answers kept (password fields are left blank);
+  **Back** on the first Welcome screen exits the installer, and
+  cancelling or a failure powers the machine off - there is no live
+  desktop to fall back to. The completion screen
   offers **Power off (recommended)**, **Reboot now**, and per-VM boot
   instructions.
-- **Account safety.** The boot medium creates a live account only so
-  live-config can run; it is locked immediately, LightDM is disabled on the
+- **Account safety.** The boot medium creates a live account so
+  live-config can run; it is locked at once, LightDM is disabled on the
   medium, and there is no autologin. The installed system shows the LightDM
   greeter, locks root, and gives your user password-based sudo. The
-  password policy is deliberately usable, matching Kali: at least 8
+  password policy matches Kali: at least 8
   characters, no required character classes, no dictionary check, and the
   username is rejected.
 - **Security toolkit.** A 529-entry, Debian-based penetration-testing and
@@ -104,12 +103,12 @@ RAM (4 GB recommended).
   cryptanalysis; forensics, anti-malware and incident response; reverse
   engineering, debugging and fuzzing; anonymity, tunnels, proxies and
   VPNs; hardware, embedded and smartcard security; and host hardening and
-  network defence. All are Debian trixie packages except
+  network defence. All 529 are Debian trixie packages except
   `metasploit-framework`, which comes from a strictly pinned Kali source
-  (Kali packages are pinned below Debian so only explicitly requested
-  packages are installed from Kali). PowerShell 7 is the Kali build; its
-  ICU requirement is met by Debian's `libicu76`, and no Kali repository
-  remains in the image. Optional security daemons ship installed but
+  (Kali packages are pinned below Debian, so only packages named in the
+  lists come from Kali). PowerShell 7 in the base desktop is also the
+  Kali build, from the same pinned source; its ICU requirement is met by
+  Debian's `libicu76`, and no Kali repository remains in the image. Optional security daemons ship installed but
   disabled at boot so they do not consume RAM, open ports or bypass the
   UFW baseline; start what you need on demand. 99 launchers cover common
   workflows and the rest are available from the terminal. See
@@ -121,8 +120,8 @@ RAM (4 GB recommended).
   LightDM disabled on the medium), and no passwordless sudo or
   autologin on the installed system.
 - **Low-RAM design.** Compressed zram swap (zstd, 50% of RAM), one
-  `earlyoom` out-of-memory policy (systemd-oomd is masked so it cannot
-  kill whole desktop cgroups), a small volatile journal, TLP power
+  `earlyoom` out-of-memory policy (systemd-oomd is masked because it
+  kills whole desktop cgroups), a small volatile journal, TLP power
   tuning, socket-activated CUPS, trimmed boot services, and optional
   security daemons disabled at boot keep the installer and the installed
   desktop usable on 2 GB. Bounded systemd stop timeouts prevent a single

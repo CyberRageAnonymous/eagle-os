@@ -35,7 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Install lint tools
         run: |
           sudo apt-get update -qq
@@ -51,7 +53,9 @@ jobs:
     env:
       KERNEL_VERSION: ${{ github.event.inputs.kernel_version || '6.12.121' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Free disk space
         run: |
@@ -69,7 +73,7 @@ jobs:
 
       - name: Restore cached kernel packages
         id: kernel_cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: out/kernel
           key: kernel-${{ env.KERNEL_SERIES }}-${{ env.KERNEL_VERSION }}-${{ hashFiles('config/kernel/fragment.config', 'scripts/build-kernel.sh') }}
@@ -123,7 +127,7 @@ jobs:
           echo "PASS: kernel boots on a baseline x86-64 CPU"
 
       - name: Upload kernel packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kernel-debs
           path: out/kernel/
@@ -139,7 +143,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Free disk space
         run: |
@@ -149,7 +155,7 @@ jobs:
           df -h /
 
       - name: Download kernel packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: kernel-debs
           path: out/kernel
@@ -159,7 +165,7 @@ jobs:
 
       - name: Upload ISO
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: iso
           path: |
@@ -183,7 +189,7 @@ jobs:
 
       - name: Upload smoke test logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: smoke-test-logs
           path: |

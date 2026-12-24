@@ -67,8 +67,8 @@ complete inventory.
 The image installs 99 curated tool launchers plus a **Security Shell**
 terminal launcher under **Applications > Eagle Security**. The hook
 `config/hooks/normal/0250-security-menu.hook.chroot` generates them from a
-single table; a launcher is skipped if its command is not installed, so the
-menu never contains broken entries.
+single table; a launcher is skipped if its command is not installed,
+so no broken entries reach the menu.
 
 | Menu category | Launchers | Examples |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ menu never contains broken entries.
 Most launchers open QTerminal with the tool's help text, a suggested example
 and a ready shell. Graphical tools (Zenmap, Ophcrack, KeePassXC, LinSSID,
 Wireshark, ClamTK, Guymager, Okteta and Gufw) start directly. Launcher mode
-is not a guarantee that a tool works without its hardware or configuration;
+does not mean a tool works without its hardware or configuration;
 for example OpenSCAP needs a SCAP content file and Tripwire needs a
 configuration and database initialization.
 
@@ -168,7 +168,7 @@ sudo ufw status verbose
 ## Hardening defaults
 
 The image ships conservative defaults; [SECURITY.md](SECURITY.md) documents the
-threat model and the deliberately permissive choices.
+threat model and the permissive choices.
 
 - Firewall: `ufw` is enabled at boot with incoming `DROP`, outgoing `ACCEPT`
   and forwarded `DROP`. Optional alternative firewalls are disabled at boot
@@ -221,7 +221,7 @@ sudo ufw delete allow 4444/tcp   # when finished
   this also means the installed system does not automatically gain new Kali
   packages.
 - The security and desktop lists name `metasploit-framework` and
-  `powershell` explicitly. Apt installs Metasploit from the pin-100 Kali
+  `powershell`. Apt installs Metasploit from the pin-100 Kali
   archive because an explicit request is allowed even at that priority, while
   `powershell` and `libaio1t64` have narrow pin-500 exceptions. The general
   pin keeps Kali from replacing core Debian packages. PowerShell's ICU
@@ -230,7 +230,7 @@ sudo ufw delete allow 4444/tcp   # when finished
   live-build's `config/package-lists/` directory, so the security, hardware and
   low-RAM lists are staged without editing the build script.
 
-The third-party repository is a deliberate trade-off. If you do not want
+If you do not want
 Metasploit, PowerShell or the Kali source, remove `metasploit-framework` from
 the security list, remove `powershell` from the desktop list and delete
 `config/archives/kali.*`; the rest of the toolkit is pure Debian. Rebuild and
@@ -279,7 +279,7 @@ sudo systemctl start tor
 ```
 
 Check each service's configuration before enabling it persistently; several
-ships with example configs that must be adapted to your interfaces and rules.
+ship with example configs that must be adapted to your interfaces and rules.
 
 Use these tools only on systems you own or have explicit permission to test.
 Several of them are dual-use and may be restricted by law in your

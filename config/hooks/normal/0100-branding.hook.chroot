@@ -1,8 +1,7 @@
 #!/bin/bash
 # 0100-branding.hook.chroot
 # Install Eagle OS branding inside the live-build chroot.
-# Every source is optional: the hook must never break the CI build when a
-# branding file is missing.
+# Sources are optional. A missing branding file must not break the build.
 set -e
 
 STAGING="/usr/share/eagle/branding-staging"

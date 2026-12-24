@@ -47,9 +47,9 @@ export NCURSES_NO_UTF8_ACS=1
 
 # Branded whiptail palette: charcoal background, silver text, cobalt buttons.
 # On the Linux console newt maps 256-colour names modulo the terminal's 8/16
-# colours, so use only the 16 ANSI colours there and keep the richer palette
-# for real 256-colour terminals such as QTerminal. Never inherit a palette
-# from the environment.
+# colours, so use only the 16 ANSI colours there and keep the richer
+# palette for 256-colour terminals such as QTerminal. Do not inherit a
+# palette from the environment.
 newt_colors=$(tput colors 2>/dev/null || printf '8')
 case "$newt_colors" in
     ''|*[!0-9]*) newt_colors=8 ;;
@@ -133,10 +133,8 @@ done
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"; }
 
-# Detect the hypervisor before any prompt so the installer can say plainly
-# whether it is writing to this VM or to physical hardware. The guest cannot
-# see host disks unless they were passed through, so the wording stays
-# accurate without claiming more than the kernel can know.
+# Detect the hypervisor before the first prompt. A guest cannot see host
+# disks unless they were passed through.
 detect_environment() {
     local virt product vendor
     # --vm excludes containers; virtualization detection is a heuristic based
@@ -232,8 +230,8 @@ detect_boot_medium() {
 
 # The installer labels every root filesystem "eagle-root" and writes
 # /etc/eagle-os/installed only after boot loader installation succeeds. A
-# read-only mount lets a later boot from the ISO confirm a real installation
-# instead of trusting a label left behind by a failed attempt.
+# read-only mount lets a later boot from the ISO confirm an installation
+# instead of trusting a label left by a failed attempt.
 find_existing_install() {
     local name label parent disk size model medium fstype opts tmp found
     medium=$(medium_disk "$MEDIUM_SOURCE" || true)
@@ -312,8 +310,8 @@ msg() { whiptail --title "$1" --ok-button "Continue" --msgbox "$2" 22 78 || true
 # A UI redraw must never abort a destructive operation (set -e is active).
 info() { whiptail --title "$1" --infobox "$2" 10 70 || true; }
 
-# Reversible-phase prompts. Every prompt before the disk is written shows an
-# explicit Back control: the Cancel button on menus and input boxes, the No
+# Reversible-phase prompts. Every prompt before the disk is written shows a
+# Back control: the Cancel button on menus and input boxes, the No
 # button on Yes/No boxes. whiptail returns 1 for Cancel/No and 255 for Escape;
 # callers treat both as "go back". Once partitioning starts, no prompt in this
 # wizard runs again.
@@ -365,9 +363,9 @@ off; start it again to retry." 16 74 || true
     exit 1
 }
 
-# Cancelling before anything has been written is not a failure. Power off
-# instead of rebooting so the machine cannot immediately boot the same
-# installer medium again and look like a loop.
+# Cancelling before anything is written is not a failure. Power off
+# instead of rebooting, so the machine does not boot straight back into
+# the installer.
 cancel_install() {
     set +e
     log "cancelled by the user at: $*"
@@ -509,7 +507,8 @@ devices_menu() {
             /dev/mmcblk*boot*|/dev/mmcblk*rpmb) continue ;;
         esac
         # Ignore devices too small to hold the system (for example the legacy
-        # floppy driver's 4 KiB /dev/fd0) so the menu only lists real targets.
+        # floppy driver's 4 KiB /dev/fd0) so the menu only lists installable
+        # targets.
         size=$(lsblk -dbnro SIZE "$name" 2>/dev/null | head -n 1 || true)
         if ! [[ "$size" =~ ^[0-9]+$ ]] || [ "$size" -lt 1073741824 ]; then
             continue
@@ -1654,8 +1653,8 @@ to the VM are not visible to the installer."
         env_text="This installer is running on physical hardware. It writes to
 the disk you select, and all data on that disk will be destroyed."
     fi
-    # Nothing precedes the first step, so its Back control (No/Escape) exits
-    # the installer instead of returning to an earlier step.
+    # The first step has no previous step, so its Back control (No/Escape)
+    # exits the installer.
     if ! ui_yesno "Eagle OS installer" "Welcome to the Eagle OS installer.
 
 Detected environment: $ENV_LABEL

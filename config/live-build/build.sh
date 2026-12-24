@@ -41,8 +41,8 @@ rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT"
 cp -a "$ROOT/config" "$WORK/config"
 
-# The kernel is shipped as local packages, not pulled from the archive.
-# The debug package is ~1 GB and must never be treated as the kernel image.
+# The kernel ships as local packages, not from the archive. The debug
+# package (~1 GB) is not the kernel image.
 shopt -s nullglob
 kernel_debs=()
 for deb in "$KERNEL_DEBS"/linux-image-*.deb; do
@@ -66,9 +66,7 @@ esac
 KERNEL_PACKAGE="linux-image-${KREL%-"$KERNEL_FLAVOUR"}"
 log "Kernel package: ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} (${KERNEL_DEB})"
 
-# Stage only the image package. The debug, headers and linux-libc-dev packages
-# are build output; the -dbg package alone is about 1 GB and must never end up
-# in the image.
+# Stage only the image package; debug, headers and linux-libc-dev stay out.
 mkdir -p "$WORK/config/packages.chroot"
 staged=0
 for deb in "$KERNEL_DEBS/${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}"_*.deb; do
@@ -198,8 +196,8 @@ ARGS=(
     # installed-system default work on BIOS and UEFI.
     --bootloaders "grub-pc,grub-efi"
     # The preferred console (the last console= option) must be the local VGA
-    # console, not the serial port. The installer still writes its smoke-test
-    # marker explicitly to /dev/ttyS0, and kernel messages reach both.
+    # console, not the serial port. The installer writes its smoke-test
+    # marker to /dev/ttyS0, and kernel messages reach both.
     # Plymouth stays off on the install-only medium: a graphical splash that
     # exits while the text installer starts can leave the VM display black.
     # The installed system keeps its branded Plymouth splash. consoleblank=0
@@ -473,8 +471,8 @@ else
 fi
 
 # xfdesktop 4.20 migrates its wallpaper settings before the window manager
-# publishes workspaces and loses the defaults; the session wrapper seeds the
-# real keys first. Fail if that wiring is ever dropped.
+# publishes workspaces and loses the defaults; the session wrapper seeds
+# the keys first. The checks below cover this wiring.
 SESSION_XML="$WORK/config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml"
 DESKTOP_XML="$WORK/config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 if [ -x "$WORK/config/includes.chroot/usr/local/bin/eagle-xfdesktop" ] &&

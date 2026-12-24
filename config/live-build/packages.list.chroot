@@ -129,8 +129,8 @@ fonts-liberation2
 fonts-noto-color-emoji
 fonts-noto-core
 # Provides the U+327F glyph used by Kali's two-line prompt; Kali gets it
-# through kali-defaults-desktop, Eagle OS installs it explicitly because
-# apt recommends are disabled.
+# through kali-defaults-desktop; Eagle OS installs it directly because
+# apt recommends are off.
 fonts-droid-fallback
 papirus-icon-theme
 arc-theme

@@ -12,7 +12,7 @@ Pin: release o=Kali
 Pin-Priority: 500
 
 # PowerShell 7 is not packaged in Debian. Raise only this package so the
-# explicitly requested Kali build can be installed. Its .NET runtime accepts
+# requested Kali build can be installed. Its .NET runtime accepts
 # any ICU from 60 to 106; trixie's libicu76 satisfies that dependency, so the
 # Kali libicu78 alternative is pinned out below instead of shipping a second
 # ICU runtime.
@@ -20,7 +20,7 @@ Package: powershell
 Pin: release o=Kali
 Pin-Priority: 500
 
-# Never pull Kali's ICU: apt would otherwise pick the first installable
+# Do not pull Kali's ICU: apt would pick the first installable
 # alternative (libicu78) instead of Debian's libicu76.
 Package: libicu78
 Pin: release o=Kali

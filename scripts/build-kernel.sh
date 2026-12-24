@@ -72,7 +72,7 @@ cd "$SRC"
 # without inheriting KCFLAGS, so the compressed boot stub and the EFI stub used
 # BMI1/BMI2 and crashed on baseline x86-64 CPUs (and on QEMU's qemu64).
 # Force the portable ISA for the main kernel (KCFLAGS), the decompressor, and
-# the UEFI EFI stub (whose x86 Makefile deliberately ignores KCFLAGS).
+# the UEFI EFI stub (whose x86 Makefile ignores KCFLAGS).
 if ! grep -q -- '-march=x86-64' arch/x86/boot/compressed/Makefile; then
     sed -i '/^KBUILD_CFLAGS := -m/a KBUILD_CFLAGS += -march=x86-64 -mtune=generic' \
         arch/x86/boot/compressed/Makefile
@@ -180,13 +180,12 @@ fi
 log "Resolving configuration (olddefconfig)"
 make -s ARCH=x86_64 olddefconfig
 
-# Hard safety net: settings that make a from-scratch Debian-config build fail
+# Extra checks: settings that make a from-scratch Debian-config build fail
 # or bloat the image even if the fragment was skipped.
 #
 # DEBUG_INFO is a hidden symbol in 6.12: it is selected by the "Debug
 # information" choice, so disabling it alone leaves the choice (and the ~1 GB
-# -dbg package) enabled.  Select DEBUG_INFO_NONE explicitly and clear every
-# DWARF option.
+# -dbg package) enabled. Select DEBUG_INFO_NONE and clear every DWARF option.
 scripts/config --file .config \
     --enable MODULE_SIG \
     --disable MODULE_SIG_FORCE \
@@ -208,10 +207,9 @@ if grep -q '^CONFIG_DEBUG_INFO=y' .config; then
     die "debug info is still enabled after the safety net"
 fi
 
-# Hard safety net for input/USB.  A kernel that cannot see a USB mouse, a
-# PS/2 touchpad or a USB stick is not shippable.  USB_SUPPORT in particular
-# is a hidden gate: if it is missing, every CONFIG_USB_* line below it is
-# silently discarded by olddefconfig.
+# Input/USB checks. A kernel with no USB mouse, PS/2 touchpad or USB
+# stick cannot ship. USB_SUPPORT is a hidden gate: if it is missing,
+# olddefconfig drops every CONFIG_USB_* line.
 input_required=(
     USB_SUPPORT USB USB_XHCI_HCD USB_EHCI_HCD USB_OHCI_HCD USB_UHCI_HCD
     USB_STORAGE USB_HID HID HID_GENERIC INPUT_EVDEV INPUT_MOUSE MOUSE_PS2
@@ -279,9 +277,9 @@ log "Building kernel with $JOBS parallel jobs"
 make -j"$JOBS" ARCH=x86_64 bindeb-pkg KDEB_PKGVERSION="$PKGVER"
 
 # A compiler can still be configured with an x86-64-v3 default (Ubuntu 25.10's
-# GCC 15 was), and both early-boot makefiles drop KBUILD_CFLAGS/KCFLAGS.  Fail
-# loudly rather than shipping a UEFI image that faults before the kernel banner
-# on baseline x86-64 CPUs.  Only the decompressor and EFI stub are checked here.
+# GCC 15 was), and both early-boot makefiles drop KBUILD_CFLAGS/KCFLAGS.
+# Fail the build if the decompressor or EFI stub contains one: it faults
+# before the kernel banner on baseline x86-64 CPUs. Only those two are checked.
 #
 # zstd ships runtime-dispatched *_bmi2 functions built with
 # __attribute__((target("bmi2"))) and selected through ZSTD_cpuSupportsBmi2(),
@@ -313,8 +311,7 @@ for deb in "$WORK"/*.deb; do
     [ -e "$deb" ] || continue
     case "$deb" in
         *-dbg*)
-            # Never ship or upload the debug package; it is ~1 GB and has no
-            # bootable kernel image.
+            # Skip the debug package (~1 GB, no bootable image).
             log "skipping debug package: $(basename "$deb")"
             continue
             ;;

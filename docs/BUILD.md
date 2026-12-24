@@ -41,7 +41,7 @@ ISO build directly on a trixie host with `make iso` does require root because
 
 The GitHub Actions workflow pins `KERNEL_VERSION=6.12.121` for reproducible
 release images. Override it with the workflow's `kernel_version` input when
-you intentionally want a newer 6.12.y.
+you want a newer 6.12.y.
 
 The base configuration comes from the newest `linux-config-6.12_*_amd64.deb`
 in the Debian pool when available; the generic `config.amd64_none_amd64` file
@@ -49,29 +49,29 @@ is preferred, and the cloud, real-time and debug variants are skipped (the
 cloud config has no USB or input stack). Otherwise the script falls back to
 `x86_64 defconfig`, which reduces hardware coverage. On top of that,
 `config/kernel/fragment.config` is applied line by line with `scripts/config`,
-followed by `make olddefconfig` and a hard safety net (module signature
+followed by `make olddefconfig` and safety checks (module signature
 enforcement off, no trusted keys, debug info off, `WERROR` off). The final
 config is saved as `out/kernel/config-<VERSION>-eagle` and a manifest as
 `out/kernel/kernel-build-info.txt`.
 
 The script also forces `-march=x86-64 -mtune=generic` for the main kernel,
-the compressed boot stub and the UEFI EFI stub. This keeps the image bootable
-on baseline x86-64 CPUs even when the build host's GCC defaults to x86-64-v3
-(as Ubuntu 25.10's GCC 15 does); without it the decompressor or EFI stub can
-use BMI1/BMI2 and fault on older laptops, before the kernel banner appears.
-The baseline ISA is enforced, not merely requested: the script patches both
-early-boot Makefiles (the x86 EFI-stub Makefile deliberately discards
+the compressed boot stub and the UEFI EFI stub. Without this, a host
+GCC defaulting to x86-64-v3 (as Ubuntu 25.10's GCC 15 does) can put
+BMI1/BMI2 in the decompressor or EFI stub, which faults on baseline
+x86-64 laptops before the kernel banner appears.
+The baseline ISA is enforced: the script patches both early-boot
+Makefiles (the x86 EFI-stub Makefile discards
 `KBUILD_CFLAGS`, so it needs its own `cflags-y` line), exports the flags for
 the main build, and fails if either patch did not take. After the packages
 are built it disassembles the compiled decompressor and EFI-stub objects and
 fails if any BMI/ADX instruction is present; runtime-dispatched main-kernel
 functions such as zstd's `*_bmi2` are not part of that check.
 
-After `olddefconfig` the script applies a hard safety net and runs
+After `olddefconfig` the script applies extra checks and runs
 `olddefconfig` again: module signature enforcement is disabled (the lockdown
 LSM selects `MODULE_SIG`, so signature support itself stays built in),
 trusted/revocation keys are cleared, and `DEBUG_INFO_NONE` is selected
-explicitly (in 6.12 `DEBUG_INFO` is a hidden choice symbol, so disabling it
+(in 6.12 `DEBUG_INFO` is a hidden choice symbol, so disabling it
 alone is not enough) with every DWARF/BTF option cleared. The script then fails the
 build if `CONFIG_DEBUG_INFO=y` is still set. A second safety net verifies
 that the USB and input drivers a desktop cannot boot without are built
@@ -133,7 +133,7 @@ The script checks for `out/kernel/linux-image-*.deb`, starts a privileged
 live-build toolchain, runs `config/live-build/build.sh`, and fixes file
 ownership back on the host. `build.sh` copies all `packages*.list.chroot` files,
 stages the branding and the custom kernel image package, then runs
-`lb config` and `lb build`. The result is:
+`lb config` and `lb build`. This produces:
 
 ```
 out/eagle-os-1.0-amd64.hybrid.iso
@@ -300,8 +300,7 @@ Keep all identity text as "Eagle OS" with the tagline "Built to fly.".
 the old two-version tagline anywhere in the repository, including the
 HTML-encoded ampersand form inside SVG comments and titles. In an SVG (for
 example the boot splash under `config/branding/syslinux/`), update the
-rendered text nodes too: passing lint does not guarantee the rendered boot
-splash no longer shows the old numerals.
+rendered text nodes too; lint cannot check what the splash renders.
 
 ### Boot menus
 
@@ -327,7 +326,7 @@ shared GRUB platform setup is `config/bootloaders/grub-pc/config.cfg`,
 which is text-only (`terminal_output console`) with no graphical terminal,
 font loading, video driver probing or PC-speaker beep.
 `config/hooks/normal/0800-menu.hook.binary` rewrites the generated GRUB
-menu with exactly the two entries above and branch-specific timeouts: a
+menu with the two entries above and branch-specific timeouts: a
 marker search for `/etc/eagle-os/installed` sets `default=eagle-installed`,
 `timeout=2` and `timeout_style=hidden` when found, otherwise `default=0`,
 `timeout=10` and `timeout_style=menu`. The hook loads `part_gpt`,
@@ -360,14 +359,14 @@ If you rename a boot entry, update the hook, and update
 `configfile ($eagle_inst_dev)/boot/grub/grub.cfg`, `set default=eagle-installed`,
 `set timeout=10`, `set timeout=2`, `set timeout_style=hidden`,
 `terminal_output console`, no `Try Eagle OS` and no submenu) and fails if
-`/etc/eagle-os/installed` leaks into the squashfs image, since that would
-make the ISO match itself. It also checks the installed `/etc/default/grub`
+`/etc/eagle-os/installed` leaks into the squashfs image: the ISO would
+then find its own marker. It also checks the installed `/etc/default/grub`
 has the hidden text auto-boot settings. `scripts/test-boot-menu.sh` covers
 the hook, branch-specific timeouts, text-only platform setup, harmless
 font staging and BIOS module loading.
 
-Then rebuild the ISO. The hooks treat every branding source as optional, so a
-missing file degrades gracefully instead of failing the build.
+Then rebuild the ISO. Branding sources are optional in the hooks, so a
+missing file does not fail the build.
 
 ## Troubleshooting build failures
 

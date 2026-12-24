@@ -34,7 +34,7 @@ medium always starts the text installer and never opens a live desktop.
    platform setup lives in `config/bootloaders/grub-pc/config.cfg` as a
    text-only console setup (`terminal_output console`; no graphical
    terminal, splash image, font, video probing or PC-speaker beep). The
-   menu has exactly two entries. **Install Eagle OS** is the default on a
+   menu has two entries. **Install Eagle OS** is the default on a
    fresh boot, boots with `eagle.installer=1`, and the menu is visible for
    10 seconds. **Boot installed Eagle OS** (`id=eagle-installed`) searches
    for `/etc/eagle-os/installed`, sets the installed disk's `prefix`, and
@@ -62,11 +62,10 @@ medium always starts the text installer and never opens a live desktop.
    `setsid --wait --ctty` so tty1 is both its standard stream and its
    controlling terminal (`/dev/tty`), and uses `TTYPath=/dev/tty1`. The
    kernel command line puts `console=ttyS0,115200n8` first and
-   `console=tty0` last, so the local VGA console is the preferred console
-   and whiptail cannot draw on the serial console or an inactive VT. It
-   also sets `consoleblank=0` so a question left on screen is not blanked,
-   and `plymouth.enable=0` so no graphical splash/console handoff can
-   leave the VM display black when the text installer starts. The
+   `console=tty0` last, so the local VGA console wins and whiptail does
+   not draw on serial or an inactive VT. `consoleblank=0` keeps a question
+   on screen; `plymouth.enable=0` stops a splash handoff leaving the VM
+   display black when the installer starts. The
    installer still writes `EAGLE-INSTALLER-READY` to `/dev/ttyS0` for the
    smoke tests. A LightDM
    drop-in (`ConditionKernelCommandLine=!boot=live` and
@@ -166,7 +165,7 @@ target filter and the ISO job depends on it.
 
 ## Kernel build and packaging
 
-`scripts/build-kernel.sh` is intentionally self-contained. Its steps:
+`scripts/build-kernel.sh` is self-contained. Its steps:
 
 1. Resolve variables: `KERNEL_SERIES` (default `6.12`), `KERNEL_VERSION`
    (default: latest of the series), `JOBS` (default `nproc`), `OUT`
@@ -182,7 +181,7 @@ target filter and the ISO job depends on it.
    `x86_64 defconfig` with reduced hardware coverage.
 5. Apply `config/kernel/fragment.config` line by line with `scripts/config`.
    Values `y`, `n`, `m`, quoted strings and numeric values are supported.
-6. Run `make olddefconfig`, then apply a hard safety net (disable module
+6. Run `make olddefconfig`, then apply safety checks (disable module
    signature enforcement - signature support itself is selected by the
    lockdown LSM - plus trusted/revocation keys, debug info, GDB scripts, GCC
    plugins and `WERROR`) and run `olddefconfig` again.
@@ -286,7 +285,7 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   `GRUB_DISABLE_OS_PROBER=true`, `GRUB_DISABLE_RECOVERY=true` and
   `GRUB_TERMINAL=console`, with no `GRUB_THEME`, so the installed system
   auto-boots with a hidden 2-second text menu while retaining the Plymouth
-  splash (`update-grub` is deliberately not run here). It also runs
+  splash (`update-grub` is not run here). It also runs
   `chmod -x` on `/etc/grub.d/30_uefi-firmware`, so the installed fallback
   menu contains only Eagle OS (and its Advanced options) with no firmware
   setup shortcut; recovery entries are disabled as well. A rescue shell is
@@ -301,7 +300,7 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   exist, and a kernel installed in the same apt run can otherwise end up with
   no `/boot/initrd.img-*`.
 - `0200-desktop.hook.chroot`: configures LightDM (GTK greeter, XFCE session,
-  themed greeter) and deliberately writes no autologin drop-in (it removes any
+  themed greeter) and writes no autologin drop-in (it removes any
   stale `*autologin*` file), places the Firefox and terminal launchers on the
   installed user's desktop (there is no installer launcher), sets default
   applications, enables NetworkManager, Bluetooth and CUPS socket activation,
@@ -309,7 +308,7 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   `/etc/live/config.conf.d/eagle.conf`; the shipped
   `0041-eagle-sudo-password` component replaces live-config's NOPASSWD rule
   with a password-required one, and `0042-eagle-lock-live-user` locks the
-  account, so that sudo rule is only defence in depth. The XFCE and LightDM
+  account, so the sudo rule is only a fallback. The XFCE and LightDM
   packages stay installed so the installer can copy a complete desktop to the
   target.
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
@@ -370,8 +369,8 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   still staged next to `config.cfg`, but the text-only setup does not
   load it.
 
-Branding source files are treated as optional by the hooks, so a missing asset
-degrades gracefully instead of failing a build.
+Branding sources are optional in the hooks. A missing asset does not
+fail the build.
 
 ### Branding and theme layout
 
@@ -406,7 +405,7 @@ needed. The script's main flow:
    zone, hostname and optional domain, and the first user account
    (username, full name, password). The password must be 8-128 characters,
    must not be blank and must not contain or equal the username; class and
-   dictionary checks are intentionally not applied, matching Kali.
+   dictionary checks are not applied, matching Kali.
 3. Confirm that the data has been backed up.
 4. Pick a disk from `lsblk` (loop, zram, optical and RAM devices are hidden)
    and refuse the disk that holds the running boot medium. The menu shows
@@ -469,10 +468,9 @@ confirmation. A successful poweroff/reboot also discards the target cleanly;
 if a requested reboot fails, the installer falls back to powering off.
 
 The user password is hashed with `openssl passwd -6` and written with
-`chpasswd -e` inside the chroot, so the target's PAM policy cannot reject a
-password the installer already accepted.
+`chpasswd -e` inside the chroot, bypassing the target's PAM policy.
 
-The sanitization step is important for the installed system: it removes
+Sanitization removes
 `/etc/sudoers.d/live`, `/etc/sudoers.d/eagle-live`, `/var/lib/live` and the
 live `machine-id`, and comments out any LightDM autologin lines. An installed
 user therefore gets normal password-based sudo through the `sudo` group, not
@@ -503,7 +501,7 @@ are implemented in this repository:
 - Optional security daemons from the expanded toolkit (IDS/IPS engines,
   alternative firewalls, proxies, `tor`, wireless AP services, smartcard
   daemons and ClamAV's signature-update timer) are installed but disabled at
-  boot for the same reason; start them explicitly with `systemctl start`.
+  boot for the same reason; start them with `systemctl start`.
 - XFCE compositing is disabled by default in `xfwm4.xml`, the panel is a
   single 28 px bar, and session restore is off.
 - Only the kernel image package is staged; debug symbols and headers are kept
@@ -529,8 +527,8 @@ the boot medium are discarded on reboot.
   sensors, disk health and removable media.
 - `exfatprogs`, `f2fs-tools` and `xfsprogs` add filesystems that the base
   image does not include.
-- TLP is the power daemon; `power-profiles-daemon` is deliberately not
-  installed because the two conflict. Charge thresholds stay commented out
+- TLP is the power daemon; `power-profiles-daemon` is not installed:
+  the two conflict. Charge thresholds stay commented out
   until the user confirms support with `tlp-stat -b`.
 
 ## Security toolset strategy

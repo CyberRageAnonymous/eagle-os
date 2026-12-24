@@ -59,8 +59,8 @@ Boot enabled will reject it. This is expected behaviour for this
 release, not a defect in your download. Disable Secure Boot in the UEFI
 firmware settings before booting the USB stick (or use Setup Mode/CSM
 as appropriate for your firmware), and keep Secure Boot disabled on the
-installed system. There is no signed kernel or signed boot chain in
-this release, and release signing is not yet implemented.
+installed system. There is no Eagle OS release signature and no signed
+kernel in this release.
 
 ## Download and verify
 
@@ -105,7 +105,7 @@ certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256
 ```
 
 Compare the printed hash with the value in
-`eagle-os-1.0-amd64.hybrid.iso.sha256`. They must match exactly. If they
+`eagle-os-1.0-amd64.hybrid.iso.sha256`. They must match. If they
 do not, do not write the image; download the artifact again.
 
 ## Create the USB stick
@@ -228,7 +228,7 @@ to edit the entry, add `nomodeset` to the `linux` line, and boot with
 Ctrl-X or F10.
 See the troubleshooting section below.
 
-If nothing boots, work through the steps in
+If it does not boot, work through the steps in
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md): checksum, write mode, boot
 order, and Secure Boot are the usual causes.
 
@@ -243,8 +243,8 @@ the ISO to the VM's optical drive.
 The installer detects the virtual machine from firmware and CPU
 virtualization data and displays it on the welcome, target-disk,
 confirmation, and summary screens. A VM is only offered the disks
-attached to it, so the host's disks do not appear unless you explicitly
-attached or passed them through to the VM. A physical disk passed
+attached to it, so the host's disks do not appear unless you attached
+or passed them through to the VM. A physical disk passed
 through to the VM appears as a normal target disk and is erased if you
 select it.
 
@@ -276,7 +276,7 @@ recommended sequence is:
 If you choose **Reboot now** without detaching the ISO, the machine
 starts the installed system automatically after the 2-second hidden
 delay once the installation marker is found. Detaching the ISO first
-remains the fastest and most direct path.
+avoids the ISO boot menu.
 
 ## Install Eagle OS to disk
 
@@ -288,7 +288,7 @@ remains the fastest and most direct path.
 The installer is the only purpose of the boot medium: the filesystem on
 the stick exists only internally to run this text (whiptail) installer,
 the live account on the medium is locked, and LightDM is disabled
-there, so there is no desktop to install from and nothing to log into.
+there, so there is no desktop and no login.
 Boot the stick, press Enter at the first boot screen (or wait out the
 10-second menu), and the installer starts. It refuses to install onto the
 disk that holds the running boot medium. Read each prompt carefully.
@@ -296,8 +296,8 @@ disk that holds the running boot medium. Read each prompt carefully.
 Before the disk is written, every question has a visible **Back** control
 (Cancel or No on ordinary prompts, Back on Yes/No confirmations, or Escape):
 it returns to the previous question and keeps the answers you already
-entered. On the first screen (**Welcome**) the button is **Exit installer**,
-because there is nothing before it. Once you accept the final confirmation,
+entered. On the first screen (**Welcome**) the button is **Exit installer**;
+there is no previous step. Once you accept the final confirmation,
 partitioning starts and there is no Back path any more.
 
 1. **Welcome.** The installer shows the detected environment (virtual
@@ -409,7 +409,7 @@ partitioning starts and there is no Back path any more.
     starts it automatically after a 2-second hidden delay, even with
     the boot medium still attached.
 
-Two exits are worth knowing about before you start:
+Two exits to know about:
 
 - **Going back** with Back (or Escape) returns to the previous question
   with your answers kept; Back on the first screen exits the installer.
@@ -516,8 +516,9 @@ image. An SSH server is not installed, so no remote-login service is
 listening by default. See [SECURITY_TOOLS.md](SECURITY_TOOLS.md) for the
 toolkit and repository policy.
 
-Note that the installed system keeps the custom `-eagle` kernel from the
-image; Debian kernel packages from the archive are a separate product.
+The custom `-eagle` kernel is not in any apt repository, so apt never
+replaces it. Debian kernel packages from the archive are a separate
+product.
 Because the kernel is unsigned, keep Secure Boot disabled when installing
 third-party drivers or kernel modules. Optional security daemons are
 installed but disabled at boot; enable only the ones you need on demand

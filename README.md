@@ -12,12 +12,11 @@ The ISO does not boot a live desktop. Its first boot screen is a plain
 text GRUB menu, visible for 10 seconds on a fresh boot, with **Install
 Eagle OS** as the default entry; if you do nothing, the installer starts
 automatically. There are no live-session entries and no "Try Eagle OS"
-entry. The system on the boot medium exists only internally to run the
-text (whiptail) installer: the live account is locked and LightDM is
-disabled on the boot medium. When an Eagle OS installation already
-exists, the GRUB boot menu on both BIOS and UEFI defaults to **Boot
-installed Eagle OS** and starts it automatically after a 2-second hidden
-delay; holding Esc during those 2 seconds shows the text menu so you can
+entry. The boot medium only runs the text (whiptail) installer: the live
+account is locked and LightDM is disabled there. When an Eagle OS
+installation already exists, the GRUB boot menu on both BIOS and UEFI
+defaults to **Boot installed Eagle OS** and starts it automatically
+after a 2-second hidden delay; holding Esc during those 2 seconds shows the text menu so you can
 choose **Install Eagle OS** to reinstall. The installer also warns before
 touching an existing install.
 
@@ -38,9 +37,9 @@ theme. See `config/branding/` in the repository for the artwork sources.
 
 ## Download
 
-The hybrid BIOS/UEFI ISO is well over 2 GiB, which exceeds GitHub's
-2 GiB release-asset limit. It is therefore **not** a GitHub Release
-asset, and there is no release page for it. Every successful build
+The hybrid BIOS/UEFI ISO is well over 2 GiB, past GitHub's 2 GiB
+release-asset limit, so it is **not** published as a GitHub Release
+asset and there is no release page for it. Every successful build
 publishes the image as a GitHub Actions artifact from the "Build Eagle
 OS" workflow:
 
@@ -108,10 +107,11 @@ or more recommended) for the expanded toolkit and desktop.
 
 Cancelling from the first Welcome screen, or choosing **No** at the
 existing-installation warning, shows "Installation cancelled" and powers
-the machine off; there is no fallback to a desktop. A failed installation shows the log at
+the machine off; there is no desktop to fall back to. A failed
+installation shows the log at
 `/var/log/eagle-installer.log` (also copied to the target when it is
-mounted), unmounts the target, and powers the machine off so it cannot
-immediately boot the installer again. Start it again to retry.
+mounted), unmounts the target, and powers off, so the machine does not
+boot straight back into the installer. Start it again to retry.
 
 Full instructions: [Usage guide](docs/USAGE.md),
 [Troubleshooting](docs/TROUBLESHOOTING.md).
@@ -134,8 +134,8 @@ becomes the default and the menu is hidden: a reboot with the ISO still
 attached starts the installed system automatically after a 2-second
 hidden delay. Holding Esc during those 2 seconds shows the text menu so
 you can choose **Install Eagle OS** to reinstall. **Install Eagle OS**
-remains selectable, and the installer still refuses to silently
-reinstall over an existing installation.
+remains selectable; if an existing installation is found, the installer
+warns and asks before reinstalling.
 
 | Firmware | Entry |
 | --- | --- |
@@ -190,8 +190,8 @@ The order is:
 
 Passwords must be at least 8 characters and at most 128 characters,
 with no forced character classes; the password must not contain or
-equal the username. The password is set on the target system directly,
-so the target system's PAM complexity settings cannot reject it.
+equal the username. It is written directly to the target, bypassing
+the target's PAM complexity settings.
 
 The installer applies your language/locale, keyboard layout, time zone,
 and hostname/domain choices to the installed system, creates your user
@@ -251,8 +251,8 @@ machine-id, and live-boot configs).
 
 ## Build from source
 
-See the [Build guide](docs/BUILD.md). In short: build the kernel, then
-the ISO, then smoke-test it in QEMU:
+See the [Build guide](docs/BUILD.md). Build the kernel, then the ISO,
+then smoke-test it in QEMU:
 
 ```bash
 bash scripts/lint.sh

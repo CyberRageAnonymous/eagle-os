@@ -1,8 +1,7 @@
 #!/bin/bash
 # 0600-hardening.hook.chroot
 # Conservative security hardening for Eagle OS (Debian 13 trixie).
-# Every step is best effort: a missing optional package or unit must never
-# fail the ISO build. The hook always exits 0.
+# Best effort: missing packages/units are skipped. The hook exits 0.
 #
 # Config files ship in config/includes.chroot/etc/; this hook fixes
 # permissions, validates sudoers, enables units and fills in fallbacks.

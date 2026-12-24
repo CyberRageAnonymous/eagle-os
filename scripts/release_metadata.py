@@ -21,7 +21,17 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z .()-]{0,39}$")
 CODENAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 -]{0,39}$")
 RUN_ID_RE = re.compile(r"^[0-9]{1,20}$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 ISO_LIMIT = 200 * 1024**3
+MAX_CHECKSUM_OUTPUT = 1 * 1024 * 1024
+ARTIFACT_HOSTS = (
+    "github.com",
+    "objects.githubusercontent.com",
+)
+ARTIFACT_HOST_SUFFIXES = (
+    ".githubusercontent.com",
+    ".blob.core.windows.net",
+)
 
 
 class ReleaseError(Exception):
@@ -36,6 +46,33 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def fail(message: str) -> None:
     print(f"error: {message}", file=sys.stderr)
     raise SystemExit(2)
+
+
+def has_forbidden_url_chars(text: str) -> bool:
+    return any(char.isspace() or char == "\\" or ord(char) < 0x20 or ord(char) == 0x7F for char in text)
+
+
+def is_artifact_host(hostname: str) -> bool:
+    host = hostname.lower().rstrip(".")
+    return host in ARTIFACT_HOSTS or any(host.endswith(suffix) for suffix in ARTIFACT_HOST_SUFFIXES)
+
+
+def validate_artifact_location(location: str) -> str:
+    text = location.strip()
+    if len(text) > 2048 or has_forbidden_url_chars(text):
+        raise ReleaseError("artifact redirect contains forbidden characters or is too long")
+    parsed = urllib.parse.urlsplit(text)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ReleaseError("artifact redirect must be an https URL")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ReleaseError("artifact redirect has an invalid port") from exc
+    if parsed.username or parsed.password or port is not None:
+        raise ReleaseError("artifact redirect must not contain credentials or a custom port")
+    if not is_artifact_host(parsed.hostname):
+        raise ReleaseError(f"artifact redirect host is not allowlisted: {parsed.hostname!r}")
+    return text
 
 
 def api_json(url: str, token: str) -> dict:
@@ -79,7 +116,7 @@ def artifact_zip_url(repo: str, artifact_id: int, token: str) -> str:
     except urllib.error.HTTPError as exc:
         location = exc.headers.get("Location")
         if exc.code in (301, 302, 303, 307, 308) and location:
-            return location
+            return validate_artifact_location(location)
         body = exc.read(300).decode("utf-8", "replace")
         raise ReleaseError(f"artifact download returned {exc.code}: {body}") from exc
     except urllib.error.URLError as exc:
@@ -106,7 +143,14 @@ def validate_download_url(value: str, repo: str) -> str:
     text = value.strip()
     if len(text) > 500 or any(char.isspace() for char in text):
         raise ReleaseError("download URL contains whitespace or is too long")
-    if text.startswith("/") and not text.startswith("//"):
+    if has_forbidden_url_chars(text):
+        raise ReleaseError("download URL contains backslashes or control characters")
+    if text.startswith("/"):
+        if text.startswith("//"):
+            raise ReleaseError("download URL must not be a protocol-relative URL")
+        parts = urllib.parse.urlsplit(text)
+        if parts.scheme or parts.netloc:
+            raise ReleaseError("download URL is not a valid root-relative path")
         return text
     parsed = urllib.parse.urlsplit(text)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -163,6 +207,13 @@ class ZipTail:
         return self._fetch(start, end)
 
 
+def _unpack(fmt: str, data: bytes, offset: int) -> tuple:
+    try:
+        return struct.unpack_from(fmt, data, offset)
+    except struct.error as exc:
+        raise ReleaseError("truncated artifact zip structure") from exc
+
+
 def read_archive_entries(archive: ZipTail) -> list[dict]:
     tail = archive.tail
     eocd = tail.rfind(b"PK\x05\x06")
@@ -177,7 +228,7 @@ def read_archive_entries(archive: ZipTail) -> list[dict]:
         cd_size,
         cd_offset,
         comment_len,
-    ) = struct.unpack_from("<IHHHHIIH", tail, eocd)
+    ) = _unpack("<IHHHHIIH", tail, eocd)
     if eocd + 22 + comment_len != len(tail):
         raise ReleaseError("unexpected artifact zip comment layout")
     if disk != 0 or cd_disk != 0 or entries_disk != entries_total:
@@ -191,7 +242,7 @@ def read_archive_entries(archive: ZipTail) -> list[dict]:
     for _ in range(entries_total):
         if central[pos : pos + 4] != b"PK\x01\x02":
             raise ReleaseError("invalid artifact central directory entry")
-        fields = struct.unpack_from("<IHHHHHHIIIHHHHHII", central, pos)
+        fields = _unpack("<IHHHHHHIIIHHHHHII", central, pos)
         method = fields[4]
         comp_size = fields[8]
         uncomp_size = fields[9]
@@ -219,14 +270,23 @@ def read_entry_data(archive: ZipTail, entry: dict) -> bytes:
     header = archive.read(entry["local_offset"], entry["local_offset"] + 29)
     if header[:4] != b"PK\x03\x04":
         raise ReleaseError("invalid artifact local file header")
-    name_len, extra_len = struct.unpack_from("<HH", header, 26)
+    name_len, extra_len = _unpack("<HH", header, 26)
     data_start = entry["local_offset"] + 30 + name_len + extra_len
     data_end = data_start + entry["comp_size"] - 1
     raw = archive.read(data_start, data_end)
     if entry["method"] == 0:
+        if len(raw) > MAX_CHECKSUM_OUTPUT:
+            raise ReleaseError("checksum entry is too large")
         return raw
     if entry["method"] == 8:
-        return zlib.decompress(raw, -15)
+        decompressor = zlib.decompressobj(-15)
+        out = decompressor.decompress(raw, MAX_CHECKSUM_OUTPUT + 1)
+        if len(out) > MAX_CHECKSUM_OUTPUT or decompressor.unconsumed_tail:
+            raise ReleaseError("checksum entry is too large")
+        out += decompressor.flush()
+        if len(out) > MAX_CHECKSUM_OUTPUT:
+            raise ReleaseError("checksum entry is too large")
+        return out
     raise ReleaseError(f"unsupported zip compression method {entry['method']}")
 
 
@@ -259,6 +319,8 @@ def inspect_artifact(repo: str, artifact: dict, token: str) -> tuple[str, int, s
 
 
 def resolve(run_id: str, repo: str, token: str, download_url: str | None) -> dict:
+    if not REPO_RE.match(repo) or any(part in (".", "..") for part in repo.split("/")):
+        raise ReleaseError("repo must have the form owner/name")
     if not RUN_ID_RE.match(run_id) or int(run_id) <= 0:
         raise ReleaseError("run ID must be a positive number")
     run = api_json(f"{API_URL}/repos/{repo}/actions/runs/{run_id}", token)
@@ -266,6 +328,10 @@ def resolve(run_id: str, repo: str, token: str, download_url: str | None) -> dic
         raise ReleaseError(f"run {run_id} has not completed successfully")
     if run.get("path") != ".github/workflows/build.yml" or run.get("name") != "Build Eagle OS":
         raise ReleaseError(f"run {run_id} is not a Build Eagle OS run")
+    if run.get("event") != "workflow_dispatch":
+        raise ReleaseError(f"run {run_id} was not triggered by workflow_dispatch")
+    if (run.get("head_repository") or {}).get("full_name") != repo:
+        raise ReleaseError(f"run {run_id} was built from a different repository")
     if run.get("head_branch") != "main":
         raise ReleaseError(f"run {run_id} was built from {run.get('head_branch')!r}, not main")
 

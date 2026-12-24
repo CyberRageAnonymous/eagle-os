@@ -1,7 +1,7 @@
 # Eagle OS - security / hacking toolkit
 # Debian 13 (trixie). One exact package name per line, no versions.
 # 529 package entries: 144 core tools plus a 385-package extended toolkit.
-# Every Debian package below was verified against the real trixie archive in
+# Every Debian package below was verified against the trixie archive in
 # a debian:trixie container; the complete base, desktop and security package
 # set passed `apt-get install -s --no-install-recommends` with 0 removals.
 # metasploit-framework is the one exception: it comes from the strictly

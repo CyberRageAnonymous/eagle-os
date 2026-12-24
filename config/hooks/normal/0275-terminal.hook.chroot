@@ -110,7 +110,7 @@ install_prompt /etc/skel/.bashrc
 install_prompt /root/.bashrc
 
 # --- Icon and desktop databases --------------------------------------------
-# Keep exactly one terminal and one text editor in the menu: QTerminal is the
+# Keep one terminal and one text editor in the menu: QTerminal is the
 # Kali-styled default, and Notepad is the Mousepad launcher.  The packages stay
 # installed so internal helpers and file associations keep working.
 hide_menu_entry() {

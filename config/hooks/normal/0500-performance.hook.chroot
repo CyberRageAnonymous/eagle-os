@@ -1,8 +1,7 @@
 #!/bin/bash
 # 0500-performance.hook.chroot
 # Low-RAM tuning and laptop power/hardware services for Eagle OS.
-# Best effort only: every step is guarded and the hook always exits 0 so
-# a missing optional unit or tool can never fail the ISO build.
+# Best effort: missing units/tools are skipped and the hook exits 0.
 # Config files themselves ship in config/includes.chroot/etc/; the
 # fallbacks below only install a file when it is absent (idempotent).
 

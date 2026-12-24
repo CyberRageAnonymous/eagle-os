@@ -1,10 +1,9 @@
 #!/bin/bash
 # 0700-customization.hook.chroot
-# Deep Xfce customization for Eagle OS: installs nothing, resolves no
-# dependencies and changes no services. Xfce defaults ship in
-# config/includes.chroot/etc/xdg/; this hook only makes sure the skeleton
-# user profile carries the same terminal/GTK settings, refreshes caches
-# when the tools exist, and always exits 0 (idempotent, best effort).
+# Xfce customization for Eagle OS. Installs nothing, touches no services.
+# Defaults ship in config/includes.chroot/etc/xdg/; this hook copies the
+# terminal/GTK settings to the skeleton profile, refreshes caches if
+# present, and exits 0.
 
 log() { printf '[0700-customization] %s\n' "$*"; }
 
