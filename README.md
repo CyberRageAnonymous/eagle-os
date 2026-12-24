@@ -13,6 +13,9 @@ trackers or third-party requests.
 |-- download.html           approved build, checksum, USB writing, install steps, FAQ
 |-- docs.html               manuals index, quick commands, administration FAQ
 |-- 404.html                not-found page (root-relative assets)
+|-- robots.txt              crawler rules and sitemap reference
+|-- sitemap.xml             public page URLs for search engines
+|-- google5a5592692a1e630a.html  Google Search Console verification
 |-- site.webmanifest        installable web app metadata
 |-- assets/
 |   |-- css/site.css        shared design system and responsive layout
@@ -34,8 +37,11 @@ trackers or third-party requests.
 ```
 
 `dist/` is the generated deploy directory (ignored by git); it contains only
-the public pages, `_headers`, `_redirects`, `site.webmanifest`, `security.txt`,
-`data/`, `assets/` and `.well-known/`. The build copies `.well-known/security.txt`
+the public pages, `_headers`, `_redirects`, `site.webmanifest`, `robots.txt`,
+`sitemap.xml`, the Google verification file, `security.txt`, `data/`, `assets/`
+and `.well-known/`. `robots.txt` and `sitemap.xml` use the current
+`https://eagle-os.netlify.app/` origin; update them if the site moves to a
+custom domain. The build copies `.well-known/security.txt`
 to the root as `security.txt`; `_redirects` rewrites the RFC 9116 path to that
 copy so the file stays reachable on Netlify Drop, which omits hidden
 directories from uploaded archives.

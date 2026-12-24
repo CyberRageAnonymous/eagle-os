@@ -14,6 +14,9 @@ public_files=(
     _headers
     _redirects
     site.webmanifest
+    robots.txt
+    sitemap.xml
+    google5a5592692a1e630a.html
 )
 public_dirs=(
     assets

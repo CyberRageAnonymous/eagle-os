@@ -9,6 +9,7 @@ import io
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -564,8 +565,14 @@ def check_deploy_files(errors: list[str]):
         errors.append("missing tools/build_site.sh")
     else:
         build_text = build_script.read_text(encoding="utf-8")
-        if "_redirects" not in build_text:
-            errors.append("tools/build_site.sh must publish _redirects")
+        for item in (
+            "_redirects",
+            "robots.txt",
+            "sitemap.xml",
+            "google5a5592692a1e630a.html",
+        ):
+            if item not in build_text:
+                errors.append(f"tools/build_site.sh must publish {item}")
         if 'cp "$ROOT/.well-known/security.txt" "$DIST/security.txt"' not in build_text:
             errors.append("tools/build_site.sh must create the root security.txt copy")
 
@@ -580,6 +587,46 @@ def check_deploy_files(errors: list[str]):
         ]
         if ["/.well-known/security.txt", "/security.txt", "200!"] not in rules:
             errors.append("_redirects must rewrite /.well-known/security.txt to /security.txt")
+
+    robots_path = ROOT / "robots.txt"
+    if not robots_path.is_file():
+        errors.append("missing robots.txt")
+    else:
+        robots_text = robots_path.read_text(encoding="utf-8")
+        if "User-agent: *" not in robots_text or "Allow: /" not in robots_text:
+            errors.append("robots.txt must allow crawling")
+        if "Sitemap: https://eagle-os.netlify.app/sitemap.xml" not in robots_text:
+            errors.append("robots.txt must point to the sitemap")
+
+    sitemap_path = ROOT / "sitemap.xml"
+    if not sitemap_path.is_file():
+        errors.append("missing sitemap.xml")
+    else:
+        try:
+            root = ET.fromstring(sitemap_path.read_text(encoding="utf-8"))
+        except ET.ParseError as exc:
+            errors.append(f"sitemap.xml is not valid XML: {exc}")
+        else:
+            namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+            if root.tag != f"{namespace}urlset":
+                errors.append("sitemap.xml must use the sitemaps.org urlset namespace")
+            locs = {el.text for el in root.findall(f"{namespace}url/{namespace}loc")}
+            expected = {
+                "https://eagle-os.netlify.app/",
+                "https://eagle-os.netlify.app/features",
+                "https://eagle-os.netlify.app/download",
+                "https://eagle-os.netlify.app/docs",
+            }
+            if locs != expected:
+                errors.append("sitemap.xml must list the four public pages")
+
+    verification_path = ROOT / "google5a5592692a1e630a.html"
+    if not verification_path.is_file():
+        errors.append("missing Google Search Console verification file")
+    elif verification_path.read_text(encoding="utf-8").strip() != (
+        "google-site-verification: google5a5592692a1e630a.html"
+    ):
+        errors.append("Google verification file content is wrong")
 
     gitignore = ROOT / ".gitignore"
     if not gitignore.is_file() or "dist/" not in [
@@ -648,6 +695,9 @@ def main() -> int:
     check_js(errors)
 
     for required in (
+        "robots.txt",
+        "sitemap.xml",
+        "google5a5592692a1e630a.html",
         "assets/fonts/space-grotesk-latin.woff2",
         "assets/fonts/fira-code-latin.woff2",
         "assets/fonts/OFL-SpaceGrotesk.txt",
