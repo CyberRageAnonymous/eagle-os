@@ -112,7 +112,7 @@ installer starts automatically.</span></pre>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>XFCE with Firefox ESR, Thunar, Mousepad, Galculator and the standard Xfce utilities.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>A Kali-style QTerminal using Kali-Dark, Fira Code, and a two-line prompt.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>PowerShell 7 and a Root Terminal that runs <code>sudo -k -i</code> and prompts for your password.</span></li>
-          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>99 curated launchers and a Security Shell under <strong>Applications &gt; Eagle Security</strong>, with graphical front ends for Wireshark, Zenmap, Gufw and ClamTK; the remaining CLI tools run from any terminal.</span></li>
+          <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>99 launchers and a Security Shell under <strong>Applications &gt; Eagle Security</strong>, with graphical front ends for Wireshark, Zenmap, Gufw and ClamTK; the remaining CLI tools run from any terminal.</span></li>
           <li><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Six supplied wallpapers, with the cobalt <em>Cobalt Halo</em> artwork as the default.</span></li>
         </ul>
       </div>
@@ -140,7 +140,7 @@ Default: deny (incoming), allow (outgoing)</pre>
     <div class="section-head" data-reveal>
       <p class="section-kicker">Security toolkit</p>
       <h2>Coverage from recon to reverse engineering.</h2>
-      <p>The authoritative package list is <code>config/live-build/packages-security.list.chroot</code>: 529 curated packages (144 core plus a 385-package extended set), not a mirror of the full Kali archive, keeping the image usable on 2 GB of RAM. <strong>99 curated launchers and a Security Shell</strong> sit under Applications &gt; Eagle Security. <strong>Metasploit Framework</strong> comes from a strictly pinned Kali source; the rest of the toolkit is Debian trixie, and PowerShell 7 in the base desktop comes from the same source.</p>
+      <p>The authoritative package list is <code>config/live-build/packages-security.list.chroot</code>: 529 packages (144 core plus a 385-package extended set), not a mirror of the full Kali archive, keeping the image usable on 2 GB of RAM. <strong>99 launchers and a Security Shell</strong> sit under Applications &gt; Eagle Security. <strong>Metasploit Framework</strong> comes from a strictly pinned Kali source; the rest of the toolkit is Debian trixie, and PowerShell 7 in the base desktop comes from the same source.</p>
     </div>
     <div class="tool-category-grid">
       <article class="tool-category" data-reveal>
@@ -176,7 +176,7 @@ Default: deny (incoming), allow (outgoing)</pre>
     </div>
     <div class="toolkit-foot">
       <a class="btn btn-ghost btn-sm" href="https://github.com/CyberRageAnonymous/eagle-os/blob/main/docs/SECURITY_TOOLS.md" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></svg>Every package and category<span class="sr-only"> (opens in a new tab)</span></a>
-      <span class="toolkit-foot-note">99 curated launchers and a Security Shell cover common workflows; the remaining command-line tools run from any terminal.</span>
+      <span class="toolkit-foot-note">99 launchers and a Security Shell cover common workflows; the remaining command-line tools run from any terminal.</span>
     </div>
   </div>
 </section>
@@ -360,7 +360,7 @@ ss -ltnp | grep :22</pre>
           <tr><td>Secure Boot</td><td>Not supported; disable it in firmware</td></tr>
           <tr><td>Memory</td><td>2 GB usable, 4 GB recommended; zram, earlyoom, TLP, small volatile journal</td></tr>
           <tr><td>Filesystems</td><td><code>ext4</code> or <code>btrfs</code>; Guided whole-disk or Manual existing-partition install</td></tr>
-          <tr><td>Security toolkit</td><td>529 curated packages (144 core plus 385 extended) across recon, web, wireless, exploitation, forensics, RE, anonymity, RF and hardware; 99 curated launchers plus a Security Shell under Applications &gt; Eagle Security; Metasploit from pinned Kali source; optional security daemons installed but disabled</td></tr>
+          <tr><td>Security toolkit</td><td>529 packages (144 core plus 385 extended) across recon, web, wireless, exploitation, forensics, RE, anonymity, RF and hardware; 99 launchers plus a Security Shell under Applications &gt; Eagle Security; Metasploit from pinned Kali source; optional security daemons installed but disabled</td></tr>
           <tr><td>Host security</td><td>UFW default-deny incoming; AppArmor profiles; auditd; locked root; password <code>sudo</code>; no SSH server</td></tr>
           <tr><td>Download</td><td>GitHub Actions <code>iso</code> artifact, about 3.6 GiB (3,855,687,680 bytes), retained 30 days</td></tr>
           <tr><td>Verification</td><td>SHA-256 checksum; no release signing in v1.0</td></tr>

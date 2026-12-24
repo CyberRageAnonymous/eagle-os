@@ -9,7 +9,7 @@ import io
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -515,6 +515,8 @@ def check_headers(errors: list[str]):
                 errors.append(f"serve.py is missing {item!r}")
         if "upgrade-insecure-requests" in text:
             errors.append("serve.py must not send upgrade-insecure-requests over local HTTP")
+        if ".well-known" not in text or "security.txt" not in text:
+            errors.append("serve.py must allow .well-known/security.txt through the dotfile block")
 
     nginx_path = ROOT / "deploy" / "nginx.conf.example"
     if not nginx_path.is_file():
@@ -543,6 +545,8 @@ def check_headers(errors: list[str]):
         ]
         if hsts != ['add_header Strict-Transport-Security "max-age=31536000" always;']:
             errors.append("nginx example must define exactly one HSTS header without includeSubDomains")
+        if "location = /.well-known/security.txt" not in text:
+            errors.append("nginx example must allow .well-known/security.txt before the dotfile deny rule")
 
 
 def check_deploy_files(errors: list[str]):
@@ -592,8 +596,11 @@ def check_deploy_files(errors: list[str]):
             except ValueError:
                 errors.append(".well-known/security.txt has an invalid Expires date")
             else:
-                if expiry <= datetime.now(timezone.utc):
+                now = datetime.now(timezone.utc)
+                if expiry <= now:
                     errors.append(".well-known/security.txt Expires is in the past")
+                elif expiry > now + timedelta(days=366):
+                    errors.append(".well-known/security.txt Expires is more than a year ahead")
 
 
 def check_js(errors: list[str]):

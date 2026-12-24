@@ -94,7 +94,11 @@ def make_handler(root: Path):
             if "\x00" in decoded or "\\" in decoded:
                 return None
             parts = [part for part in decoded.split("/") if part]
-            if any(part in (".", "..") or part.startswith(".") for part in parts):
+            is_security_txt = parts == [".well-known", "security.txt"]
+            if any(
+                part in (".", "..") or (part.startswith(".") and not is_security_txt)
+                for part in parts
+            ):
                 return None
             candidate = (root / Path(*parts)).resolve() if parts else root
             try:

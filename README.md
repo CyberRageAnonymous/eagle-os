@@ -55,9 +55,9 @@ python3 serve.py
 ```
 
 Options: `--bind ADDRESS`, `--port PORT`, `--directory PATH`. The server binds
-to loopback by default, serves only whitelisted file types, blocks dotfiles and
-directory listings, serves `404.html` with a 404 status, and sends the site
-security headers on every response.
+to loopback by default, serves only whitelisted file types, blocks dotfiles
+(except `.well-known/security.txt`) and directory listings, serves `404.html`
+with a 404 status, and sends the site security headers on every response.
 
 Run the static checks:
 
@@ -73,9 +73,10 @@ the presence of the deployment security headers.
 
 ## Release manifest
 
-`data/latest.json` feeds the download page. While no metadata has been
-recorded, the manifest is in a `pending` state with `null` fields and the
-pages show safe fallback text.
+`data/latest.json` feeds the download page. Before the first approved
+build is recorded, the manifest is in a `pending` state with `null` fields
+and the pages show safe fallback text. The example below shows that pending
+shape; the committed manifest contains the approved 1.0 build.
 
 ```json
 {
@@ -108,7 +109,7 @@ external `download_url` once hosting exists), and approves the protected
 
 1. Verifies the run is a successful `Build Eagle OS` run from `main`.
 2. Reads the exact ISO size and `.sha256` from the artifact zip with two small
-   HTTP range requests, without downloading the 2.5 GiB image.
+   HTTP range requests, without downloading the 3.6 GiB image.
 3. Updates `data/latest.json` on the `website` branch and runs these site
    checks before committing.
 
@@ -222,7 +223,7 @@ The site documents Eagle OS 1.0 "Genesis" (Debian 13 trixie, custom
   Eagle OS** becomes the default and auto-boots after a 2-second hidden delay.
   Hold Esc (or Shift) during those 2 seconds to show the menu.
 - **Toolkit:** 529 packages (144 core plus a 385-package extended set) with
-  99 curated launchers under **Applications > Eagle Security**.
+  99 launchers under **Applications > Eagle Security**.
 - **Updates:** automatic apt timers are disabled; run
   `sudo apt update && sudo apt upgrade` manually for package updates. A new
   Eagle OS release with a newer custom kernel requires a fresh installation,
