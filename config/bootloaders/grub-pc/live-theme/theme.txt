@@ -1,4 +1,4 @@
-# GRUB live theme for Eagle OS 1.0 (Genesis)
+# GRUB live theme for Eagle OS 1.0.1 (Genesis)
 # Installed by live-build as /boot/grub/live-theme/theme.txt.
 # The splash image is rendered by live-build from config/bootloaders/splash.svg.
 

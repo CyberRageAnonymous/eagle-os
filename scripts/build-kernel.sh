@@ -19,14 +19,16 @@ VERSION="${KERNEL_VERSION:-}"
 JOBS="${JOBS:-$(nproc)}"
 OUT="${OUT:-$ROOT/out/kernel}"
 WORK="${WORK:-$ROOT/work-kernel}"
-PKGVER="${KDEB_PKGVERSION:-1.0-1}"
+BRAND_VERSION="$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
+    "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)"
+PKGVER="${KDEB_PKGVERSION:-${BRAND_VERSION:-1.0.1}-1}"
 FRAGMENT="$ROOT/config/kernel/fragment.config"
 
 log()  { printf '\033[1;33m[kernel]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;35m[kernel:warn]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[kernel:error]\033[0m %s\n' "$*" >&2; exit 1; }
 
-for tool in curl tar xz sha256sum make dpkg-deb objdump; do
+for tool in curl tar xz sha256sum make dpkg-deb objdump python3; do
     command -v "$tool" >/dev/null 2>&1 || die "required tool missing: $tool"
 done
 
@@ -87,6 +89,33 @@ grep -q -- '-march=x86-64' drivers/firmware/efi/libstub/Makefile \
     || die "could not force the baseline ISA in the EFI stub"
 export KCFLAGS="${KCFLAGS:-} -march=x86-64 -mtune=generic"
 log "Forcing x86-64 baseline code generation for portable boot"
+
+# The kernel image package bundles the kernel and its modules. Declare the
+# wireguard-modules virtual package it provides (CONFIG_WIREGUARD=m is built
+# in the fragment) and its runtime dependencies. Without this, apt satisfies
+# the wireguard package's wireguard-modules dependency with Debian's stock
+# kernel, pulling linux-image-rt-amd64 into the image next to our kernel.
+python3 - "$SRC/scripts/package/mkdebian" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    text = handle.read()
+needle = "Package: $packagename-$version\nArchitecture: $debarch\n"
+addition = (
+    "Provides: wireguard-modules (= 1.0.0)\n"
+    "Depends: kmod, initramfs-tools (>= 0.120+deb8u2) | linux-initramfs-tool\n"
+)
+if "Provides: wireguard-modules" not in text:
+    if needle not in text:
+        sys.exit("mkdebian image package stanza not found")
+    text = text.replace(needle, needle + addition, 1)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+PY
+grep -q '^Provides: wireguard-modules' "$SRC/scripts/package/mkdebian" ||
+    die "could not patch mkdebian with the wireguard-modules Provides"
+log "Declaring wireguard-modules and runtime dependencies in the kernel package"
 
 # ---------------------------------------------------------------------------
 # 2. Prepare the base configuration (Debian's config when available)
@@ -323,6 +352,13 @@ done
 
 image_deb="$(find "$OUT" -maxdepth 1 -name 'linux-image-*.deb' ! -name '*-dbg*' | head -n1 || true)"
 [ -n "$image_deb" ] || die "linux-image package not produced"
+if ! dpkg-deb -f "$image_deb" Provides 2>/dev/null | grep -q 'wireguard-modules'; then
+    die "kernel package is missing Provides: wireguard-modules"
+fi
+if ! dpkg-deb -f "$image_deb" Depends 2>/dev/null | grep -q 'initramfs-tools'; then
+    die "kernel package is missing its initramfs-tools dependency"
+fi
+log "OK: kernel package declares wireguard-modules and initramfs-tools"
 
 {
     echo "kernel_version=$VERSION"

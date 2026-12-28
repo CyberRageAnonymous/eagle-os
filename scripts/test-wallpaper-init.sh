@@ -6,8 +6,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-HELPER="$ROOT/config/includes.chroot/usr/local/bin/eagle-wallpaper-init"
+HELPER="${HELPER:-$ROOT/config/includes.chroot/usr/local/bin/eagle-wallpaper-init}"
 [ -r "$HELPER" ] || { echo "missing $HELPER" >&2; exit 1; }
+HELPER="$(readlink -f "$HELPER")"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -16,11 +17,9 @@ mkdir -p "$tmp/bin" "$tmp/store" "$tmp/wall"
 cp "$ROOT/config/branding/wallpapers/eagle-wallpaper.png" "$tmp/wall/eagle-wallpaper.png" 2>/dev/null ||
     : > "$tmp/wall/eagle-wallpaper.png"
 
-# The helper uses the system wallpaper path; point the copy under test at the
-# temporary file instead of writing to /usr/share during a lint run.
-sed "s|^WALLPAPER=.*|WALLPAPER=$tmp/wall/eagle-wallpaper.png|" \
-    "$HELPER" > "$tmp/helper"
-chmod 0755 "$tmp/helper"
+# Both the Bash fallback and the Rust binary accept EAGLE_WALLPAPER, so the
+# test points them at a temporary file instead of writing to /usr/share.
+WALLPAPER_OVERRIDE="$tmp/wall/eagle-wallpaper.png"
 
 cat > "$tmp/bin/xrandr" <<'EOF'
 #!/bin/bash
@@ -72,7 +71,8 @@ newstore() {
 }
 run_helper() {
     PATH="$tmp/bin:$PATH" FAKE_XFCONF_STORE="$store" \
-        XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-x11}" "$tmp/helper"
+        EAGLE_WALLPAPER="$WALLPAPER_OVERRIDE" \
+        XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-x11}" "$HELPER"
 }
 count() { grep -cF -- "$1" "$store" || true; }
 value() { awk -F '\t' -v k="$1" '$1 == k { print $2; exit }' "$store"; }

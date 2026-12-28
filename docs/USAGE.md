@@ -1,6 +1,6 @@
-# Eagle OS 1.0 "Genesis" - usage guide
+# Eagle OS 1.0.1 "Genesis" - usage guide
 
-Eagle OS 1.0 "Genesis" is an install-only operating system based on
+Eagle OS 1.0.1 "Genesis" is an install-only operating system based on
 Debian 13 (trixie). It provides an XFCE desktop, a custom
 `6.12.121-eagle` kernel, a guided terminal installer, and a broad
 penetration-testing and forensics toolkit. It is intended for people who
@@ -73,8 +73,8 @@ owner approves with the **Publish approved build** workflow:
 
 - Workflow:
   https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml
-- Artifact: `iso` (a zip containing `eagle-os-1.0-amd64.hybrid.iso` and
-  `eagle-os-1.0-amd64.hybrid.iso.sha256`); retained for 30 days.
+- Artifact: `iso` (a zip containing `eagle-os-1.0.1-amd64.hybrid.iso` and
+  `eagle-os-1.0.1-amd64.hybrid.iso.sha256`); retained for 30 days.
 
 Open the newest successful run on the Actions page, go to the Artifacts
 section, and download the `iso` artifact, or use the GitHub CLI:
@@ -91,21 +91,21 @@ Verify the ISO before writing it to USB.
 Linux/macOS:
 
 ```bash
-sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256
+sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256
 ```
 
-The command must print `OK` for `eagle-os-1.0-amd64.hybrid.iso`. If it
+The command must print `OK` for `eagle-os-1.0.1-amd64.hybrid.iso`. If it
 reports a missing or mismatching file, the download is incomplete or
 corrupted: download the artifact again.
 
 Windows (`cmd.exe`, after unzipping the artifact):
 
 ```bat
-certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256
+certutil -hashfile eagle-os-1.0.1-amd64.hybrid.iso SHA256
 ```
 
 Compare the printed hash with the value in
-`eagle-os-1.0-amd64.hybrid.iso.sha256`. They must match. If they
+`eagle-os-1.0.1-amd64.hybrid.iso.sha256`. They must match. If they
 do not, do not write the image; download the artifact again.
 
 ## Create the USB stick
@@ -117,7 +117,7 @@ first. You need a stick of 8 GB or larger; the ISO is well over 2 GiB.
 
 1. Install balenaEtcher from https://www.balena.io/etcher/
 2. Choose "Flash from file" and select
-   `eagle-os-1.0-amd64.hybrid.iso`.
+   `eagle-os-1.0.1-amd64.hybrid.iso`.
 3. Select your USB stick as the target. Double-check that it is not a
    hard disk.
 4. Flash the image and wait for verification to finish.
@@ -138,7 +138,7 @@ the whole device, such as `/dev/sdX`, never a partition such as
 
 ```bash
 lsblk
-sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=eagle-os-1.0.1-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 Replace `/dev/sdX` with your USB device. **Warning:** `dd` destroys
@@ -154,7 +154,7 @@ where `N` is the disk number shown by `diskutil`):
 
 ```bash
 diskutil list
-sudo dd if=eagle-os-1.0-amd64.hybrid.iso of=/dev/rdiskN bs=4m
+sudo dd if=eagle-os-1.0.1-amd64.hybrid.iso of=/dev/rdiskN bs=4m
 diskutil eject /dev/rdiskN
 ```
 
@@ -527,11 +527,12 @@ IDS engines at once.
 
 ## Security tools
 
-Eagle OS ships a 529-entry security toolkit on top of Debian 13
-(trixie): 144 core tools plus a 385-package extended set. All are Debian
+Eagle OS ships a 594-entry security toolkit on top of Debian 13
+(trixie): 144 core tools plus a 450-package extended set (385 in 1.0 plus
+65 added in 1.0.1). All are Debian
 packages except Metasploit Framework (`metasploit-framework`), which
 comes from a strictly pinned Kali source (pinned so Kali does not replace
-Debian packages). 99 curated launchers are grouped under
+Debian packages). 149 curated launchers are grouped under
 **Applications > Eagle Security**; the remaining command-line tools are
 installed and run from any terminal (see [SECURITY_TOOLS.md](SECURITY_TOOLS.md)
 for how to find binaries). Categories include:
@@ -546,7 +547,7 @@ for how to find binaries). Categories include:
 | Forensics and anti-malware | `sleuthkit`, `testdisk`, `binwalk`, `guymager`, `clamav`, `yara`, `lynis`, `rkhunter` |
 | Reverse engineering and fuzzing | `gdb`, `lldb`, `apktool`, `python3-ropgadget`, `afl++`, `zzuf`, `zydis-tools` |
 | Anonymity and tunnels | `tor`, `torsocks`, `proxychains4`, `openvpn`, `wireguard-tools`, `sshuttle`, `onionshare-cli` |
-| Hardware, embedded and smartcard | `flashrom`, `openocd`, `avrdude`, `urjtag`, `i2c-tools`, `pcscd`, `yubikey-manager` |
+| Hardware, embedded, mobile and SDR | `flashrom`, `openocd`, `avrdude`, `urjtag`, `i2c-tools`, `pcscd`, `yubikey-manager`, `esptool`, `dfu-util`, `stlink-tools`, `adb`, `rtl-433`, `cardpeek` |
 | Hardening and network defence | `ufw`, `apparmor`, `fail2ban`, `crowdsec`, `firejail`, `openscap-scanner`, `tripwire`, `usbauth` |
 
 Optional security daemons (for example `fail2ban`, `crowdsec`, `tor`,

@@ -1,7 +1,7 @@
 # Security policy and defaults
 
 Eagle OS is a Debian 13 (trixie) install-only XFCE distribution aimed
-at penetration testing, forensics and everyday desktop use. Its 529-entry
+at penetration testing, forensics and everyday desktop use. Its 594-entry
 security toolkit is installed in the image. The USB medium always installs
 to a disk; it never opens a live desktop. This document describes what is
 hardened by default, what is permissive, and how to report a
@@ -147,7 +147,7 @@ sudo dmesg | grep -i taint      # check for out-of-tree/unsigned module taints
 ```
 
 Downloads are verified by SHA-256 checksum (`sha256sum -c`); there is no
-release signing yet in v1.0.
+release signing yet in v1.0.1.
 
 ## Boot medium vs installed system
 

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Practical answers for common problems with Eagle OS 1.0 "Genesis".
+Practical answers for common problems with Eagle OS 1.0.1 "Genesis".
 Normal procedures are in [USAGE.md](USAGE.md); build failures are in
 [BUILD.md](BUILD.md).
 
@@ -261,7 +261,7 @@ installer is slow:
 
 ## Checksum mismatch after download
 
-`sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` must print `OK`.
+`sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256` must print `OK`.
 If it does not:
 
 - Make sure the complete `iso` artifact was downloaded and extracted; a
@@ -366,9 +366,9 @@ Log out and back in (or reboot) for the changes to apply.
 ## How do I verify the ISO?
 
 See [USAGE.md](USAGE.md#download-and-verify). Download the `iso`
-artifact (it contains `eagle-os-1.0-amd64.hybrid.iso` and its `.sha256`),
-then run `sha256sum -c eagle-os-1.0-amd64.hybrid.iso.sha256` on Linux/macOS
-or `certutil -hashfile eagle-os-1.0-amd64.hybrid.iso SHA256` on Windows and
+artifact (it contains `eagle-os-1.0.1-amd64.hybrid.iso` and its `.sha256`),
+then run `sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256` on Linux/macOS
+or `certutil -hashfile eagle-os-1.0.1-amd64.hybrid.iso SHA256` on Windows and
 compare with the published hash. Only then write the USB stick.
 
 ## Where are the logs?

@@ -88,6 +88,8 @@ thunar-volman
 gvfs
 gvfs-backends
 gvfs-fuse
+# gio CLI used by eagle-trust-launchers to set metadata::xfce-exe-checksum.
+libglib2.0-bin
 udisks2
 mousepad
 ristretto

@@ -49,11 +49,11 @@ medium always starts the text installer and never opens a live desktop.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh` (it includes `live-config.noautologin`).
-3. live-boot mounts the xz-compressed `filesystem.squashfs` through an
-   overlay; live-config creates the live user and applies the locale,
-   keyboard and timezone defaults. The shipped `0042-eagle-lock-live-user`
-   component then locks the live user and root, so the medium offers no
-   login.
+3. live-boot mounts the squashfs (xz by default; `COMPRESSION=zstd` selects
+   zstd) through an overlay; live-config creates the live user and applies the
+   locale, keyboard and timezone defaults. The shipped
+   `0042-eagle-lock-live-user` component then locks the live user and root, so
+   the medium offers no login.
 4. `eagle-installer.service` is enabled at `multi-user.target`, gated by
    `ConditionPathExists=/run/live/medium`, ordered after
    `live-config.service` and before `getty@tty1.service` and
@@ -108,7 +108,7 @@ eagle-os/
 |   |   |-- 0275-terminal.hook.chroot QTerminal, Kali-Dark, Kali prompt
 |   |   |-- 0300-installer.hook.chroot installer runtime, live account, boot unit
 |   |   |-- 0400-locale.hook.chroot   en_US.UTF-8, UTC, US keyboard
-|   |   |-- 0500-performance.hook.chroot zram, earlyoom, power services
+|   |   |-- 0500-performance.hook.chroot zram, earlyoom, power, boot pruning
 |   |   |-- 0600-hardening.hook.chroot firewall, AppArmor, auditd, sysctl
 |   |   |-- 0700-customization.hook.chroot Xfce and terminal defaults
 |   |   `-- 0800-menu.hook.binary     GRUB install-only menu rewrite
@@ -122,6 +122,9 @@ eagle-os/
 |   |   |   `-- 0042-eagle-lock-live-user      lock the live user and root
 |   |   `-- usr/local/bin/
 |   |       |-- eagle-info                    system summary tool
+|   |       |-- eagle-wallpaper-init          Xfce wallpaper seeder
+|   |       |-- eagle-xfdesktop               xfdesktop session wrapper
+|   |       |-- eagle-trust-launchers         desktop launcher trust marker
 |   |       `-- eagle-installer               guided disk installer (whiptail)
 |   |-- kernel/fragment.config        CONFIG_* overrides for the kernel
 |   `-- live-build/
@@ -132,10 +135,13 @@ eagle-os/
 |       `-- packages-security.list.chroot security and pentest toolkit
 |-- scripts/
 |   |-- build-kernel.sh               kernel source -> Debian .deb packages
-|   |-- docker-build.sh               ISO build in debian:trixie container
+|   |-- build-helpers.sh              Rust helpers -> out/helpers/ (trixie)
+|   |-- docker-build.sh               helpers + ISO build in trixie containers
+|   |-- test-wallpaper-init.sh        wallpaper seeder regression tests
 |   |-- smoke-test.sh                 QEMU boot verification (BIOS)
 |   |-- uefi-smoke-test.sh            QEMU/OVMF boot verification (UEFI)
 |   `-- lint.sh                       repository checks
+|-- tools/eagle-tools/                Rust helper crate (std-only, no unsafe)
 |-- .github/workflows/build.yml       CI pipeline
 `-- docs/                             release notes and design documents
 ```
@@ -149,9 +155,9 @@ separate, manually approved workflow (`publish.yml`).
 
 | Stage | Job | What it does |
 | --- | --- | --- |
-| 1 | `lint` | Checkout, install `python3-yaml` and `shellcheck`, run `scripts/lint.sh` (required files, `bash -n`, optional shellcheck, XML/SVG and YAML parsing, lowercase package list, ASCII-only policy, branding consistency and a repo-wide grep that rejects legacy product names and the old two-version tagline) |
+| 1 | `lint` | Checkout, install `python3-yaml` and `shellcheck`, ensure `cargo`/`rustc`, run `scripts/lint.sh` (required files, `bash -n`, optional shellcheck, XML/SVG and YAML parsing, lowercase package list, ASCII-only policy, branding and crate version consistency, Rust helper tests and a repo-wide grep that rejects legacy product names and the old two-version tagline) |
 | 2 | `kernel` | Free disk space, install build deps, restore `out/kernel` from cache, build on cache miss, upload `kernel-debs` artifact (30-day retention) |
-| 3 | `iso` | Needs `kernel`; skipped when dispatch target is `kernel`; download `kernel-debs`, run `scripts/docker-build.sh`, upload `iso` artifact (`.iso` + `.sha256`) |
+| 3 | `iso` | Needs `kernel`; skipped when dispatch target is `kernel`; download `kernel-debs`, run `scripts/docker-build.sh` (builds and tests Rust helpers in a trixie container, then the ISO), upload `iso` artifact (`.iso` + `.sha256`) |
 | 4 | Smoke test | Inside the ISO job: install `qemu-system-x86` and `ovmf`, run `scripts/smoke-test.sh` (BIOS) and `scripts/uefi-smoke-test.sh` (UEFI), and upload the `smoke-test-logs` artifact (14-day retention) |
 | 5 | Download | No GitHub Release is created: the ISO exceeds the 2 GiB release-asset limit. Users download the `iso` artifact from stage 3. `publish.yml` updates the `website` branch manifest only for an owner-approved run, so the site download section lists approved builds and links to the artifact (or an external URL supplied at approval). |
 
@@ -170,7 +176,8 @@ target filter and the ISO job depends on it.
 1. Resolve variables: `KERNEL_SERIES` (default `6.12`), `KERNEL_VERSION`
    (default: latest of the series), `JOBS` (default `nproc`), `OUT`
    (default `<repo>/out/kernel`), `WORK` (default `<repo>/work-kernel`),
-   `KDEB_PKGVERSION` (default `1.0-1`).
+   `KDEB_PKGVERSION` (default `<VERSION_ID>-1` from branding,
+   currently `1.0.1-1`).
 2. Query `https://cdn.kernel.org/pub/linux/kernel/v6.x/` and pick the highest
    `linux-6.12.<n>.tar.xz`; download it with retries and record its SHA-256.
 3. Extract the tarball into `$WORK`.
@@ -215,18 +222,23 @@ copies that exact kernel.
 ## ISO assembly flow
 
 `scripts/docker-build.sh` requires Docker and docker group membership. It
-checks that `out/kernel/linux-image-*.deb` exists, then runs a `debian:trixie`
-container with `--privileged`, mounting the repo at `/build` and passing
-`KERNEL_DEBS` and `WORK=/build/work/iso`. Inside the container it installs
+checks that `out/kernel/linux-image-*.deb` exists, runs
+`scripts/build-helpers.sh` (a `debian:trixie` container installs `rustc` and
+`cargo`, runs the Rust tests and writes `out/helpers/`), then runs a second
+privileged `debian:trixie` container mounting the repo at `/build` and passing
+`KERNEL_DEBS` and `WORK=/build/work/iso`. Inside that container it installs
 `live-build`, `debootstrap`, `xorriso`, `squashfs-tools`, `rsync`, SVG tools,
 isolinux/syslinux (for live-build's ISO dependency check), GRUB/BIOS and EFI
-packages, `shim-signed`, `mtools`, `dosfstools` and helpers, then calls
-`config/live-build/build.sh`. Ownership of
-`out` and `work` is returned to the host user afterwards.
+packages, `shim-signed`, `mtools`, `dosfstools`, `file` and helpers, then calls
+`config/live-build/build.sh`. Ownership of `out` and `work` is returned to the
+host user afterwards.
 
 `config/live-build/build.sh` (runs as root) does the following:
 
-1. Create a fresh `$WORK` tree and copy `config/` into it.
+1. Create a fresh `$WORK` tree and copy `config/` into it. Verify the four
+   helper binaries in `out/helpers/` are executable x86-64 ELF files and
+   install them over the readable script fallbacks in
+   `$WORK/config/includes.chroot/usr/local/bin/`.
 2. Stage the single custom kernel image package into `config/packages.chroot`,
    as described above. Derive `KERNEL_PACKAGE` and `KERNEL_FLAVOUR` from the
    newest `linux-image-*` filename; the release must end in `-eagle`.
@@ -246,9 +258,13 @@ packages, `shim-signed`, `mtools`, `dosfstools` and helpers, then calls
 5. Call `lb config` with the options below and then `lb build`.
 6. Copy the largest produced ISO to
    `out/eagle-os-<VERSION>-amd64.hybrid.iso` and write its `.sha256`.
-7. Verify the squashfs contents with `unsquashfs -cat`: branded
-   `/etc/os-release`, hostname `eagle-os`, the Plymouth theme and the ASCII
-   logo.
+7. Verify the squashfs contents with `unsquashfs`: branded `/etc/os-release`,
+   codename and version, single Eagle kernel package and `Provides:
+   wireguard-modules`, only the matching `/boot` files and module tree,
+   unintended units/aliases and pruned autostart entries absent, required
+   units and autostart entries present, helper binaries identical to the
+   staged x86-64 ELF files, `/usr/bin/gio` present, hostname, Plymouth theme,
+   ASCII logo, and the security/desktop gates.
 
 Key `lb config` options:
 
@@ -263,7 +279,7 @@ Key `lb config` options:
 | `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
 | `--bootappend-live` | `boot=live components live-config.noautologin quiet plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=ttyS0,115200n8 console=tty0 consoleblank=0` (serial first, local VGA preferred; Plymouth off on the boot medium) |
 | `--bootappend-live-failsafe` | `boot=live components plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 consoleblank=0` (no boot-menu entry uses it now) |
-| `--apt-indices` / `--checksums` / `--compression` | `false` / `sha256` / `xz` |
+| `--apt-indices` / `--checksums` / `--chroot-squashfs-compression-type` | `false` / `sha256` / `xz` (default; `COMPRESSION=zstd` optional, `SQUASHFS_LEVEL` optional) |
 | `--debootstrap-options` | `--variant=minbase` |
 | `--apt-recommends` | `false` when the installed live-build supports it |
 
@@ -312,12 +328,12 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   packages stay installed so the installer can copy a complete desktop to the
   target.
 - `0250-security-menu.hook.chroot`: creates the **Applications > Eagle
-  Security** menu and its submenus, plus 99 curated launchers covering common
+  Security** menu and its submenus, plus 149 curated launchers covering common
   workflows (most CLI tools open a QTerminal with their help text and a ready
   shell; graphical front ends such as Wireshark, Zenmap, Gufw and ClamTK
   start directly, and Metasploit opens a terminal running `msfconsole`). It
   skips tools whose binary is not installed, so
-  the menu stays valid, and the remaining packages in the 529-entry toolkit
+  the menu stays valid, and the remaining packages in the 594-entry toolkit
   are used from a terminal. The menu definition is inserted into
   `/etc/xdg/menus/xfce-applications.menu` so it does not depend on the
   session's `XDG_MENU_PREFIX`.
@@ -348,8 +364,16 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   tinyproxy, stunnel4, dnscrypt-proxy, dnsmasq, hostapd, pcscd, usbauth,
   tangd, mandos, portsentry, fwknop-server, ferm, dnsproxy,
   snowflake-proxy, redsocks, shorewall, firehol and arno-iptables-firewall).
-  Those packages stay installed; start the needed unit on demand so the
-  default UFW firewall, ports and 2 GB RAM budget are not disturbed.
+  It also disables package-enabled mail, proxy, flow, DNS, integrity,
+  certificate and hardware-polling daemons/timers/sockets, removes stale
+  enablement links and aliases (including `avahi-daemon`, `iodined`,
+  `syslog.service` and `smartd.service`), masks `avahi-daemon`, `iodined` and
+  `systemd-oomd`, and drops seven system-wide XDG autostart entries while
+  keeping NetworkManager, Bluetooth, the CUPS socket, UFW, auditd, AppArmor
+  and the required Xfce/Eagle autostart entries. `build.sh` gates these
+  invariants in the finished squashfs. Those packages stay installed; start
+  the needed unit on demand so the default UFW firewall, ports and 2 GB RAM
+  budget are not disturbed.
 - `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
   AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
   [SECURITY.md](SECURITY.md); it never installs packages.
@@ -386,6 +410,34 @@ fail the build.
 | `branding/grub/theme.txt` | `/boot/grub/themes/eagle/theme.txt` (staged but not enabled; see its README to opt in) |
 | `branding/syslinux/splash.svg` | Staged via `config/bootloaders/` for live-build's splash; not loaded by the text-only GRUB menu |
 | `branding/xfce4/xfce4-desktop.xml` | XFCE desktop channel settings |
+
+## Rust helper binaries
+
+Four helper commands have zero-dependency Rust implementations in
+`tools/eagle-tools/` (edition 2021, `rust-version = "1.75"`, std only, no
+`unsafe`): `eagle-info`, `eagle-wallpaper-init`, `eagle-xfdesktop` and
+`eagle-trust-launchers`. The readable Bash/Python scripts of the same names
+remain in `config/includes.chroot/usr/local/bin/` as fallbacks and reference
+implementations; they are never committed as compiled binaries. The crate
+contains unit tests for parsing, SHA-256 vectors, memory/disk formatting,
+workspace clamping, xfconf property handling and `xrandr` output, plus CLI
+integration tests and the shared `scripts/test-wallpaper-init.sh` regression
+suite (run against both the Bash fallback and the Rust binary).
+
+`scripts/build-helpers.sh` builds and tests the crate inside a
+`debian:trixie` container (rustc/cargo 1.85, matching the image glibc) and
+installs the stripped release binaries in `out/helpers/`; `--native` builds on
+a trixie host instead. `scripts/docker-build.sh` runs it before the ISO
+container, and `build.sh` stages the binaries over the script fallbacks,
+checking x86-64 ELF headers. The finished squashfs is gated for identical
+ELF helpers. `eagle-trust-launchers` runs `gio set` on live-session desktop
+files, so `libglib2.0-bin` (which provides `/usr/bin/gio`) is in
+`packages.list.chroot` and gated in the image.
+
+The Rust binaries are not expected to change memory use or boot time
+measurably; they remove Python startup from the launcher-trust path and
+centralise small helpers in a tested, type-checked implementation. The
+installer and live-config components remain shell scripts.
 
 ## Installer design
 
@@ -487,9 +539,10 @@ are implemented in this repository:
   `PRIORITY=100`), enabled by `0500-performance.hook.chroot`. `vm.swappiness`
   is raised to 100 and `vm.page-cluster` is 0, so the kernel prefers compressed
   swap over dropping page cache.
-- `earlyoom` watches available memory and free swap. It sends SIGTERM at 10%
-  free memory and 90% free swap, SIGKILL at 5% and 80%, avoids the desktop
-  session processes and prefers browsers as victims.
+- `earlyoom` watches available memory and free swap. It acts only when both
+  are low: SIGTERM below 5% available memory and 25% free swap, SIGKILL below
+  3% memory and 10% swap (`-m 5,3 -s 25,10`). It avoids the desktop session
+  processes and prefers browsers as victims.
 - `journald` runs with `Storage=volatile` and a 32 MB runtime cap, so logs stay
   in RAM and never grow on the boot medium.
 - TLP applies conservative AC/battery profiles, while `thermald` and
@@ -533,14 +586,15 @@ the boot medium are discarded on reboot.
 
 ## Security toolset strategy
 
-`packages-security.list.chroot` adds 529 package entries: 144 core tools
-plus a 385-package extended toolkit. Together they cover reconnaissance and
+`packages-security.list.chroot` adds 594 package entries: 144 core tools
+plus a 450-package extended toolkit (385 entries from 1.0 plus 65 added in
+1.0.1). Together they cover reconnaissance and
 network analysis, SMB/LDAP, web testing and exploitation, packet capture
 and TLS interception, wireless/RF/SDR, password attacks and cryptanalysis,
 forensics and incident response, reverse engineering and fuzzing,
 anonymity and tunnels, hardware/embedded/smartcard security, and host
 hardening/network defence. All are Debian trixie packages except
-`metasploit-framework`; 99 curated menu launchers cover common workflows,
+`metasploit-framework`; 149 curated menu launchers cover common workflows,
 and optional daemons are disabled at boot. See
 [SECURITY_TOOLS.md](SECURITY_TOOLS.md) for the category breakdown and
 usage notes.

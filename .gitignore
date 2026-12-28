@@ -8,3 +8,6 @@ cache/
 binary/
 chroot/
 .build/
+__pycache__/
+*.pyc
+target/

@@ -30,7 +30,9 @@ done
 # ---------------------------------------------------------------------------
 # 2. Shell syntax
 # ---------------------------------------------------------------------------
-mapfile -t scripts < <(find . -path ./.git -prune -o -type f \
+mapfile -t scripts < <(find . \
+    \( -path ./.git -o -path ./out -o -path ./work \
+       -o -path ./tools/eagle-tools/target \) -prune -o -type f \
     \( -name '*.sh' -o -name '*.hook.chroot' -o -name '*.hook.binary' \
        -o \( -name 'eagle-*' ! -name '*.*' \) \) -print)
 for f in "${scripts[@]}"; do
@@ -59,7 +61,9 @@ fi
 # ---------------------------------------------------------------------------
 # 4. XML / SVG / YAML validation
 # ---------------------------------------------------------------------------
-mapfile -t xmls < <(find . -path ./.git -prune -o -type f \
+mapfile -t xmls < <(find . \
+    \( -path ./.git -o -path ./out -o -path ./work \
+       -o -path ./tools/eagle-tools/target \) -prune -o -type f \
     \( -name '*.xml' -o -name '*.svg' \) -print)
 for f in "${xmls[@]}"; do
     if python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' "$f" 2>/tmp/lint.err; then
@@ -109,6 +113,19 @@ for pkglist in "${pkglists[@]}"; do
     count=$(grep -cE '^[a-z0-9]' "$pkglist" || true)
     ok "package count: $count ($pkglist)"
 done
+dupes=$(grep -hE '^[a-z0-9]' "${pkglists[@]}" | sort | uniq -d |
+    grep -vxE 'openssl|iw|rfkill|wireless-regdb|udisks2' || true)
+if [ -z "$dupes" ]; then
+    ok "no unexpected duplicate package entries across package lists"
+else
+    printf '%s\n' "$dupes"
+    bad "duplicate package entries across package lists"
+fi
+if grep -hqx 'libglib2.0-bin' "${pkglists[@]}"; then
+    ok "libglib2.0-bin (gio) is in the package lists for eagle-trust-launchers"
+else
+    bad "libglib2.0-bin is required for eagle-trust-launchers (gio set)"
+fi
 
 # ---------------------------------------------------------------------------
 # 6. ASCII-only policy (project language is English)
@@ -143,6 +160,35 @@ if find config/branding -name '*.svg' | grep -q .; then
     ok "branding SVG present"
 else
     bad "no branding SVG found"
+fi
+brand_version="$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' config/branding/os-release | head -n1)"
+if [ -n "$brand_version" ] &&
+    grep -qxF "VERSION=\"${brand_version} (Genesis)\"" config/branding/os-release &&
+    grep -qxF "VERSION_CODENAME=genesis" config/branding/os-release &&
+    grep -qxF "PRETTY_NAME=\"Eagle OS ${brand_version} (Genesis)\"" config/branding/os-release &&
+    grep -qxF "DISTRIB_RELEASE=${brand_version}" config/branding/lsb-release &&
+    grep -qxF "DISTRIB_DESCRIPTION=\"Eagle OS ${brand_version} (Genesis)\"" config/branding/lsb-release &&
+    grep -qxF "VERSION := ${brand_version}" Makefile &&
+    grep -qxF "version = \"${brand_version}\"" tools/eagle-tools/Cargo.toml &&
+    grep -qxF "version = \"${brand_version}\"" tools/eagle-tools/Cargo.lock; then
+    ok "branding, lsb-release, Makefile and Rust crate agree on version ${brand_version}"
+else
+    bad "branding version drift: os-release, lsb-release, Makefile and Cargo must agree on VERSION_ID (Genesis)"
+fi
+if grep -q 'BRAND_VERSION' scripts/build-kernel.sh &&
+    grep -q 'VERSION:-${BRAND_VERSION:-' config/live-build/build.sh; then
+    ok "kernel and ISO builds derive their version from branding"
+else
+    bad "kernel or ISO build does not derive its version from branding"
+fi
+stale_versions=$(grep -rInE 'Eagle OS 1\.0( |\(|"|$)' \
+    README.md docs/*.md config/branding config/includes.chroot/usr/local/bin \
+    --exclude='RELEASE_NOTES.md' --exclude='*.png' 2>/dev/null || true)
+if [ -z "$stale_versions" ]; then
+    ok "no stale Eagle OS 1.0 product-version strings"
+else
+    printf '%s\n' "$stale_versions" | head -n10
+    bad "stale Eagle OS 1.0 version strings remain outside historical release notes"
 fi
 legacy=$(grep -rIlE '18 & 19|18 &amp; 19|18-19|18_19|Two versions|One system' \
     --exclude-dir=.git --exclude-dir=out --exclude-dir=work \
@@ -206,6 +252,96 @@ if bash scripts/test-early-boot-isa.sh >/tmp/lint-early-isa.log 2>&1; then
 else
     bad "early-boot ISA filter regression tests failed"
     tail -n 20 /tmp/lint-early-isa.log || true
+fi
+if grep -q 'Provides: wireguard-modules' scripts/build-kernel.sh &&
+    grep -q 'dpkg-deb -f "\$image_deb" Provides' scripts/build-kernel.sh &&
+    grep -q 'dpkg-deb -f "\$image_deb" Depends' scripts/build-kernel.sh; then
+    ok "kernel package declares and verifies Provides: wireguard-modules"
+else
+    bad "build-kernel.sh must patch mkdebian with Provides: wireguard-modules and verify it"
+fi
+if grep -q 'only the Eagle kernel package is installed' config/live-build/build.sh &&
+    grep -q 'does not declare Provides: wireguard-modules' config/live-build/build.sh &&
+    grep -q 'boot_kernel_files' config/live-build/build.sh &&
+    grep -q 'module_dirs' config/live-build/build.sh &&
+    grep -q 'does not match image version' config/live-build/build.sh; then
+    ok "ISO build gates the single Eagle kernel, /boot, modules and kernel version"
+else
+    bad "ISO build is missing the single-kernel / stale-kernel gates"
+fi
+if grep -q 'chroot-squashfs-compression-type' config/live-build/build.sh &&
+    grep -q 'SQUASHFS_COMPRESSION="${COMPRESSION:-xz}"' config/live-build/build.sh &&
+    ! grep -q -- '--compression xz' config/live-build/build.sh; then
+    ok "squashfs compression defaults to xz with an explicit optional knob"
+else
+    bad "squashfs compression wiring drifted (expected xz default and --chroot-squashfs-compression-type)"
+fi
+if grep -q '^    forbidden_units=(' config/live-build/build.sh &&
+    grep -q '^    pruned_autostart=(' config/live-build/build.sh &&
+    grep -q 'unintended units are still enabled' config/live-build/build.sh &&
+    grep -q 'required XDG autostart entry is missing' config/live-build/build.sh &&
+    grep -q 'disable_if_present blueman-mechanism.service' config/hooks/normal/0500-performance.hook.chroot &&
+    grep -q 'remove_autostart' config/hooks/normal/0500-performance.hook.chroot; then
+    ok "boot services and autostart are pruned and gated in the ISO build"
+else
+    bad "service/autostart pruning hook or ISO build gates are incomplete"
+fi
+
+# ---------------------------------------------------------------------------
+# 9b. Rust helper binaries
+# ---------------------------------------------------------------------------
+for f in tools/eagle-tools/Cargo.toml tools/eagle-tools/Cargo.lock \
+    tools/eagle-tools/src/lib.rs tools/eagle-tools/src/bin/eagle-info.rs \
+    tools/eagle-tools/src/bin/eagle-wallpaper-init.rs \
+    tools/eagle-tools/src/bin/eagle-xfdesktop.rs \
+    tools/eagle-tools/src/bin/eagle-trust-launchers.rs; do
+    if [ -s "$f" ]; then
+        ok "Rust helper source: $f"
+    else
+        bad "missing Rust helper source: $f"
+    fi
+done
+helpers_committed_as_elf=0
+for helper in eagle-info eagle-wallpaper-init eagle-xfdesktop eagle-trust-launchers; do
+    magic=$(od -An -tx1 -N4 "config/includes.chroot/usr/local/bin/$helper" 2>/dev/null | tr -d ' \n' || true)
+    if [ "$magic" = "7f454c46" ]; then
+        bad "compiled helper binary committed to config/includes.chroot: $helper"
+        helpers_committed_as_elf=1
+    fi
+done
+if [ "$helpers_committed_as_elf" -eq 0 ]; then
+    ok "config/includes.chroot keeps readable helper scripts; no ELF binaries are committed"
+fi
+if [ ! -d tools/eagle-tools/target ] && [ -x scripts/build-helpers.sh ] &&
+    grep -q 'scripts/build-helpers.sh' scripts/docker-build.sh &&
+    grep -q 'HELPERS_DIR' config/live-build/build.sh &&
+    grep -q 'Staged Rust helper binaries' config/live-build/build.sh &&
+    grep -q 'cmp -s "\$staged" "\$HELPERS_DIR/\$helper"' config/live-build/build.sh &&
+    grep -q 'usr/bin/gio' config/live-build/build.sh; then
+    ok "helper build script and ISO staging/ELF/gio gates are wired"
+else
+    bad "helper build wiring or ISO staging gates are incomplete (or a target/ dir is committed)"
+fi
+if command -v cargo >/dev/null 2>&1; then
+    helper_target="$(mktemp -d "${TMPDIR:-/tmp}/eagle-lint-rust.XXXXXX")"
+    if CARGO_TARGET_DIR="$helper_target" cargo test --offline --locked \
+        --manifest-path tools/eagle-tools/Cargo.toml >/tmp/lint-rust.log 2>&1; then
+        ok "Rust helper unit and integration tests"
+    else
+        bad "Rust helper tests failed"
+        tail -n 30 /tmp/lint-rust.log || true
+    fi
+    if [ -x "$helper_target/debug/eagle-wallpaper-init" ] &&
+        HELPER="$helper_target/debug/eagle-wallpaper-init" \
+            bash scripts/test-wallpaper-init.sh >/tmp/lint-wallpaper-rust.log 2>&1; then
+        ok "Rust wallpaper seeder regression tests"
+    else
+        bad "Rust wallpaper seeder regression tests failed"
+        tail -n 20 /tmp/lint-wallpaper-rust.log || true
+    fi
+    rm -rf "$helper_target"
+else
+    note "cargo not installed; skipping Rust helper tests"
 fi
 
 # ---------------------------------------------------------------------------

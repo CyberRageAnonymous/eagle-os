@@ -67,6 +67,10 @@ write_dir eagle-hardening.directory \
     "Firewall and Hardening" \
     "Host firewall, integrity and policy checks" \
     "preferences-system-privacy"
+write_dir eagle-hardware.directory \
+    "Hardware and Embedded" \
+    "NFC, mobile, firmware, SDR and bus security tools" \
+    "drive-removable-media-usb"
 
 # --- One launcher per tool ---------------------------------------------------
 # Arguments: slug category icon name comment mode command example
@@ -196,6 +200,24 @@ write_tool testssl recon applications-internet "testssl.sh" \
     "run testssl.sh example.com:443."
 write_tool reconng recon applications-internet "Recon-ng" \
     "Modular reconnaissance framework" run "recon-ng" ""
+write_tool dnstwist recon applications-internet "DNSTwist" \
+    "Domain typosquatting and permutation scan" help "dnstwist --help" \
+    "run dnstwist example.com."
+write_tool dnsdiag recon applications-internet "DNSDiag" \
+    "DNS response and DNSSEC auditing" help "dnsping --help" \
+    "run dnsping example.com."
+write_tool dnsviz recon applications-internet "DNSViz" \
+    "DNS and DNSSEC chain visualization" help "dnsviz --help" \
+    "run dnsviz probe example.com."
+write_tool dnsmap recon applications-internet "DNSMap" \
+    "Subdomain brute forcing" help "dnsmap -h" \
+    "run dnsmap example.com."
+write_tool arping recon network-wired "Arping" \
+    "ARP host discovery and duplicate IP checks" help "arping --help" \
+    "run sudo arping -c 3 192.168.1.1."
+write_tool thcipv6 recon network-wired "THC IPv6 Toolkit" \
+    "IPv6 attack and assessment tools" help "atk6-alive6 -h" \
+    "run sudo atk6-alive6 eth0."
 
 # Web and exploitation.
 write_tool metasploit web metasploit "Metasploit Framework" \
@@ -223,6 +245,11 @@ write_tool websploit web applications-internet "WebSploit" \
 write_tool slowloris web applications-internet "Slowloris" \
     "Low-bandwidth HTTP denial-of-service tester" help "slowloris --help" \
     "run slowloris example.com."
+write_tool cadaver web applications-internet "Cadaver" \
+    "WebDAV probing and upload client" run "cadaver" ""
+write_tool nghttp2 web applications-internet "nghttp2 Client" \
+    "HTTP/2 inspection and load testing" help "nghttp --help" \
+    "run nghttp -v https://example.com."
 
 # Passwords.
 write_tool hashcat passwords dialog-password "Hashcat" \
@@ -262,6 +289,12 @@ write_tool fcrackzip passwords dialog-password "fcrackzip" \
 write_tool pdfcrack passwords dialog-password "PDFCrack" \
     "PDF password recovery" help "pdfcrack --help" \
     "run pdfcrack -f document.pdf -w wordlist.txt."
+write_tool patator passwords applications-internet "Patator" \
+    "Multi-protocol brute forcer" help "patator --help" \
+    "run patator ssh_login host=127.0.0.1 user=root password=FILE0 0=wordlist.txt."
+write_tool princeprocessor passwords applications-internet "PRINCEprocessor" \
+    "PRINCE password candidate generator" help "princeprocessor --help" \
+    "run princeprocessor --elem-cnt-min=1 < dict.txt."
 
 # Wireless.
 write_tool aircrack wireless network-wireless "Aircrack-ng" \
@@ -293,6 +326,8 @@ write_tool mdk3 wireless network-wireless "MDK3" \
     "run sudo mdk3 wlan0 b -f blacklist.txt."
 write_tool linssid wireless network-wireless "LinSSID" \
     "Graphical wireless network scanner" gui "linssid" ""
+write_tool cutesdr wireless network-wireless "CuteSDR" \
+    "SDR demodulation and spectrum display" gui "CuteSdr" ""
 
 # Sniffing and MITM.
 write_tool wireshark sniffing wireshark "Wireshark" \
@@ -326,6 +361,14 @@ write_tool nfdump sniffing network-wired "nfdump" \
 write_tool suricata sniffing network-wired "Suricata" \
     "Intrusion detection and prevention engine" help "suricata --help" \
     "run sudo suricata -i eth0."
+write_tool sngrep sniffing network-wired "Sngrep" \
+    "SIP call flow viewer" run "sngrep" ""
+write_tool sipsak sniffing network-wired "SipSAK" \
+    "SIP message crafting and probing" help "sipsak -h" \
+    "run sipsak -s sip:user@example.com."
+write_tool sipp sniffing network-wired "SIPp" \
+    "SIP protocol and load testing" help "sipp -h" \
+    "run sipp -sn uac 127.0.0.1."
 
 # Forensics.
 write_tool binwalk forensics drive-harddisk "Binwalk" \
@@ -358,6 +401,24 @@ write_tool yara forensics security-high "YARA" \
     "run yara rules.yar sample.bin."
 write_tool guymager forensics drive-harddisk "Guymager" \
     "Graphical forensic disk imager" gui "guymager" ""
+write_tool plaso forensics drive-harddisk "Plaso" \
+    "Super timeline generation" help "plaso-log2timeline --help" \
+    "run plaso-log2timeline plaso.dump /path/to/evidence."
+write_tool evtx forensics drive-harddisk "EVTX Parser" \
+    "Windows Event Log parsing" help "evtx_dump.py --help" \
+    "run evtx_dump.py Security.evtx."
+write_tool regshell forensics drive-harddisk "Registry Shell" \
+    "Offline Windows registry inspection" help "regshell --help" \
+    "run regshell -F NTUSER.DAT."
+write_tool dumpet forensics drive-harddisk "Dumpet" \
+    "Bootable CD and ISO image inspection" help "dumpet --help" \
+    "run dumpet image.iso."
+write_tool qpdf forensics drive-harddisk "QPDF" \
+    "PDF structure inspection and decryption" help "qpdf --help" \
+    "run qpdf --check file.pdf."
+write_tool exifprobe forensics drive-harddisk "ExifProbe" \
+    "Image metadata inspection" help "exifprobe -h" \
+    "run exifprobe photo.jpg."
 
 # Reverse engineering.
 write_tool gdb reversing applications-development "GDB" \
@@ -383,6 +444,65 @@ write_tool procyon reversing applications-development "Procyon Decompiler" \
 write_tool cstool reversing applications-development "cstool" \
     "Capstone disassembly and assembly front end" help "cstool --help" \
     "run cstool x64 '90 90 c3'."
+write_tool edb reversing applications-development "EDB Debugger" \
+    "Qt GUI x86/x64 debugger" gui "edb" ""
+write_tool checksec reversing applications-development "checksec" \
+    "Executable exploit-mitigation checker" help "checksec --help" \
+    "run checksec --file=/bin/ls."
+write_tool abidumper reversing applications-development "ABI Dumper" \
+    "Dump ELF ABI/DWARF information" help "abi-dumper -h" \
+    "run abi-dumper ./lib.so -o abi.dump."
+write_tool vtabledumper reversing applications-development "VTable Dumper" \
+    "List C++ virtual table contents" help "vtable-dumper --help" \
+    "run vtable-dumper /usr/lib/libstdc++.so.6."
+write_tool cgdb reversing applications-development "CGDB" \
+    "Curses GDB frontend" run "cgdb" ""
+write_tool seergdb reversing applications-development "SeerGDB" \
+    "Graphical GDB frontend" gui "seergdb" ""
+write_tool wxhexeditor reversing applications-development "wxHexEditor" \
+    "Hex editor for large files and images" gui "wxHexEditor" ""
+write_tool z3 reversing applications-development "Z3" \
+    "SMT constraint solver for binary analysis" help "z3 -h" \
+    "run z3 -in."
+write_tool scanmem reversing applications-development "Scanmem" \
+    "Search and patch running process memory" run "scanmem" ""
+
+# Hardware and embedded.
+write_tool cardpeek hardware drive-removable-media-usb "CardPeek" \
+    "Smartcard ISO7816 content reader" gui "cardpeek" ""
+write_tool esptool hardware applications-development "esptool" \
+    "ESP8266/ESP32 firmware tool" help "esptool --help" \
+    "run esptool --port /dev/ttyUSB0 chip-id."
+write_tool dfuutil hardware applications-development "DFU-Util" \
+    "USB DFU firmware flashing" help "dfu-util --help" \
+    "run dfu-util -l."
+write_tool dfuprogrammer hardware applications-development "dfu-programmer" \
+    "Atmel USB DFU programmer" help "dfu-programmer --help" \
+    "run dfu-programmer atmega32u4 flash firmware.hex."
+write_tool stlink hardware applications-development "ST-Link Tools" \
+    "STM32 flashing and probing" help "st-info --help" \
+    "run st-info --probe."
+write_tool stlinkgui hardware applications-development "ST-Link GUI" \
+    "Graphical ST-Link flashing tool" gui "stlink-gui" ""
+write_tool qflipper hardware drive-removable-media-usb "qFlipper" \
+    "Flipper Zero device manager" gui "qFlipper" ""
+write_tool adb hardware applications-development "ADB" \
+    "Android Debug Bridge" help "adb --help" \
+    "run adb devices."
+write_tool dexdump hardware applications-development "DEXDump" \
+    "Android DEX disassembly" help "dexdump -h" \
+    "run dexdump classes.dex."
+write_tool rtl433 hardware network-wired "RTL_433" \
+    "433 MHz ISM and IoT device decoder" help "rtl_433 -h" \
+    "run rtl_433 -F json."
+write_tool canutils hardware network-wired "CAN Utils" \
+    "SocketCAN automotive bus tools" help "candump --help" \
+    "run candump can0."
+write_tool usbview hardware drive-removable-media-usb "USBView" \
+    "USB device tree viewer" gui "usbview" ""
+write_tool nfclist hardware drive-removable-media-usb "NFC List" \
+    "List and scan NFC devices" help "nfc-list -h" \
+    "run nfc-list."
 
 # Anonymity and tunnels.
 write_tool tor anonymity tor "Tor" \
@@ -406,6 +526,10 @@ write_tool sshuttle anonymity network-vpn "sshuttle" \
 write_tool onionshare anonymity applications-internet "OnionShare CLI" \
     "Share files or sites over Tor" help "onionshare-cli --help" \
     "run onionshare-cli file.pdf."
+write_tool nyx anonymity network-vpn "Nyx" \
+    "Tor relay and connection monitor" run "nyx" ""
+write_tool torbrowser anonymity network-vpn "Tor Browser Launcher" \
+    "Download and launch Tor Browser" gui "torbrowser-launcher" ""
 
 # Firewall and hardening.
 write_tool gufw hardening gufw "Gufw" \
@@ -430,7 +554,7 @@ write_tool cscli hardening security-high "CrowdSec CLI" \
     "run sudo cscli decisions list."
 write_tool oscap hardening security-high "OpenSCAP" \
     "SCAP security compliance scanner" help "oscap --help" \
-    "run oscap info /usr/share/xml/scap/ssg/content/ssg-debian13-ds.xml."
+    "run oscap info /usr/share/xml/scap/ssg/content/ssg-debian12-ds.xml."
 write_tool spectre hardening security-high "Spectre/Meltdown Checker" \
     "Check CPU vulnerability mitigations" help "spectre-meltdown-checker --help" \
     "run sudo spectre-meltdown-checker."
@@ -440,6 +564,24 @@ write_tool bwrap hardening security-high "Bubblewrap" \
 write_tool tripwire hardening security-high "Tripwire" \
     "File integrity monitoring" help "tripwire --help" \
     "configure /etc/tripwire/twcfg.txt, then run sudo tripwire --init."
+write_tool usbguard hardening preferences-system-privacy "USBGuard" \
+    "USB device authorization policy" help "usbguard --help" \
+    "run sudo usbguard list-devices."
+write_tool debsecan hardening preferences-system-privacy "Debsecan" \
+    "Debian security vulnerability audit" help "debsecan --help" \
+    "run debsecan --suite trixie."
+write_tool bandit hardening applications-development "Bandit" \
+    "Python security static analyzer" help "bandit --help" \
+    "run bandit -r /path/to/code."
+write_tool flawfinder hardening applications-development "Flawfinder" \
+    "C/C++ security static analyzer" help "flawfinder --help" \
+    "run flawfinder /path/to/src."
+write_tool suricataupdate hardening network-wired "Suricata Update" \
+    "Fetch and compile IDS rules" help "suricata-update --help" \
+    "run sudo suricata-update."
+write_tool bpftrace hardening preferences-system-privacy "bpftrace" \
+    "eBPF runtime tracing" help "bpftrace --help" \
+    "run sudo bpftrace -l."
 
 # A ready shell at the top level of the menu.
 cat > "$APPS/eagle-security-shell.desktop" <<'EOF'
@@ -500,6 +642,11 @@ cat > "$MERGED/eagle-security.menu" <<'EOF'
         <Name>Reverse Engineering</Name>
         <Directory>eagle-reversing.directory</Directory>
         <Include><Category>X-Eagle-Reversing</Category></Include>
+    </Menu>
+    <Menu>
+        <Name>Hardware and Embedded</Name>
+        <Directory>eagle-hardware.directory</Directory>
+        <Include><Category>X-Eagle-Hardware</Category></Include>
     </Menu>
     <Menu>
         <Name>Anonymity and Tunnels</Name>

@@ -13,8 +13,18 @@ WORK="${UEFI_WORK:-$ROOT/out/uefi-smoke}"
 LOG="$WORK/serial.log"
 QEMU_LOG="$WORK/qemu.log"
 
-iso="${UEFI_ISO:-$(ls "$ROOT"/out/eagle-os-*.iso 2>/dev/null | head -n1 || true)}"
+# UEFI_ISO=<path> overrides; otherwise the newest ISO wins.
+iso="${UEFI_ISO:-}"
+if [ -z "$iso" ]; then
+    shopt -s nullglob
+    candidates=("$ROOT"/out/eagle-os-*.iso)
+    shopt -u nullglob
+    if [ "${#candidates[@]}" -gt 0 ]; then
+        iso="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n1)"
+    fi
+fi
 [ -n "$iso" ] || { echo "no ISO found (set UEFI_ISO or build out/eagle-os-*.iso)" >&2; exit 1; }
+[ -f "$iso" ] || { echo "ISO not found: $iso (set UEFI_ISO or build out/eagle-os-*.iso)" >&2; exit 1; }
 
 command -v qemu-system-x86_64 >/dev/null 2>&1 || {
     echo "qemu-system-x86_64 not installed" >&2

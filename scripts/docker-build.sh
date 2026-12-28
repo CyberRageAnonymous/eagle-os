@@ -14,11 +14,31 @@ command -v docker >/dev/null 2>&1 || {
 }
 
 shopt -s nullglob
-debs=(out/kernel/linux-image-*.deb)
+all_debs=(out/kernel/linux-image-*.deb)
+debs=()
+for deb in "${all_debs[@]}"; do
+    case "$deb" in
+        *-dbg*) continue ;; # debug-info packages are not bootable kernel images
+    esac
+    debs+=("$deb")
+done
 if [ "${#debs[@]}" -eq 0 ]; then
-    echo "No kernel packages found. Build them first: ./scripts/build-kernel.sh" >&2
+    if [ "${#all_debs[@]}" -eq 0 ]; then
+        echo "No kernel packages found. Build them first: ./scripts/build-kernel.sh" >&2
+    else
+        echo "No usable kernel packages in out/kernel (only *-dbg* debs: ${all_debs[*]##*/})." >&2
+        echo "Rebuild without debug packages: ./scripts/build-kernel.sh" >&2
+    fi
     exit 1
 fi
+echo "Staged kernel packages:"
+for deb in "${debs[@]}"; do
+    printf '  %s\n' "${deb##*/}"
+done
+
+# Compile the Rust helper binaries in a clean trixie container first; build.sh
+# stages out/helpers over the script fallbacks and gates the squashfs.
+bash scripts/build-helpers.sh
 
 docker run --privileged --rm \
     -v "$ROOT":/build \

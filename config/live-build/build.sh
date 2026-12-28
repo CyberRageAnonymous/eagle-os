@@ -9,13 +9,17 @@
 #   WORK         build directory            (default: <repo>/work/iso)
 #   OUT          output directory           (default: <repo>/out)
 #   KERNEL_DEBS  directory with kernel .debs (default: <repo>/out/kernel)
+#   HELPERS_DIR  directory with Rust helper binaries (default: <repo>/out/helpers)
 #   VERSION      image version string       (default: VERSION_ID from branding)
+#   COMPRESSION  squashfs compression xz|zstd (default: xz; xz keeps ISOs small)
+#   SQUASHFS_LEVEL  optional mksquashfs compression level
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 WORK="${WORK:-$ROOT/work/iso}"
 OUT="${OUT:-$ROOT/out}"
 KERNEL_DEBS="${KERNEL_DEBS:-$ROOT/out/kernel}"
+HELPERS_DIR="${HELPERS_DIR:-$ROOT/out/helpers}"
 
 log()  { printf '\033[1;36m[iso]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;35m[iso:warn]\033[0m %s\n' "$*" >&2; }
@@ -23,13 +27,22 @@ die()  { printf '\033[1;31m[iso:error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "must run as root (debootstrap needs it)"
 
-VERSION="${VERSION:-$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
-    "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)}"
-VERSION="${VERSION:-1.0}"
+BRAND_VERSION="$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
+    "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)"
+VERSION="${VERSION:-${BRAND_VERSION:-1.0.1}}"
 IMAGE_NAME="eagle-os"
 DISTRIBUTION="trixie"
+SQUASHFS_COMPRESSION="${COMPRESSION:-xz}"
+case "$SQUASHFS_COMPRESSION" in
+    xz|zstd) ;;
+    *) die "unsupported COMPRESSION '$SQUASHFS_COMPRESSION' (expected xz or zstd)" ;;
+esac
+SQUASHFS_LEVEL="${SQUASHFS_LEVEL:-}"
+if [ -n "$SQUASHFS_LEVEL" ] && ! [[ "$SQUASHFS_LEVEL" =~ ^[0-9]+$ ]]; then
+    die "SQUASHFS_LEVEL must be a number"
+fi
 
-for tool in lb debootstrap mksquashfs xorriso; do
+for tool in lb debootstrap mksquashfs xorriso file; do
     command -v "$tool" >/dev/null 2>&1 || die "missing tool: $tool"
 done
 
@@ -40,6 +53,23 @@ log "Preparing build tree: $WORK"
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT"
 cp -a "$ROOT/config" "$WORK/config"
+
+# Stage the Rust helper binaries over the Bash/Python fallbacks copied from
+# config/. scripts/build-helpers.sh builds them in a trixie container so they
+# link against the target glibc.
+HELPER_BINS=(eagle-info eagle-wallpaper-init eagle-xfdesktop eagle-trust-launchers)
+[ -d "$HELPERS_DIR" ] || die "helper directory not found: $HELPERS_DIR (run scripts/build-helpers.sh)"
+for helper in "${HELPER_BINS[@]}"; do
+    src="$HELPERS_DIR/$helper"
+    [ -f "$src" ] && [ -x "$src" ] || die "missing executable helper binary: $src"
+    desc="$(file -b "$src" 2>/dev/null || true)"
+    case "$desc" in
+        "ELF 64-bit LSB "*"x86-64"*) ;;
+        *) die "helper $src is not an x86-64 ELF binary ($desc)" ;;
+    esac
+    install -m 0755 "$src" "$WORK/config/includes.chroot/usr/local/bin/$helper"
+done
+log "Staged Rust helper binaries: ${HELPER_BINS[*]}"
 
 # The kernel ships as local packages, not from the archive. The debug
 # package (~1 GB) is not the kernel image.
@@ -64,7 +94,13 @@ case "$KREL" in
     *) die "unexpected kernel release '$KREL' (expected a -eagle suffix)" ;;
 esac
 KERNEL_PACKAGE="linux-image-${KREL%-"$KERNEL_FLAVOUR"}"
-log "Kernel package: ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} (${KERNEL_DEB})"
+KERNEL_DEB_VERSION="${KERNEL_DEB#*_}"
+KERNEL_DEB_VERSION="${KERNEL_DEB_VERSION%%_*}"
+case "$KERNEL_DEB_VERSION" in
+    "${VERSION}-"*) ;;
+    *) die "kernel package version '$KERNEL_DEB_VERSION' does not match image version '$VERSION' (stale kernel .deb in $KERNEL_DEBS?)" ;;
+esac
+log "Kernel package: ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR} ${KERNEL_DEB_VERSION} (${KERNEL_DEB})"
 
 # Stage only the image package; debug, headers and linux-libc-dev stay out.
 mkdir -p "$WORK/config/packages.chroot"
@@ -207,13 +243,17 @@ ARGS=(
     --memtest none
     --apt-indices false
     --checksums sha256
-    --compression xz
+    --chroot-squashfs-compression-type "$SQUASHFS_COMPRESSION"
     --debootstrap-options "--variant=minbase"
 )
 
+if [ -n "$SQUASHFS_LEVEL" ]; then
+    ARGS+=(--chroot-squashfs-compression-level "$SQUASHFS_LEVEL")
+fi
 if has_opt "--apt-recommends"; then
     ARGS+=(--apt-recommends false)
 fi
+log "Squashfs compression: ${SQUASHFS_COMPRESSION}${SQUASHFS_LEVEL:+ (level $SQUASHFS_LEVEL)}"
 # Secure Boot: live-build ships shim + signed GRUB, but our custom kernel is
 # unsigned, so firmware would reject it. Boot with Secure Boot disabled.
 log "UEFI Secure Boot: shim present, custom kernel unsigned (disable Secure Boot to boot)"
@@ -250,6 +290,193 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         log "OK: /etc/os-release is branded"
     else
         warn "could not confirm branded /etc/os-release in squashfs"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/os-release 2>/dev/null |
+        grep -qxF "VERSION_ID=\"${VERSION}\""; then
+        log "OK: /etc/os-release VERSION_ID matches ${VERSION}"
+    else
+        die "/etc/os-release VERSION_ID does not match image version ${VERSION}"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/os-release 2>/dev/null |
+        grep -qxF 'VERSION_CODENAME=genesis'; then
+        log "OK: /etc/os-release codename is genesis"
+    else
+        die "/etc/os-release VERSION_CODENAME is not genesis"
+    fi
+    # The custom kernel package Provides wireguard-modules, so apt must not
+    # pull a stock Debian kernel alongside it. Only the Eagle kernel package,
+    # its /boot files and its module tree may exist in the image.
+    image_kernel_pkgs="$(unsquashfs -cat "$SQUASH" var/lib/dpkg/status 2>/dev/null |
+        awk '/^Package: linux-image/ { print $2 }' | sort)"
+    if [ "$image_kernel_pkgs" = "${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}" ]; then
+        log "OK: only the Eagle kernel package is installed"
+    else
+        printf '%s\n' "$image_kernel_pkgs" >&2
+        die "unexpected kernel packages in image (expected only ${KERNEL_PACKAGE}-${KERNEL_FLAVOUR})"
+    fi
+    if unsquashfs -cat "$SQUASH" var/lib/dpkg/status 2>/dev/null |
+        awk -v pkg="${KERNEL_PACKAGE}-${KERNEL_FLAVOUR}" '
+            BEGIN { RS = ""; FS = "\n"; found = 0 }
+            {
+                is_pkg = 0
+                has_provides = 0
+                for (i = 1; i <= NF; i++) {
+                    if ($i == "Package: " pkg) is_pkg = 1
+                    if ($i ~ /^Provides: .*wireguard-modules/) has_provides = 1
+                }
+                if (is_pkg && has_provides) found = 1
+            }
+            END { exit !found }
+        '; then
+        log "OK: Eagle kernel package provides wireguard-modules"
+    else
+        die "Eagle kernel package does not declare Provides: wireguard-modules"
+    fi
+    boot_kernel_files="$(unsquashfs -ll "$SQUASH" boot 2>/dev/null |
+        grep -oE 'squashfs-root/boot/(vmlinuz|initrd\.img|config|System\.map)-[^/[:space:]]+' |
+        sed 's#.*/##' | sort -u)"
+    expected_boot_files="$(printf 'System.map-%s\nconfig-%s\ninitrd.img-%s\nvmlinuz-%s\n' \
+        "$KREL" "$KREL" "$KREL" "$KREL")"
+    if [ "$boot_kernel_files" = "$expected_boot_files" ]; then
+        log "OK: /boot contains only the ${KREL} kernel and initramfs"
+    else
+        printf '%s\n' "$boot_kernel_files" >&2
+        die "/boot contains unexpected or missing kernel artifacts (expected only ${KREL})"
+    fi
+    module_dirs="$(unsquashfs -ll "$SQUASH" usr/lib/modules 2>/dev/null |
+        grep -oE 'squashfs-root/usr/lib/modules/[^/[:space:]]+$' |
+        sed 's#.*/##' | sort -u)"
+    if [ "$module_dirs" = "$KREL" ]; then
+        log "OK: /usr/lib/modules contains only the ${KREL} module tree"
+    else
+        printf '%s\n' "$module_dirs" >&2
+        die "/usr/lib/modules contains unexpected kernel module trees"
+    fi
+    # Boot-time services, timers and sockets: only intentional units may be
+    # enabled. Package postinst scripts in the chroot otherwise enable mail,
+    # proxy, flow, DNS, integrity and optional security daemons on a live ISO.
+    unit_links="$(unsquashfs -ll "$SQUASH" etc/systemd/system 2>/dev/null |
+        awk '/ -> / {
+            for (i = 1; i <= NF; i++)
+                if ($i == "->") { print $(i - 1); break }
+        }')"
+    forbidden_units=(
+        certmonger.service certspotter.service
+        exim4.service exim4-base.service exim4-base.timer
+        ffproxy.service fwlogwatch.service gnunet.service mosquitto.service
+        nfdump.service notus-scanner.service openvpn.service
+        proxsmtp.service proxsmtp.target samhain.service
+        shadowsocks-libev.service softflowd.service stunnel.target
+        xinetd.service dnscrypt-proxy-resolvconf.service
+        dnss.service dnss.socket rsyslog.service
+        lm-sensors.service smartmontools.service uuidd.service uuidd.socket
+        cron.service acpi-support.service
+        nvmefc-boot-connections.service nvmf-autoconnect.service
+        blueman-mechanism.service
+        clamav-freshclam-once.service clamav-freshclam-once.timer
+        chkrootkit.service chkrootkit.timer lynis.service lynis.timer
+        privoxy-cleanup.service privoxy-cleanup.timer
+        xfs_scrub_all.service xfs_scrub_all.timer
+        dpkg-db-backup.service dpkg-db-backup.timer
+        logrotate.service logrotate.timer fstrim.service fstrim.timer
+        avahi-daemon.service avahi-daemon.socket iodined.service
+        usbguard.service usbguard-dbus.service
+    )
+    still_enabled=()
+    for unit in "${forbidden_units[@]}"; do
+        if printf '%s\n' "$unit_links" |
+            grep -qE "\\.wants/${unit//./\\.}\$"; then
+            still_enabled+=("$unit")
+        fi
+    done
+    if [ "${#still_enabled[@]}" -eq 0 ]; then
+        log "OK: unintended daemons, timers and sockets are not enabled"
+    else
+        printf '%s\n' "${still_enabled[@]}" >&2
+        die "unintended units are still enabled in the image"
+    fi
+    stale_aliases=()
+    for alias in dbus-org.freedesktop.Avahi.service syslog.service smartd.service; do
+        if printf '%s\n' "$unit_links" |
+            grep -qE "/etc/systemd/system/${alias//./\\.}\$"; then
+            stale_aliases+=("$alias")
+        fi
+    done
+    if [ "${#stale_aliases[@]}" -eq 0 ]; then
+        log "OK: stale masked-unit and syslog aliases are absent"
+    else
+        printf '%s\n' "${stale_aliases[@]}" >&2
+        die "stale unit aliases remain in the image"
+    fi
+    for required_link in \
+        multi-user.target.wants/NetworkManager.service \
+        bluetooth.target.wants/bluetooth.service \
+        sockets.target.wants/cups.socket \
+        multi-user.target.wants/ufw.service \
+        multi-user.target.wants/auditd.service \
+        sysinit.target.wants/apparmor.service; do
+        if printf '%s\n' "$unit_links" |
+            grep -qxF "squashfs-root/etc/systemd/system/$required_link"; then
+            continue
+        fi
+        die "required enablement link is missing: $required_link"
+    done
+    log "OK: networking, Bluetooth, CUPS socket, firewall, auditd and AppArmor stay enabled"
+    autostart_paths="$(unsquashfs -ll "$SQUASH" etc/xdg/autostart 2>/dev/null |
+        grep -oE 'squashfs-root/etc/xdg/autostart/[^[:space:]]+' | sort -u)"
+    pruned_autostart=(blueman.desktop solaar.desktop print-applet.desktop
+        opensnitch_ui.desktop usbauth-notifier.desktop kglobalacceld.desktop
+        org.gnome.SettingsDaemon.DiskUtilityNotify.desktop)
+    leaked_autostart=()
+    for entry in "${pruned_autostart[@]}"; do
+        if printf '%s\n' "$autostart_paths" |
+            grep -qxF "squashfs-root/etc/xdg/autostart/$entry"; then
+            leaked_autostart+=("$entry")
+        fi
+    done
+    if [ "${#leaked_autostart[@]}" -eq 0 ]; then
+        log "OK: optional tray applets are not auto-started"
+    else
+        printf '%s\n' "${leaked_autostart[@]}" >&2
+        die "pruned XDG autostart entries are still present"
+    fi
+    for entry in eagle-trust-launchers.desktop eagle-wallpaper.desktop \
+        nm-applet.desktop lxpolkit.desktop light-locker.desktop \
+        xfsettingsd.desktop xfce4-power-manager.desktop xfce4-notifyd.desktop; do
+        if printf '%s\n' "$autostart_paths" |
+            grep -qxF "squashfs-root/etc/xdg/autostart/$entry"; then
+            continue
+        fi
+        die "required XDG autostart entry is missing: $entry"
+    done
+    log "OK: required Xfce and Eagle autostart entries remain"
+    # The Rust helpers must be the x86-64 ELF binaries staged at build time,
+    # not the readable script fallbacks. eagle-trust-launchers calls gio, so
+    # its package must be in the image.
+    rm -rf "$WORK/helpers-check"
+    if unsquashfs -no-progress -d "$WORK/helpers-check" "$SQUASH" \
+        "${HELPER_BINS[@]/#/usr/local/bin/}" >/dev/null 2>&1; then
+        for helper in "${HELPER_BINS[@]}"; do
+            staged="$WORK/helpers-check/usr/local/bin/$helper"
+            [ -f "$staged" ] && [ -x "$staged" ] ||
+                die "image helper is missing or not executable: /usr/local/bin/$helper"
+            desc="$(file -b "$staged" 2>/dev/null || true)"
+            case "$desc" in
+                "ELF 64-bit LSB "*"x86-64"*) ;;
+                *) die "image helper is not an x86-64 ELF binary: /usr/local/bin/$helper ($desc)" ;;
+            esac
+            cmp -s "$staged" "$HELPERS_DIR/$helper" ||
+                die "image helper differs from the staged Rust binary: /usr/local/bin/$helper"
+        done
+        log "OK: Rust helpers are installed as x86-64 ELF binaries"
+    else
+        die "could not extract the helper binaries from the squashfs image"
+    fi
+    if unsquashfs -ll "$SQUASH" usr/bin/gio 2>/dev/null |
+        grep -q 'squashfs-root/usr/bin/gio$'; then
+        log "OK: gio is installed for eagle-trust-launchers"
+    else
+        die "gio (/usr/bin/gio from libglib2.0-bin) is missing from the image"
     fi
     if unsquashfs -cat "$SQUASH" etc/hostname 2>/dev/null | grep -qx 'eagle-os'; then
         log "OK: hostname is eagle-os"

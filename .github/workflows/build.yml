@@ -42,6 +42,13 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-yaml shellcheck
+      - name: Ensure Rust toolchain
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            sudo apt-get install -y -qq cargo rustc
+          fi
+          cargo --version
+          rustc --version
       - name: Run repository lint
         run: bash scripts/lint.sh
 

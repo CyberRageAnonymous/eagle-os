@@ -916,7 +916,7 @@ write_fstab() {
 ask_language() {
     local choice
     choice=$(ui_menu "Language" \
-        "Eagle OS 1.0 is English-only. Choose the system language:" \
+        "Eagle OS 1.0.1 is English-only. Choose the system language:" \
         14 70 4 --default-item "$LANGUAGE_VALUE" \
         "en_US.UTF-8" "English (United States)") || return 10
     LANGUAGE_VALUE=$choice

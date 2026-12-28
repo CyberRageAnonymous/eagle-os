@@ -10,8 +10,21 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
 LOG="${LOG:-$ROOT/out/smoke-test.log}"
 
-iso="$(ls "$ROOT"/out/eagle-os-*.iso 2>/dev/null | head -n1 || true)"
-[ -n "$iso" ] || { echo "no ISO found in $ROOT/out" >&2; exit 1; }
+# Newest ISO wins when several builds are present; ISO=<path> overrides.
+iso="${ISO:-}"
+if [ -z "$iso" ]; then
+    shopt -s nullglob
+    candidates=("$ROOT"/out/eagle-os-*.iso)
+    shopt -u nullglob
+    if [ "${#candidates[@]}" -gt 0 ]; then
+        iso="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n1)"
+    fi
+fi
+[ -n "$iso" ] || {
+    echo "no ISO found in $ROOT/out (set ISO=<path> or build out/eagle-os-*.iso)" >&2
+    exit 1
+}
+[ -f "$iso" ] || { echo "ISO not found: $iso" >&2; exit 1; }
 
 command -v qemu-system-x86_64 >/dev/null 2>&1 || {
     echo "qemu-system-x86_64 not installed" >&2

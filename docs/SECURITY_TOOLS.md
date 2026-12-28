@@ -1,20 +1,20 @@
 # Security tools
 
-Eagle OS 1.0 ships a 529-entry penetration-testing and forensics toolkit on
-top of Debian 13 (trixie). The list is **144 core tools plus a 385-package
-extended toolkit**, covering major offensive, defensive, forensic, hardware
-and cryptography workflows while keeping the installed desktop usable on a
-2 GB machine.
+Eagle OS 1.0.1 ships a 594-entry penetration-testing and forensics toolkit on
+top of Debian 13 (trixie). The list is **144 core tools plus a 450-package
+extended toolkit** (385 entries from 1.0 plus 65 added in 1.0.1), covering
+major offensive, defensive, forensic, hardware and cryptography workflows
+while keeping the installed desktop usable on a 2 GB machine.
 
 The authoritative package list is
-`config/live-build/packages-security.list.chroot`. All 529 entries are Debian
+`config/live-build/packages-security.list.chroot`. All 594 entries are Debian
 trixie packages except `metasploit-framework`, which comes from the strictly
 pinned Kali build source. The base desktop list (`packages.list.chroot`) adds
 general-purpose tools such as GnuPG, the OpenSSH client, `curl`, `wget` and
 `jq`.
 
 Four names (`openssl`, `iw`, `rfkill`, `wireless-regdb`) also appear in the
-base or hardware lists; apt installs each package once. The 529 count is the
+base or hardware lists; apt installs each package once. The 594 count is the
 number of package entries in the security list, not the count of unique
 installed files or graphical applications.
 
@@ -40,7 +40,7 @@ installed files or graphical applications.
 | Python tooling | 2 | `python3-pip`, `pipx` |
 | Host hardening | 7 | `apparmor`, `apparmor-profiles`, `apparmor-utils`, `ufw`, `auditd`, `debsums`, `libpam-pwquality` |
 
-### Extended toolkit (385 entries)
+### Extended toolkit (385 entries from 1.0)
 
 | Extended category | Entries | Representative packages |
 | --- | --- | --- |
@@ -56,6 +56,23 @@ installed files or graphical applications.
 | Hardware, embedded and smartcard security | 10 | `avrdude`, `dislocker`, `i2c-tools`, `pcscd`, `pulseview`, `sigrok-cli`, `spi-tools`, `urjtag`, `zbarcam-gtk`, `zbarcam-qt` |
 | Hardening, defensive monitoring and network defense | 44 | `arno-iptables-firewall`, `blhc`, `bubblewrap`, `crowdsec`, `crowdsec-firewall-bouncer`, `debsigs`, `fail2ban`, `ferm`, `filtergen`, `firehol`, `firejail`, `firetools`, `firewalld`, `fwknop-client`, `fwknop-server`, `iptables`, `nftables`, `openconnect`, `openfortivpn`, `openscap-scanner`, `opensnitch`, `opensnitch-ebpf-modules`, `portsentry`, `proxycheck`, `proxytrack`, `psad`, `python3-opensnitch-ui`, `seccomp`, `shorewall`, `shorewall6`, `spectre-meltdown-checker`, `sshguard`, `tripwire`, `usbauth`, `usbauth-notifier` |
 
+### 1.0.1 additions (65 entries)
+
+| Added category | Entries | Packages |
+| --- | --- | --- |
+| Recon, DNS and IPv6 | 9 | `dnstwist`, `dnsdiag`, `dnsviz`, `dnsperf`, `dnsdbq`, `urlscan`, `dnsmap`, `arping`, `thc-ipv6` |
+| Web, HTTP/2 and VoIP | 5 | `cadaver`, `nghttp2-client`, `sipsak`, `sip-tester`, `sofia-sip-bin` |
+| Password attacks | 2 | `princeprocessor`, `patator` |
+| Reverse engineering and binary analysis | 11 | `edb-debugger`, `checksec`, `elfkickers`, `vtable-dumper`, `abi-dumper`, `cgdb`, `seergdb`, `wxhexeditor`, `z3`, `python3-z3`, `scanmem` |
+| Forensics and file analysis | 10 | `python3-plaso`, `registry-tools`, `python3-evtx`, `dumpet`, `qpdf`, `python3-pdfminer`, `python3-msoffcrypto-tool`, `python3-exifread`, `exifprobe`, `exiflooter` |
+| Hardware, embedded, NFC, mobile and SDR | 17 | `libnfc-bin`, `libfreefare-bin`, `cardpeek`, `esptool`, `dfu-util`, `dfu-programmer`, `stlink-tools`, `stlink-gui`, `qflipper`, `adb`, `dexdump`, `dexlist`, `rtl-433`, `cutesdr`, `can-utils`, `usbview`, `sigrok-firmware-fx2lafw` |
+| Hardening, auditing and anonymity | 11 | `usbguard`, `suricata-update`, `debsecan`, `python3-bandit`, `flawfinder`, `ssg-debian`, `nyx`, `torbrowser-launcher`, `mimic`, `scanlogd`, `bpftrace` |
+
+The 65 direct additions select about 171 packages including transitive
+dependencies (roughly +193 MB installed and +47 MB download in the apt
+dry-run). All come from Debian trixie; no new Kali packages were added.
+`ssg-base` is pulled by `ssg-debian` for the OpenSCAP contents.
+
 Some entries are libraries, Python bindings, plugins or support packages
 rather than standalone commands (for example `python3-*`, `*-common`,
 `openssl-provider-*`, `soapysdr-module-*`). They are part of the toolkit for
@@ -64,7 +81,7 @@ complete inventory.
 
 ## Launchers and the applications menu
 
-The image installs 99 curated tool launchers plus a **Security Shell**
+The image installs 149 curated tool launchers plus a **Security Shell**
 terminal launcher under **Applications > Eagle Security**. The hook
 `config/hooks/normal/0250-security-menu.hook.chroot` generates them from a
 single table; a launcher is skipped if its command is not installed,
@@ -72,24 +89,28 @@ so no broken entries reach the menu.
 
 | Menu category | Launchers | Examples |
 | --- | --- | --- |
-| Recon and Scanning | 19 | Nmap, Zenmap, Masscan, Netdiscover, DNSRecon, WHOIS, ARP Scan, FPing, Hping3, Zmap, Sublist3r, Wafw00f, Dirsearch, testssl.sh, Recon-ng |
-| Web and Exploitation | 9 | Metasploit Framework, SQLMap, Nikto, Gobuster, FFUF, Wfuzz, WhatWeb, WebSploit, Slowloris |
-| Passwords | 13 | Hashcat, John the Ripper, Hydra, Medusa, Crunch, Ncrack, HashID, Ophcrack, KeePassXC, RHash, fcrackzip, PDFCrack |
-| Wireless | 10 | Aircrack-ng, Reaver, Bully, HCXDumptool, HCXPCAPNGTool, MAC Changer, MDK3, MDK4, Wifite, LinSSID |
-| Sniffing and MITM | 11 | Wireshark, TShark, TCPDump, Bettercap, Ettercap, Netsniff-ng, p0f, tcpick, tcpflow, nfdump, Suricata |
-| Forensics | 11 | Binwalk, Foremost, Sleuth Kit (fls), TestDisk, ClamTK, RKHunter, Lynis, Hashdeep, ClamAV Scanner, YARA, Guymager |
-| Reverse Engineering | 8 | GDB, UPX, APKTool, ROPgadget, LLDB, Okteta, Procyon Decompiler, cstool |
-| Anonymity and Tunnels | 7 | Tor, Proxychains, OpenVPN, WireGuard, Torsocks, sshuttle, OnionShare CLI |
-| Firewall and Hardening | 11 | Gufw, UFW, AIDE, AppArmor Status, Fail2ban, Firejail, CrowdSec CLI, OpenSCAP, Spectre/Meltdown Checker, Bubblewrap, Tripwire |
+| Recon and Scanning | 25 | Nmap, Zenmap, Masscan, Netdiscover, DNSRecon, WHOIS, ARP Scan, FPing, Hping3, Zmap, Sublist3r, Wafw00f, Dirsearch, testssl.sh, Recon-ng, DNSTwist, DNSDiag, DNSViz, DNSMap, Arping, THC IPv6 Toolkit |
+| Web and Exploitation | 11 | Metasploit Framework, SQLMap, Nikto, Gobuster, FFUF, Wfuzz, WhatWeb, WebSploit, Slowloris, Cadaver, nghttp2 Client |
+| Passwords | 15 | Hashcat, John the Ripper, Hydra, Medusa, Crunch, Ncrack, HashID, Ophcrack, KeePassXC, RHash, fcrackzip, PDFCrack, Patator, PRINCEprocessor |
+| Wireless | 11 | Aircrack-ng, Reaver, Bully, HCXDumptool, HCXPCAPNGTool, MAC Changer, MDK3, MDK4, Wifite, LinSSID, CuteSDR |
+| Sniffing and MITM | 14 | Wireshark, TShark, TCPDump, Bettercap, Ettercap, Netsniff-ng, p0f, tcpick, tcpflow, nfdump, Suricata, Sngrep, SipSAK, SIPp |
+| Forensics | 17 | Binwalk, Foremost, Sleuth Kit (fls), TestDisk, ClamTK, RKHunter, Lynis, Hashdeep, ClamAV Scanner, YARA, Guymager, Plaso, EVTX Parser, Registry Shell, Dumpet, QPDF, ExifProbe |
+| Reverse Engineering | 17 | GDB, UPX, APKTool, ROPgadget, LLDB, Okteta, Procyon Decompiler, cstool, EDB Debugger, checksec, ABI Dumper, VTable Dumper, CGDB, SeerGDB, wxHexEditor, Z3, Scanmem |
+| Hardware and Embedded | 13 | CardPeek, esptool, DFU-Util, dfu-programmer, ST-Link Tools, ST-Link GUI, qFlipper, ADB, DEXDump, RTL_433, CAN Utils, USBView, NFC List |
+| Anonymity and Tunnels | 9 | Tor, Proxychains, OpenVPN, WireGuard, Torsocks, sshuttle, OnionShare CLI, Nyx, Tor Browser Launcher |
+| Firewall and Hardening | 17 | Gufw, UFW, AIDE, AppArmor Status, Fail2ban, Firejail, CrowdSec CLI, OpenSCAP, Spectre/Meltdown Checker, Bubblewrap, Tripwire, USBGuard, Debsecan, Bandit, Flawfinder, Suricata Update, bpftrace |
 
 Most launchers open QTerminal with the tool's help text, a suggested example
 and a ready shell. Graphical tools (Zenmap, Ophcrack, KeePassXC, LinSSID,
-Wireshark, ClamTK, Guymager, Okteta and Gufw) start directly. Launcher mode
-does not mean a tool works without its hardware or configuration;
-for example OpenSCAP needs a SCAP content file and Tripwire needs a
-configuration and database initialization.
+Wireshark, ClamTK, Guymager, Okteta, Gufw, EDB Debugger, SeerGDB,
+wxHexEditor, ST-Link GUI, qFlipper, CardPeek, USBView, CuteSDR and Tor
+Browser Launcher) start directly. Launcher mode does not mean a tool
+works without its hardware or configuration; for example OpenSCAP needs
+a SCAP content file and Tripwire needs a configuration and database
+initialization. The trixie `ssg-debian` package supplies Debian 11 and 12
+SCAP content (`ssg-debian12-ds.xml`), not a Debian 13 datastream.
 
-The remaining packages in the 529-entry toolkit do not have dedicated menu
+The remaining packages in the 594-entry toolkit do not have dedicated menu
 entries; run them from QTerminal or any shell. To find a package's binaries:
 
 ```bash
@@ -118,7 +139,7 @@ sudo systemctl stop fail2ban
 | `fail2ban.service`, `crowdsec.service`, `crowdsec-firewall-bouncer.service`, `opensnitch.service`, `suricata.service`, `psad.service`, `portsentry.service`, `sshguard.service`, `fwknop-server.service` | Intrusion detection, banning and application-firewall services. Most need configuration before they are useful. |
 | `tor.service`, `snowflake-proxy.service`, `privoxy.service`, `tinyproxy.service`, `redsocks.service`, `dnscrypt-proxy.service`, `dnsproxy.service`, `stunnel4.service` | Anonymity, proxy, DNS and TLS tunnel daemons. Configure before enabling. |
 | `dnsmasq.service`, `hostapd.service`, `iwd.service` | Network and wireless access-point services. NetworkManager already handles ordinary Wi-Fi; avoid enabling `iwd` alongside it. |
-| `pcscd.service`, `usbauth.service`, `mandos.service`, `mandos-client.service`, `tangd.socket` | Smartcard, USB authorization and network-unlock services. Start `pcscd` when using a PC/SC reader or YubiKey. |
+| `pcscd.service`, `usbauth.service`, `usbguard.service`, `usbguard-dbus.service`, `mandos.service`, `mandos-client.service`, `tangd.socket` | Smartcard, USB authorization and network-unlock services. Start `pcscd` when using a PC/SC reader or YubiKey, or `usbguard` after writing a policy. |
 | `clamav-freshclam.timer`, `clamav-freshclam.service`, `clamav-daemon.service` | Antivirus daemon and signature updates. On-demand scans with `clamscan` or ClamTK still work; run `sudo freshclam` manually to update signatures. |
 | `postgresql.service` | Metasploit database backend. Start it before `msfdb init`. |
 
@@ -142,17 +163,23 @@ sudo ufw status verbose
   Wireless attacks also need an adapter and driver that support monitor mode
   and packet injection; `airmon-ng` reports what the driver allows.
 - **SDR and RF tools** (`rtl-sdr`, `hackrf`, `bladerf`, `airspy`, Airspy HF+,
-  `soapysdr-tools`, `gqrx-sdr`, `gnss-sdr`, `cubicsdr`, `quisk`, `ubertooth`)
-  need the matching USB radio hardware; most need udev rules or root access.
+  `soapysdr-tools`, `gqrx-sdr`, `gnss-sdr`, `cubicsdr`, `quisk`, `ubertooth`,
+  `cutesdr`, `rtl-433`, `sigrok-firmware-fx2lafw`) need the matching USB
+  radio, logic analyzer or ISM-band device; most need udev rules or root
+  access.
   `hackrf`, `bladerf`, `airspy`, `ubertooth` and similar packages may pull
   firmware, GNU Radio or Qt dependencies, which add considerable disk use.
 - **Hardware and embedded tools** (`flashrom`, `openocd`, `urjtag`,
-  `avrdude`, `i2c-tools`, `spi-tools`, `minicom`, `picocom`) need a supported
-  programmer, debug adapter or serial device and appropriate permissions
-  (root, `dialout`, or a udev rule).
-- **Smartcard, USB and Bluetooth tools** need the corresponding reader,
-  token, YubiKey, USB authorization device or Bluetooth adapter. Start
-  `pcscd` on demand when using a PC/SC smartcard reader.
+  `avrdude`, `i2c-tools`, `spi-tools`, `minicom`, `picocom`, `esptool`,
+  `dfu-util`, `dfu-programmer`, `stlink-tools`, `stlink-gui`, `adb`,
+  `can-utils`, `qflipper`, `usbview`) need a supported programmer, debug
+  adapter, mobile device or serial/CAN bus device and appropriate
+  permissions (root, `dialout`, or a udev rule).
+- **Smartcard, NFC, USB and Bluetooth tools** (`pcscd`, `cardpeek`,
+  `libnfc-bin`, `libfreefare-bin`, `usbguard`, `usbauth`) need the
+  corresponding reader, token, YubiKey, contactless tag, USB authorization
+  policy or Bluetooth adapter. Start `pcscd` on demand when using a PC/SC
+  smartcard reader.
 - **Cameras, barcode and RFID** tools (`zbar-tools`, `zbarcam-gtk`,
   `zbarcam-qt`, `mfoc`) need a camera or compatible reader.
 - **Some packages are Python modules or libraries** (see the package list)

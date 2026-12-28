@@ -1,6 +1,7 @@
 # Eagle OS - security / hacking toolkit
 # Debian 13 (trixie). One exact package name per line, no versions.
-# 529 package entries: 144 core tools plus a 385-package extended toolkit.
+# 594 package entries: 144 core tools plus a 450-package extended toolkit
+# (385 in 1.0 plus 65 additions in 1.0.1).
 # Every Debian package below was verified against the trixie archive in
 # a debian:trixie container; the complete base, desktop and security package
 # set passed `apt-get install -s --no-install-recommends` with 0 removals.
@@ -589,3 +590,82 @@ sshguard
 tripwire
 usbauth
 usbauth-notifier
+
+# --- 1.0.1 extended toolkit: recon, DNS and IPv6 (9) ---
+dnstwist
+dnsdiag
+dnsviz
+dnsperf
+dnsdbq
+urlscan
+dnsmap
+arping
+thc-ipv6
+
+# --- 1.0.1 extended toolkit: web, HTTP/2 and VoIP (5) ---
+cadaver
+nghttp2-client
+sipsak
+sip-tester
+sofia-sip-bin
+
+# --- 1.0.1 extended toolkit: password attacks (2) ---
+princeprocessor
+patator
+
+# --- 1.0.1 extended toolkit: reverse engineering and binary analysis (11) ---
+edb-debugger
+checksec
+elfkickers
+vtable-dumper
+abi-dumper
+cgdb
+seergdb
+wxhexeditor
+z3
+python3-z3
+scanmem
+
+# --- 1.0.1 extended toolkit: forensics and file analysis (10) ---
+python3-plaso
+registry-tools
+python3-evtx
+dumpet
+qpdf
+python3-pdfminer
+python3-msoffcrypto-tool
+python3-exifread
+exifprobe
+exiflooter
+
+# --- 1.0.1 extended toolkit: hardware, embedded, NFC, mobile and SDR (17) ---
+libnfc-bin
+libfreefare-bin
+cardpeek
+esptool
+dfu-util
+dfu-programmer
+stlink-tools
+stlink-gui
+qflipper
+adb
+dexdump
+dexlist
+rtl-433
+cutesdr
+can-utils
+usbview
+sigrok-firmware-fx2lafw
+
+# --- 1.0.1 extended toolkit: hardening, auditing and anonymity (11) ---
+usbguard
+suricata-update
+debsecan
+python3-bandit
+flawfinder
+ssg-debian
+nyx
+torbrowser-launcher
+mimic
+scanlogd
+bpftrace

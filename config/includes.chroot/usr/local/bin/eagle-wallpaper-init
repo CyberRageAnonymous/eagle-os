@@ -4,7 +4,7 @@
 # (including a user's own wallpaper choice) are never overwritten.
 set -u
 
-WALLPAPER=/usr/share/backgrounds/eagle/eagle-wallpaper.png
+WALLPAPER="${EAGLE_WALLPAPER:-/usr/share/backgrounds/eagle/eagle-wallpaper.png}"
 CHANNEL=xfce4-desktop
 log() { printf '[eagle-wallpaper] %s\n' "$*" >&2; }
 

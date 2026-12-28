@@ -23,21 +23,76 @@ enable_if_present() {
     fi
 }
 
+# Remove leftover enablement symlinks for a unit (including package-shipped
+# .wants links in /usr/lib) so masked units cannot be pulled in on boot.
+purge_unit_links() {
+    local unit="$1" dir link
+    for dir in /etc/systemd/system/*.wants /usr/lib/systemd/system/*.wants \
+               /lib/systemd/system/*.wants; do
+        [ -d "$dir" ] || continue
+        link="$dir/$unit"
+        if [ -L "$link" ]; then
+            rm -f "$link"
+            log "removed stale enablement link $link"
+        fi
+    done
+}
+
+# Remove a stale alias symlink in /etc/systemd/system (e.g. a D-Bus name or
+# smartd.service left behind by an earlier enablement).
+remove_stale_alias() {
+    local link="/etc/systemd/system/$1"
+    if [ -L "$link" ]; then
+        rm -f "$link"
+        log "removed stale alias $1"
+    fi
+}
+
 disable_if_present() {
-    local unit="$1"
+    local unit="$1" was_masked=0
     command -v systemctl >/dev/null 2>&1 || return 0
+    # systemctl disable ignores masked units; lift the mask just long enough
+    # to remove its enablement/alias symlinks, then restore it below.
+    if [ -L "/etc/systemd/system/$unit" ] && \
+       [ "$(readlink "/etc/systemd/system/$unit")" = "/dev/null" ]; then
+        was_masked=1
+        rm -f "/etc/systemd/system/$unit"
+    fi
     if unit_present "$unit"; then
         systemctl disable "$unit" >/dev/null 2>&1 || true
         log "disabled $unit"
+    fi
+    purge_unit_links "$unit"
+    if [ "$was_masked" -eq 1 ]; then
+        systemctl mask "$unit" >/dev/null 2>&1 || \
+            ln -sfn /dev/null "/etc/systemd/system/$unit"
+        log "masked $unit"
     fi
 }
 
 mask_if_present() {
     local unit="$1"
     command -v systemctl >/dev/null 2>&1 || return 0
+    if [ -L "/etc/systemd/system/$unit" ] && \
+       [ "$(readlink "/etc/systemd/system/$unit")" = "/dev/null" ]; then
+        return 0
+    fi
     if unit_present "$unit"; then
         systemctl mask "$unit" >/dev/null 2>&1 || true
         log "masked $unit"
+    fi
+}
+
+# Remove a system-wide XDG autostart entry; rm -f on a symlink removes only
+# the link, leaving the application launchable from the menu.
+remove_autostart() {
+    local entry="$1" path="/etc/xdg/autostart/$1"
+    if [ -L "$path" ] || [ -f "$path" ]; then
+        if rm -f "$path" 2>/dev/null; then
+            log "removed autostart $entry"
+        else
+            log "failed to remove autostart $entry"
+        fi
     fi
 }
 
@@ -159,6 +214,8 @@ disable_if_present dnsmasq.service
 disable_if_present hostapd.service
 disable_if_present pcscd.service
 disable_if_present usbauth.service
+disable_if_present usbguard.service
+disable_if_present usbguard-dbus.service
 disable_if_present tangd.socket
 disable_if_present mandos.service
 disable_if_present mandos-client.service
@@ -173,12 +230,97 @@ disable_if_present shorewall6.service
 disable_if_present firehol.service
 disable_if_present arno-iptables-firewall.service
 disable_if_present clamav-freshclam.timer
+
+# --- Optional security/network/mail/proxy/flow/integrity daemons -------------
+# All are installed for manual use but must not bind ports, run background
+# scanners/tunnels or consume RAM on the stateless live image.
+disable_if_present certmonger.service
+disable_if_present certspotter.service
+disable_if_present exim4.service
+disable_if_present exim4-base.service
+disable_if_present ffproxy.service
+disable_if_present fwlogwatch.service
+disable_if_present gnunet.service
+disable_if_present mosquitto.service
+disable_if_present nfdump.service
+disable_if_present notus-scanner.service
+disable_if_present openvpn.service
+disable_if_present proxsmtp.service
+disable_if_present proxsmtp.target
+disable_if_present samhain.service
+disable_if_present shadowsocks-libev.service
+disable_if_present softflowd.service
+disable_if_present stunnel.target
+disable_if_present xinetd.service
+# DNS resolvers/conf hooks conflict with NetworkManager-managed DNS.
+disable_if_present dnscrypt-proxy-resolvconf.service
+disable_if_present dnss.service
+disable_if_present dnss.socket
+# Journald is the only active syslog; rsyslog and its syslog.service alias
+# are unnecessary on a volatile live system.
+disable_if_present rsyslog.service
+# Storage/SMART/hwmon polling: TLP, udisks2 and the desktop cover these.
+disable_if_present lm-sensors.service
+disable_if_present smartmontools.service
+disable_if_present uuidd.service
+disable_if_present uuidd.socket
+# No scheduled cron jobs are needed on a live ISO; the housekeeping work is
+# driven by systemd timers, which are disabled below.
+disable_if_present cron.service
+# acpi-support duplicates TLP/acpid power handling (and is battery-only).
+disable_if_present acpi-support.service
+# NVMe-oF auto-connect has no configs on a live ISO and only probes at boot.
+disable_if_present nvmefc-boot-connections.service
+disable_if_present nvmf-autoconnect.service
+# Blueman's D-Bus mechanism is activated on demand; bluetoothd stays enabled.
+disable_if_present blueman-mechanism.service
+
+# --- Timers that fire at boot or do network/heavy work -----------------------
+disable_if_present clamav-freshclam-once.service
+disable_if_present clamav-freshclam-once.timer
+disable_if_present chkrootkit.service
+disable_if_present chkrootkit.timer
+disable_if_present exim4-base.timer
+disable_if_present lynis.service
+disable_if_present lynis.timer
+disable_if_present privoxy-cleanup.service
+disable_if_present privoxy-cleanup.timer
+disable_if_present xfs_scrub_all.service
+disable_if_present xfs_scrub_all.timer
+disable_if_present dpkg-db-backup.service
+disable_if_present dpkg-db-backup.timer
+disable_if_present logrotate.service
+disable_if_present logrotate.timer
+disable_if_present fstrim.service
+disable_if_present fstrim.timer
+
+# --- Stale enablement/alias links for masked units ---------------------------
+# Masked units are ignored by plain "systemctl disable", so clear their wants
+# links and D-Bus/alias symlinks explicitly before re-masking below.
+disable_if_present avahi-daemon.service
+disable_if_present avahi-daemon.socket
+disable_if_present iodined.service
+remove_stale_alias dbus-org.freedesktop.Avahi.service
+remove_stale_alias syslog.service
+remove_stale_alias smartd.service
+
 # earlyoom owns the low-memory policy; systemd-oomd can kill whole desktop
 # cgroups and make applications disappear under memory pressure.
 mask_if_present systemd-oomd.service
 mask_if_present systemd-oomd.socket
 mask_if_present avahi-daemon.service
 mask_if_present avahi-daemon.socket
+mask_if_present iodined.service
+
+# --- System-wide XDG autostart entries to drop -------------------------------
+# Keep the applications installed and launchable from the menu; only remove
+# their automatic startup in the live desktop session.
+for entry in blueman.desktop solaar.desktop print-applet.desktop \
+             opensnitch_ui.desktop usbauth-notifier.desktop \
+             kglobalacceld.desktop \
+             org.gnome.SettingsDaemon.DiskUtilityNotify.desktop; do
+    remove_autostart "$entry"
+done
 
 log "performance hook finished"
 exit 0

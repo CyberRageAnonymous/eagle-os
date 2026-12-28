@@ -139,6 +139,16 @@ def parse_os_release() -> tuple[str, str]:
     return version, codename
 
 
+def verify_iso_filename(filename: str, version: str) -> None:
+    """Fail when the artifact ISO was not built from this os-release version."""
+    expected = f"eagle-os-{version}-amd64.hybrid.iso"
+    if filename != expected:
+        raise ReleaseError(
+            f"artifact ISO {filename!r} does not match os-release version {version!r}; "
+            f"expected {expected!r}"
+        )
+
+
 def validate_download_url(value: str, repo: str) -> str:
     text = value.strip()
     if len(text) > 500 or any(char.isspace() for char in text):
@@ -347,6 +357,7 @@ def resolve(run_id: str, repo: str, token: str, download_url: str | None) -> dic
 
     filename, size_bytes, sha256 = inspect_artifact(repo, artifact, token)
     version, codename = parse_os_release()
+    verify_iso_filename(filename, version)
     if download_url:
         target = validate_download_url(download_url, repo)
     else:

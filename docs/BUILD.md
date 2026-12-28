@@ -8,7 +8,8 @@ This guide covers local builds and CI. An overview of the pipeline is in
 | Requirement | Needed for | Notes |
 | --- | --- | --- |
 | Debian trixie host or container | ISO | CI builds the ISO in `debian:trixie`; the kernel is built on `ubuntu-latest` |
-| Docker | ISO | Host user must be in the `docker` group; the container runs with `--privileged` |
+| Docker | ISO and helpers | Host user must be in the `docker` group; the ISO container runs with `--privileged`. `scripts/build-helpers.sh` uses a plain `debian:trixie` container |
+| `rustc` and `cargo` >= 1.75 | helpers (host mode) | Only needed for `scripts/build-helpers.sh --native` and `sudo make iso`; the default `docker-build.sh` installs trixie's 1.85 toolchain in its container |
 | Kernel build deps | kernel | `build-essential bc bison flex libelf-dev libssl-dev dpkg-dev fakeroot rsync kmod cpio zstd xz-utils python3 debhelper` |
 | QEMU | smoke test | `qemu-system-x86` for BIOS; add `ovmf` for the UEFI boot test |
 | GitHub CLI (`gh`) | CI | authenticated with `gh auth login` |
@@ -87,6 +88,15 @@ handoff and live-image plumbing - `EFI`, `EFI_STUB`, `EFIVAR_FS`,
 boot under OVMF or mount its squashfs root fails at kernel-build time
 instead of at the UEFI smoke test.
 
+The script also patches `scripts/package/mkdebian` so the image package
+declares `Provides: wireguard-modules (= 1.0.0)` (the kernel has
+`CONFIG_WIREGUARD=m` built in) and its `kmod`/`initramfs-tools` runtime
+dependencies. Without that virtual package, apt satisfies the `wireguard`
+metapackage's dependency with a stock Debian kernel and installs
+`linux-image-rt-amd64` next to the Eagle kernel. The package is inspected
+with `dpkg-deb -f` after the build and the script fails if the `Provides`
+or `Depends` fields are missing.
+
 ## Build the kernel locally
 
 ```bash
@@ -106,7 +116,7 @@ Environment variables:
 | `JOBS` | `nproc` | Parallel `make` jobs |
 | `OUT` | `<repo>/out/kernel` | Directory for `.deb` packages, config and manifest |
 | `WORK` | `<repo>/work-kernel` | Scratch directory for the tarball and source tree |
-| `KDEB_PKGVERSION` | `1.0-1` | Debian package version passed to `bindeb-pkg` |
+| `KDEB_PKGVERSION` | `<VERSION_ID>-1` from branding (currently `1.0.1-1`) | Debian package version passed to `bindeb-pkg` |
 
 Pin a version and control parallelism like this:
 
@@ -120,6 +130,46 @@ The `Makefile` wrapper sets the series for you:
 make kernel
 ```
 
+## Build the helper binaries
+
+`config/includes.chroot/usr/local/bin/` keeps readable Bash/Python fallback
+scripts, but the image ships four compiled Rust helpers built from
+`tools/eagle-tools/` (zero external crates, std only, no `unsafe`, edition
+2021, MSRV 1.75):
+
+| Binary | Purpose |
+| --- | --- |
+| `eagle-info` | system summary (`info` alias, `--boot-greeting`) |
+| `eagle-wallpaper-init` | seed the Xfce wallpaper keys once (`EAGLE_WALLPAPER` override) |
+| `eagle-xfdesktop` | seed wallpaper, then exec `xfdesktop` |
+| `eagle-trust-launchers` | mark live-session desktop launchers trusted via `gio set` |
+
+Build and test them in a clean `debian:trixie` container (rustc/cargo 1.85,
+matching the image glibc):
+
+```bash
+bash scripts/build-helpers.sh
+```
+
+The script installs trixie's `rustc` and `cargo` in the container, runs
+`cargo test --offline --locked` (32 unit and 10 integration tests), builds the
+release binaries into a temporary target directory, installs them in
+`out/helpers/` and runs `scripts/test-wallpaper-init.sh` against the Rust
+`eagle-wallpaper-init`. On a Debian trixie host with `rustc`/`cargo` installed
+you can build natively instead:
+
+```bash
+bash scripts/build-helpers.sh --native
+```
+
+Compiled helper binaries are build artifacts: they live under `out/` (ignored
+by git) and must never be committed to `config/`. `config/live-build/build.sh`
+verifies every `out/helpers/` file is an x86-64 ELF executable, stages them
+over the script fallbacks, and extracts them from the finished squashfs to
+compare byte-for-byte. `eagle-trust-launchers` calls `/usr/bin/gio`, so the
+base package list includes `libglib2.0-bin`; the build gate fails if
+`/usr/bin/gio` is missing. `make helpers` runs the default container build.
+
 ## Build the ISO locally
 
 With kernel packages in `out/kernel/`:
@@ -128,23 +178,41 @@ With kernel packages in `out/kernel/`:
 ./scripts/docker-build.sh
 ```
 
-The script checks for `out/kernel/linux-image-*.deb`, starts a privileged
-`debian:trixie` container with the repository mounted at `/build`, installs the
-live-build toolchain, runs `config/live-build/build.sh`, and fixes file
-ownership back on the host. `build.sh` copies all `packages*.list.chroot` files,
-stages the branding and the custom kernel image package, then runs
-`lb config` and `lb build`. This produces:
+The script checks for a usable `out/kernel/linux-image-*.deb` (ignoring
+`*-dbg` packages), runs `scripts/build-helpers.sh` to produce `out/helpers/`,
+then starts a privileged `debian:trixie` container with the repository
+mounted at `/build`, installs the live-build toolchain and `file`, runs
+`config/live-build/build.sh`, and fixes file ownership back on the host.
+`build.sh` stages the Rust helpers over the fallback scripts, copies all
+`packages*.list.chroot` files, stages the branding and the custom kernel image
+package, then runs `lb config` and `lb build`. The kernel package version must
+start with the branded `VERSION_ID` (currently `1.0.1-`), so a stale kernel
+`.deb` cannot be mixed into a new image. This produces:
 
 ```
-out/eagle-os-1.0-amd64.hybrid.iso
-out/eagle-os-1.0-amd64.hybrid.iso.sha256
+out/eagle-os-1.0.1-amd64.hybrid.iso
+out/eagle-os-1.0.1-amd64.hybrid.iso.sha256
 ```
 
 The version string comes from `VERSION_ID` in `config/branding/os-release`
-(falling back to `1.0`), so the output name follows
-`eagle-os-<VERSION>-amd64.hybrid.iso`. To build directly on a Debian trixie host
-instead of using Docker, install the live-build toolchain and run
-`sudo make iso`.
+(falling back to `1.0.1`), so the output name follows
+`eagle-os-<VERSION>-amd64.hybrid.iso`. Squashfs compression defaults to `xz`
+to keep the ISO small for weak connections; set `COMPRESSION=zstd` (and
+optionally `SQUASHFS_LEVEL=<n>`) to build a faster-compressing zstd image
+for local testing. To build directly on a Debian trixie host instead of
+using Docker, install the live-build toolchain and `rustc`/`cargo`, then run
+`sudo make iso` (it runs `scripts/build-helpers.sh --native` before
+`build.sh`).
+
+After `lb build`, `build.sh` inspects the squashfs and fails the build if
+the branding version/codename is wrong, if any kernel package other than the
+Eagle kernel is installed, if `/boot` or `/usr/lib/modules` contains another
+kernel, if the kernel package lacks `Provides: wireguard-modules`, if any
+unexpected service/timer/socket is enabled (mail, proxy, flow, DNS, integrity
+and optional security daemons), if a stale unit alias or pruned XDG autostart
+entry is still present, if required networking/Bluetooth/CUPS/firewall/auditd/
+AppArmor units or Xfce/Eagle autostart entries are missing, if any helper is
+not the staged x86-64 ELF binary, or if `/usr/bin/gio` is missing.
 
 ## Full local sequence
 
@@ -159,9 +227,9 @@ bash scripts/smoke-test.sh       # boots the ISO in QEMU (BIOS)
 bash scripts/uefi-smoke-test.sh  # boots the ISO through OVMF (UEFI)
 ```
 
-`make help` prints `lint`, `kernel`, `docker-iso`, `iso`, `smoke` and
-`clean` (`distclean` is a valid target but is not listed). `make clean` removes `out`, `work` and
-`work-kernel`.
+`make help` prints `lint`, `helpers`, `kernel`, `docker-iso`, `iso`, `smoke`
+and `clean` (`distclean` is a valid target but is not listed). `make clean`
+removes `out`, `work` and `work-kernel`.
 
 The smoke test boots the ISO with `qemu-system-x86_64 -m 2048 -smp 2` and a
 file-backed serial console, then waits up to `BOOT_TIMEOUT` seconds (default
@@ -376,6 +444,9 @@ missing file does not fail the build.
 | Kernel config mismatch, many new/unset options after `olddefconfig` | Fragment symbol removed or renamed upstream | Check `scripts/config` warnings, update `config/kernel/fragment.config`, delete `$WORK/config-base` to re-extract the Debian config |
 | ISO build fails with permission or mount errors | Docker not privileged or user not in `docker` group | Use the provided `scripts/docker-build.sh` (it passes `--privileged`) and add your user to the `docker` group |
 | `No kernel packages found` from the ISO script | Kernel built to a custom `OUT`, or not built at all | Run `./scripts/build-kernel.sh` first, or pass `KERNEL_DEBS` pointing at the directory with `linux-image-*.deb` |
+| `helper directory not found` or `missing executable helper binary` from `build.sh` | `out/helpers/` was not built or is stale | Run `bash scripts/build-helpers.sh` (or use `scripts/docker-build.sh`, which runs it automatically), or pass `HELPERS_DIR` pointing at the four x86-64 ELF helpers |
+| `helper ... is not an x86-64 ELF binary` / `image helper differs from the staged Rust binary` | A script fallback was staged instead of compiled binaries, or the squashfs contains different helpers | Rebuild with `scripts/build-helpers.sh` inside `debian:trixie`; do not copy binaries over `config/includes.chroot/usr/local/bin/` |
+| `gio (/usr/bin/gio from libglib2.0-bin) is missing` | `libglib2.0-bin` was dropped from the package lists | Keep `libglib2.0-bin` in `config/live-build/packages.list.chroot`; `eagle-trust-launchers` needs `gio set` |
 | `no linux-image-*.deb` / `unexpected kernel release` from `build.sh` | Kernel package name lacks the `-eagle` suffix, or only `*-dbg` was staged | Rebuild with the repository fragment so `LOCALVERSION="-eagle"` is set; point `KERNEL_DEBS` at the directory with the matching image package |
 | Boot splash fails to render (`no SVG renderer`) | `rsvg-convert` is missing from the build container, so live-build cannot render `config/branding/syslinux/splash.svg` | Install `librsvg2-bin` in the container image (`scripts/docker-build.sh` already does); live-build renders the splash with `rsvg-convert` only, while the default wallpaper crop needs ImageMagick `convert` |
 | Build stops with "No space left on device" | Kernel source, chroot and squashfs need several GB | Run `make clean`, free space (CI removes large preinstalled toolchains), and set `WORK`/`OUT` to a larger disk |

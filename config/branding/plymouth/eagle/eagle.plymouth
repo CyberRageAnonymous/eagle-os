@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Eagle OS
-Description=Boot splash for Eagle OS 1.0 (Genesis). Built to fly.
+Description=Boot splash for Eagle OS 1.0.1 (Genesis). Built to fly.
 ModuleName=script
 
 [script]
