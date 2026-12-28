@@ -10,8 +10,8 @@ x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, and
 built-in USB/HID/PS/2/I2C input enforced at build time. For historical 1.0
 release notes, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-These notes describe the 1.0.1 working tree. The 1.0.1 ISO has not yet been
-built or verified; see **Verification status** below.
+These notes describe Eagle OS 1.0.1. The 1.0.1 ISO has been built and
+smoke-tested in CI; see **Verification status** below.
 
 ## Version and branding
 
@@ -102,9 +102,18 @@ is no release signing in 1.0.1, so verification is by SHA-256 checksum only.
 
 ## Verification status
 
-This is a pre-release working tree: the 1.0.1 ISO build, QEMU BIOS/UEFI smoke
-tests, artifact SHA-256 checksum, and publication approval are pending. No
-1.0.1 run, checksum or download link is assigned yet.
+Eagle OS 1.0.1 was built and tested by the `Build Eagle OS` workflow in run
+`52217912657` on commit `a20e3571087004ac9b7bfebce1928d59f7addbba`:
+
+- `Lint`, the pinned `6.12.121-eagle` kernel build with its baseline-CPU QEMU
+  boot test, the ISO build, the QEMU BIOS smoke test and the QEMU UEFI (OVMF)
+  smoke test all passed.
+- ISO artifact `18023617354` (`iso.zip`) has size 3515808186 bytes; its
+  `eagle-os-1.0.1-amd64.hybrid.iso` is 3515807744 bytes with SHA-256
+  `3677375685837c41c27fa7617d77520a38e1795171a33ce60c94e721a76ad7f1`.
+
+Publication of 1.0.1 and the website update still require explicit approval;
+until then the public website remains on the tested 1.0 build.
 
 Source: https://github.com/CyberRageAnonymous/eagle-os - see [BUILD.md](BUILD.md)
 and [ARCHITECTURE.md](ARCHITECTURE.md).
