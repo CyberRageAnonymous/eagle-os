@@ -53,7 +53,7 @@ The authoritative package list is
 | --- | --- | --- |
 | Firewall | ufw enabled at boot, incoming `DROP`, outgoing `ACCEPT`, forwarded `DROP` | `sudo ufw status verbose` |
 | AppArmor | `apparmor` service enabled, Debian profiles installed | `sudo aa-status` |
-| Kernel/network sysctls | see `99-eagle-hardening.conf` | `sudo sysctl --system` |
+| Kernel/network sysctls | see `99-eagle-hardening.conf` and `99-eagle-performance.conf` | `sudo sysctl --system` |
 | sudo | `use_pty`, `env_reset`, 15-minute timestamp, log to `/var/log/sudo.log` | `sudo -l`, `sudo cat /etc/sudoers.d/00-eagle-hardening` |
 | root account | password locked, home `0700` | `sudo passwd -S root`, `ls -ld /root` |
 | SSH server | not installed | `ss -ltnp \| grep :22` |
@@ -67,6 +67,7 @@ The authoritative package list is
 
 - `kernel.kptr_restrict=1`, `kernel.dmesg_restrict=1`,
   `kernel.randomize_va_space=2`, `fs.suid_dumpable=0`
+- `kernel.kexec_load_disabled=1`, `kernel.unprivileged_bpf_disabled=1`
 - `kernel.yama.ptrace_scope=1` (only a parent may trace a process by default)
 - `fs.protected_hardlinks=1`, `fs.protected_symlinks=1`
 - `net.ipv4.tcp_syncookies=1`, `rp_filter=1`, no source routing, no ICMP
@@ -79,6 +80,23 @@ Apply them manually with `sudo sysctl --system`, inspect a value with
 
 Unprivileged user namespaces and `ptrace` are **not** disabled: browsers use
 namespaces for their sandboxes and `gdb`/`strace` need to attach to processes.
+
+The `hardening-runtime` package stays installed for its sysctl defaults, but
+`/etc/sysctl.d/99-eagle-performance.conf` sorts later and overrides the values
+that break desktop use or hurt performance:
+
+- `user.max_user_namespaces=15000` instead of `0`, so browser and `bwrap`
+  sandboxes keep working while unprivileged namespace creation stays bounded
+- `kernel.perf_event_paranoid=2` instead of `3`, keeping unprivileged
+  user-space profiling available
+- `net.core.bpf_jit_harden=0` instead of `2`; unprivileged BPF stays disabled
+  by `99-eagle-hardening.conf`
+
+The package's `/etc/default/grub.d/01_hardening.cfg` drop-in, which appended
+`slab_nomerge slub_debug page_poison nosmt` after Eagle OS's GRUB defaults, is
+removed from the live image and from the installed target. The kernel fragment
+sets full preemption, keeps transparent huge pages in `madvise` mode, and
+builds out the debug and oversized-server options that cost memory and CPU.
 
 ## Permissive choices for a pentesting distro
 
@@ -147,7 +165,7 @@ sudo dmesg | grep -i taint      # check for out-of-tree/unsigned module taints
 ```
 
 Downloads are verified by SHA-256 checksum (`sha256sum -c`); there is no
-release signing yet in v1.0.1.
+release signing yet in v1.0.2.
 
 ## Boot medium vs installed system
 

@@ -36,12 +36,27 @@ pref("ui.prefersReducedMotion", 1);
 pref("browser.tabs.hoverPreview.enabled", false);
 pref("browser.sessionstore.interval", 60000);
 pref("browser.sessionstore.max_tabs_undo", 5);
-pref("browser.cache.memory.capacity", 65536);
+
+// Bounded memory and disk caches: cap RAM use and stop the disk cache
+// growing without limit on small disks.  Site isolation (Fission) and the
+// sandbox stay enabled; only the number of content processes is capped.
+pref("browser.cache.memory.capacity", 32768);
+pref("browser.cache.disk.capacity", 65536);
+pref("browser.cache.disk.smart_size.enabled", false);
+pref("dom.ipc.processCount", 2);
+
+// No speculative network work: skip preconnect, prefetch and prediction
+// so connections only happen for pages the user actually opens.
+pref("network.prefetch-next", false);
+pref("network.dns.disablePrefetch", true);
+pref("network.predictor.enabled", false);
+pref("network.http.speculative-parallel-limit", 0);
 
 // Quieter address bar.
 pref("browser.urlbar.suggest.searches", false);
 pref("browser.urlbar.suggest.topsites", false);
 pref("browser.search.suggest.enabled", false);
+pref("browser.urlbar.maxRichResults", 6);
 
 // Stricter tracking protection is a sensible default for this image.
 pref("browser.contentblocking.category", "strict");

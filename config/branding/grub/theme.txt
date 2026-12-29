@@ -4,7 +4,7 @@
 # Background: the build renders the default wallpaper to background.png
 # (referenced as background.png) in this theme directory.
 
-title-text: "Eagle OS 1.0.1 (Genesis)"
+title-text: "Eagle OS 1.0.2 (Genesis)"
 title-font: "DejaVu Sans Bold 40"
 title-color: "#2FA8FF"
 desktop-image: "background.png"

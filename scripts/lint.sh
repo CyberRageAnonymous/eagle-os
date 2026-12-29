@@ -183,12 +183,21 @@ else
 fi
 stale_versions=$(grep -rInE 'Eagle OS 1\.0( |\(|"|$)' \
     README.md docs/*.md config/branding config/includes.chroot/usr/local/bin \
-    --exclude='RELEASE_NOTES.md' --exclude='*.png' 2>/dev/null || true)
+    --exclude='RELEASE_NOTES*.md' --exclude='*.png' 2>/dev/null || true)
 if [ -z "$stale_versions" ]; then
     ok "no stale Eagle OS 1.0 product-version strings"
 else
     printf '%s\n' "$stale_versions" | head -n10
     bad "stale Eagle OS 1.0 version strings remain outside historical release notes"
+fi
+stale_previous=$(grep -rInE 'Eagle OS 1\.0\.1|eagle-os-1\.0\.1-amd64' \
+    README.md docs/*.md config/branding config/includes.chroot/usr/local/bin \
+    --exclude='RELEASE_NOTES*.md' --exclude='*.png' 2>/dev/null || true)
+if [ -z "$stale_previous" ]; then
+    ok "no stale Eagle OS 1.0.1 product-version strings"
+else
+    printf '%s\n' "$stale_previous" | head -n10
+    bad "stale Eagle OS 1.0.1 version strings remain outside historical release notes"
 fi
 legacy=$(grep -rIlE '18 & 19|18 &amp; 19|18-19|18_19|Two versions|One system' \
     --exclude-dir=.git --exclude-dir=out --exclude-dir=work \
@@ -221,11 +230,12 @@ if grep -q '/usr/local/bin/eagle-xfdesktop' "$XFCE_XDG/xfce4-session.xml" 2>/dev
 else
     bad "xfce4-session.xml does not use the xfdesktop wrapper"
 fi
-if grep -q '^Exec=/usr/local/bin/eagle-wallpaper-init$' \
-    config/includes.chroot/etc/xdg/autostart/eagle-wallpaper.desktop 2>/dev/null; then
-    ok "wallpaper autostart safety net is present"
+if [ ! -e config/includes.chroot/etc/xdg/autostart/eagle-wallpaper.desktop ] &&
+    grep -q 'eagle-wallpaper.desktop' config/live-build/build.sh &&
+    grep -q 'eagle-wallpaper.desktop' config/hooks/normal/0500-performance.hook.chroot; then
+    ok "duplicate wallpaper autostart entry is removed and pruned"
 else
-    bad "wallpaper autostart safety net is missing"
+    bad "duplicate wallpaper autostart entry is present or not gated"
 fi
 if bash scripts/test-wallpaper-init.sh >/tmp/lint-wallpaper.log 2>&1; then
     ok "wallpaper seeder regression tests"
@@ -269,12 +279,44 @@ if grep -q 'only the Eagle kernel package is installed' config/live-build/build.
 else
     bad "ISO build is missing the single-kernel / stale-kernel gates"
 fi
-if grep -q 'chroot-squashfs-compression-type' config/live-build/build.sh &&
-    grep -q 'SQUASHFS_COMPRESSION="${COMPRESSION:-xz}"' config/live-build/build.sh &&
-    ! grep -q -- '--compression xz' config/live-build/build.sh; then
-    ok "squashfs compression defaults to xz with an explicit optional knob"
+if grep -q 'performance_required=(' scripts/build-kernel.sh &&
+    grep -q 'CONFIG_PREEMPT=y' config/kernel/fragment.config &&
+    grep -q 'CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y' config/kernel/fragment.config &&
+    grep -q 'CONFIG_MODULE_COMPRESS_ZSTD=y' config/kernel/fragment.config &&
+    grep -q 'CONFIG_ATA_PIIX=y' config/kernel/fragment.config &&
+    grep -q 'CONFIG_BLK_DEV_SR=y' config/kernel/fragment.config; then
+    ok "kernel performance, THP, module compression and built-in storage are configured and gated"
 else
-    bad "squashfs compression wiring drifted (expected xz default and --chroot-squashfs-compression-type)"
+    bad "kernel performance fragment or build-kernel gates are missing"
+fi
+if [ -x config/hooks/normal/0050-initramfs-config.hook.chroot ] &&
+    grep -qx 'MODULES=list' config/includes.chroot/etc/initramfs-tools/conf.d/99-eagle.conf &&
+    grep -qx 'COMPRESS=zstd' config/includes.chroot/etc/initramfs-tools/conf.d/99-eagle.conf &&
+    grep -q '99-eagle.conf' config/includes.chroot/usr/local/bin/eagle-installer &&
+    grep -q 'restored default initramfs modules list' config/includes.chroot/usr/local/bin/eagle-installer &&
+    grep -q '01_hardening.cfg' config/includes.chroot/usr/local/bin/eagle-installer &&
+    grep -q 'MODULES=list' config/live-build/build.sh &&
+    grep -q '01_hardening.cfg' config/live-build/build.sh; then
+    ok "live initramfs config, installer regeneration reset and GRUB drop-in cleanup are gated"
+else
+    bad "initramfs/installer/GRUB drop-in wiring is incomplete"
+fi
+if grep -qx 'user.max_user_namespaces=15000' config/includes.chroot/etc/sysctl.d/99-eagle-performance.conf &&
+    grep -qx 'kernel.perf_event_paranoid=2' config/includes.chroot/etc/sysctl.d/99-eagle-performance.conf &&
+    grep -qx 'net.core.bpf_jit_harden=0' config/includes.chroot/etc/sysctl.d/99-eagle-performance.conf &&
+    grep -qx 'kernel.unprivileged_bpf_disabled=1' config/includes.chroot/etc/sysctl.d/99-eagle-hardening.conf &&
+    grep -q '99-eagle-performance.conf' config/hooks/normal/0500-performance.hook.chroot; then
+    ok "sysctl performance overrides and safe hardening defaults are shipped and gated"
+else
+    bad "sysctl performance overrides or safe hardening defaults are missing"
+fi
+if grep -q 'chroot-squashfs-compression-type' config/live-build/build.sh &&
+    grep -q 'SQUASHFS_COMPRESSION="${COMPRESSION:-zstd}"' config/live-build/build.sh &&
+    grep -q 'SQUASHFS_LEVEL=19' config/live-build/build.sh &&
+    ! grep -q -- '--compression xz' config/live-build/build.sh; then
+    ok "squashfs compression defaults to zstd level 19 with an explicit xz override"
+else
+    bad "squashfs compression wiring drifted (expected zstd default and --chroot-squashfs-compression-type)"
 fi
 if grep -q '^    forbidden_units=(' config/live-build/build.sh &&
     grep -q '^    pruned_autostart=(' config/live-build/build.sh &&

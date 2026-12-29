@@ -1,0 +1,11 @@
+# Eagle OS - extra modules for the minimal list-mode initramfs.
+# These cover modular storage controllers and card readers that are not built
+# into the kernel; dependencies are pulled in automatically by
+# initramfs-tools.  Only list modules that exist as loadable modules, because
+# every entry is also modprobed at boot from /conf/modules.
+vmd
+mmc_block
+sdhci_pci
+sdhci_acpi
+rtsx_pci
+rtsx_pci_sdmmc

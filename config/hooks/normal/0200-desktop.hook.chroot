@@ -122,6 +122,7 @@ cat > "$XFCE_XML_DIR/xsettings.xml" <<'EOF'
   </property>
   <property name="Gtk" type="empty">
     <property name="FontName" type="string" value="Noto Sans 10"/>
+    <property name="EnableAnimations" type="bool" value="false"/>
   </property>
 </channel>
 EOF

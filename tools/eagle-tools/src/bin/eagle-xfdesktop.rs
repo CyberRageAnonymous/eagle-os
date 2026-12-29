@@ -4,20 +4,18 @@
 
 use std::env;
 use std::io;
-use std::path::Path;
 use std::process::{self, Command};
 use std::os::unix::process::CommandExt;
 
-use eagle_tools::cmd;
+use eagle_tools::seeder;
 
-const SEEDER: &str = "/usr/local/bin/eagle-wallpaper-init";
 const XFDESKTOP: &str = "/usr/bin/xfdesktop";
 
 fn main() {
-    // bash: `[ -x ... ] && /usr/local/bin/eagle-wallpaper-init || true`
-    if cmd::is_executable(Path::new(SEEDER)) {
-        let _ = Command::new(SEEDER).status();
-    }
+    // Seed the wallpaper in-process before xfdesktop starts, so launching the
+    // desktop avoids a fork and exec of the standalone seeder.  Failures are
+    // silent and never prevent xfdesktop from starting.
+    seeder::seed();
 
     let mut command = Command::new(XFDESKTOP);
     command.args(env::args_os().skip(1));

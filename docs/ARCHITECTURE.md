@@ -49,9 +49,9 @@ medium always starts the text installer and never opens a live desktop.
 2. The bootloader loads the custom `-eagle` kernel and its initramfs with the
    `boot=live components ...` command line set by `--bootappend-live` in
    `config/live-build/build.sh` (it includes `live-config.noautologin`).
-3. live-boot mounts the squashfs (xz by default; `COMPRESSION=zstd` selects
-   zstd) through an overlay; live-config creates the live user and applies the
-   locale, keyboard and timezone defaults. The shipped
+3. live-boot mounts the squashfs (zstd level 19 by default;
+   `COMPRESSION=xz` selects xz) through an overlay; live-config creates the
+   live user and applies the locale, keyboard and timezone defaults. The shipped
    `0042-eagle-lock-live-user` component then locks the live user and root, so
    the medium offers no login.
 4. `eagle-installer.service` is enabled at `multi-user.target`, gated by
@@ -101,8 +101,9 @@ eagle-os/
 |   |   |                             grub/, syslinux/, xfce4/
 |   |-- bootloaders/                  GRUB text-console setup (BIOS/UEFI)
 |   |-- hooks/normal/
+|   |   |-- 0050-initramfs-config.hook.chroot minimal live initramfs config
 |   |   |-- 0100-branding.hook.chroot identity, theme, hostname, GRUB config
-|   |   |-- 0150-initramfs.hook.chroot create missing initrd images
+|   |   |-- 0150-initramfs.hook.chroot create and verify trimmed initrd images
 |   |   |-- 0200-desktop.hook.chroot  LightDM, launchers, defaults, no autologin
 |   |   |-- 0250-security-menu.hook.chroot Eagle Security menu and launchers
 |   |   |-- 0275-terminal.hook.chroot QTerminal, Kali-Dark, Kali prompt
@@ -177,7 +178,7 @@ target filter and the ISO job depends on it.
    (default: latest of the series), `JOBS` (default `nproc`), `OUT`
    (default `<repo>/out/kernel`), `WORK` (default `<repo>/work-kernel`),
    `KDEB_PKGVERSION` (default `<VERSION_ID>-1` from branding,
-   currently `1.0.1-1`).
+   currently `1.0.2-1`).
 2. Query `https://cdn.kernel.org/pub/linux/kernel/v6.x/` and pick the highest
    `linux-6.12.<n>.tar.xz`; download it with retries and record its SHA-256.
 3. Extract the tarball into `$WORK`.
@@ -200,8 +201,14 @@ target filter and the ISO job depends on it.
 The fragment sets `CONFIG_LOCALVERSION="-eagle"`, disables automatic local
 versioning, sets the default hostname to `eagle-os`, enables IKCONFIG, and
 builds in squashfs/overlayfs, EFI, virtio, storage, USB, graphics, sound and
-networking options. The `-eagle` suffix in the image package name is what the
-ISO builder later looks for.
+networking options. It also enables full preemption with dynamic switching
+(`PREEMPT` + `PREEMPT_DYNAMIC`), keeps transparent huge pages in `madvise`
+mode, compresses modules with zstd, and builds the common SATA/PATA/SCSI disk
+and CD-ROM drivers in. Debug and large-server overhead is trimmed
+(`KALLSYMS_ALL=n`, `SLUB_DEBUG=n`, `MAXSMP=n` with `NR_CPUS=64`,
+`INIT_ON_ALLOC_DEFAULT_ON=n`); `scripts/build-kernel.sh` gates every one of
+these symbols after `olddefconfig`. The `-eagle` suffix in the image package
+name is what the ISO builder later looks for.
 
 The build forces `-march=x86-64 -mtune=generic` for the main kernel, the
 compressed boot stub and the UEFI EFI stub. `CONFIG_GENERIC_CPU` only supplies
@@ -264,7 +271,9 @@ host user afterwards.
    unintended units/aliases and pruned autostart entries absent, required
    units and autostart entries present, helper binaries identical to the
    staged x86-64 ELF files, `/usr/bin/gio` present, hostname, Plymouth theme,
-   ASCII logo, and the security/desktop gates.
+   ASCII logo, absence of hardening-runtime's GRUB drop-in, the
+   `MODULES=list` initramfs config and performance sysctl overrides, and the
+   security/desktop gates.
 
 Key `lb config` options:
 
@@ -279,7 +288,7 @@ Key `lb config` options:
 | `--debian-installer` / `--memtest` | `none` (the image uses `eagle-installer`) |
 | `--bootappend-live` | `boot=live components live-config.noautologin quiet plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us console=ttyS0,115200n8 console=tty0 consoleblank=0` (serial first, local VGA preferred; Plymouth off on the boot medium) |
 | `--bootappend-live-failsafe` | `boot=live components plymouth.enable=0 loglevel=3 systemd.show_status=0 hostname=eagle-os locales=en_US.UTF-8 timezone=UTC keyboard-layouts=us noswap noapic noapm nodma nomce nolapic nomodeset nosmp vga=normal console=tty0 consoleblank=0` (no boot-menu entry uses it now) |
-| `--apt-indices` / `--checksums` / `--chroot-squashfs-compression-type` | `false` / `sha256` / `xz` (default; `COMPRESSION=zstd` optional, `SQUASHFS_LEVEL` optional) |
+| `--apt-indices` / `--checksums` / `--chroot-squashfs-compression-type` | `false` / `sha256` / `zstd` level 19 (default; `COMPRESSION=xz` optional, `SQUASHFS_LEVEL` optional) |
 | `--debootstrap-options` | `--variant=minbase` |
 | `--apt-recommends` | `false` when the installed live-build supports it |
 
@@ -291,6 +300,12 @@ enabled will reject it. See [Secure Boot](#uefi-bios-and-secure-boot) below.
 
 Hooks in `config/hooks/normal/` run in numeric order during the build:
 
+- `0050-initramfs-config.hook.chroot`: keeps the live/installer initramfs
+  minimal: writes/verifies `/etc/initramfs-tools/conf.d/99-eagle.conf`
+  (`MODULES=list`, `COMPRESS=zstd`) and `/etc/initramfs-tools/modules`
+  (VMD, MMC/SDHCI and Realtek card-reader modules), disables
+  `auto_add_modules net` in live-boot's initramfs hook, and makes the kms hook
+  skip the DRM module bundle in list mode.
 - `0100-branding.hook.chroot`: installs `os-release`, `lsb-release`, `issue`,
   `issue.net`, `motd`, wallpaper, ASCII logo, Plymouth theme (set as default via
   `plymouth-set-default-theme -R eagle`, with a `plymouthd.conf` fallback),
@@ -301,7 +316,10 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   `GRUB_DISABLE_OS_PROBER=true`, `GRUB_DISABLE_RECOVERY=true` and
   `GRUB_TERMINAL=console`, with no `GRUB_THEME`, so the installed system
   auto-boots with a hidden 2-second text menu while retaining the Plymouth
-  splash (`update-grub` is not run here). It also runs
+  splash (`update-grub` is not run here). It removes hardening-runtime's
+  `/etc/default/grub.d/01_hardening.cfg` drop-in, whose appended
+  `slab_nomerge slub_debug page_poison nosmt` arguments would slow boot and
+  cut usable memory. It also runs
   `chmod -x` on `/etc/grub.d/30_uefi-firmware`, so the installed fallback
   menu contains only Eagle OS (and its Advanced options) with no firmware
   setup shortcut; recovery entries are disabled as well. A rescue shell is
@@ -310,11 +328,13 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   (or `single`). The hook sets hostname `eagle-os` and `/etc/hosts`,
   installs the XFCE desktop channel XML and a `profile.d` alias, and
   disables apt daily timers and services.
-- `0150-initramfs.hook.chroot`: runs `update-initramfs -c -k all` and checks
-  that every installed kernel has a non-empty initrd. This matters because
-  live-build's own `update-initramfs -u` only updates images that already
-  exist, and a kernel installed in the same apt run can otherwise end up with
-  no `/boot/initrd.img-*`.
+- `0150-initramfs.hook.chroot`: runs `update-initramfs -c -k all`, checks
+  that every installed kernel has a non-empty initrd, enforces a 64 MB size
+  limit, and inspects the archive with `lsinitramfs` to reject bundled GPU
+  modules or firmware. This matters because live-build's own
+  `update-initramfs -u` only updates images that already exist, and a kernel
+  installed in the same apt run can otherwise end up with no
+  `/boot/initrd.img-*`.
 - `0200-desktop.hook.chroot`: configures LightDM (GTK greeter, XFCE session,
   themed greeter) and writes no autologin drop-in (it removes any
   stale `*autologin*` file), places the Firefox and terminal launchers on the
@@ -368,17 +388,21 @@ Hooks in `config/hooks/normal/` run in numeric order during the build:
   certificate and hardware-polling daemons/timers/sockets, removes stale
   enablement links and aliases (including `avahi-daemon`, `iodined`,
   `syslog.service` and `smartd.service`), masks `avahi-daemon`, `iodined` and
-  `systemd-oomd`, and drops seven system-wide XDG autostart entries while
-  keeping NetworkManager, Bluetooth, the CUPS socket, UFW, auditd, AppArmor
-  and the required Xfce/Eagle autostart entries. `build.sh` gates these
+  `systemd-oomd`, and drops eight system-wide XDG autostart entries
+  (including the duplicate `eagle-wallpaper.desktop`; the wallpaper seeder runs
+  in-process from `eagle-xfdesktop`) while keeping NetworkManager, Bluetooth,
+  the CUPS socket, UFW, auditd, AppArmor and the required Xfce/Eagle autostart
+  entries. It also provides a fallback for `99-eagle-performance.conf`. `build.sh` gates these
   invariants in the finished squashfs. Those packages stay installed; start
   the needed unit on demand so the default UFW firewall, ports and 2 GB RAM
   budget are not disturbed.
 - `0600-hardening.hook.chroot`: fixes permissions and enables the firewall,
   AppArmor, auditd, kernel/sysctl and sudo/PAM hardening described in
-  [SECURITY.md](SECURITY.md); it never installs packages.
-- `0700-customization.hook.chroot`: mirrors the shipped Xfce and terminal
-  defaults into the skeleton profile and refreshes desktop caches.
+  [SECURITY.md](SECURITY.md); it never installs packages and writes the
+  `99-eagle-hardening.conf` fallback.
+- `0700-customization.hook.chroot`: mirrors the shipped Xfce, GTK3/GTK4
+  (animations disabled) and terminal defaults into the skeleton profile and
+  refreshes desktop caches.
 - `0800-menu.hook.binary`: runs after the binary stage and rewrites the
   generated `boot/grub/grub.cfg` into a two-entry, text-only install menu:
   **Install Eagle OS** and **Boot installed Eagle OS** (searches for
@@ -434,10 +458,14 @@ ELF helpers. `eagle-trust-launchers` runs `gio set` on live-session desktop
 files, so `libglib2.0-bin` (which provides `/usr/bin/gio`) is in
 `packages.list.chroot` and gated in the image.
 
-The Rust binaries are not expected to change memory use or boot time
-measurably; they remove Python startup from the launcher-trust path and
-centralise small helpers in a tested, type-checked implementation. The
-installer and live-config components remain shell scripts.
+`eagle-xfdesktop` calls the shared wallpaper seeder in-process instead of
+forking `eagle-wallpaper-init`, the seeder reuses its successful xfconf probe
+as the property listing, and `cmd::is_executable` caches the process's
+effective IDs from `/proc/self/status`. The release profile uses fat LTO, one
+codegen unit, stripped symbols, `debug = false` and `panic = "abort"`. These
+changes remove Python startup from the launcher-trust path and avoid extra
+processes at desktop start; the installer and live-config components remain
+shell scripts.
 
 ## Installer design
 
@@ -497,7 +525,11 @@ needed. The script's main flow:
     GRUB is installed it writes `/etc/eagle-os/installed` on the target
     (version, timestamp, environment, disk, root, filesystem), which the ISO
     boot menus use to detect the installation. It then writes the target
-    defaults and regenerates the initramfs. The installed `/etc/default/grub`
+    defaults, removes hardening-runtime's GRUB drop-in, removes the live
+    `99-eagle.conf` initramfs drop-in, resets `/etc/initramfs-tools/modules`
+    to the default template, and regenerates the initramfs in full `MODULES=most`
+    mode so the installed system keeps complete hardware and Plymouth coverage.
+    The installed `/etc/default/grub`
     (from the branding hook) hides the menu with a 2-second console timeout,
     so the installed system boots automatically; holding Esc during that
     delay shows the plain text GRUB menu.
@@ -534,7 +566,20 @@ The image targets roughly 2 GB of RAM and a small boot footprint. Measures that
 are implemented in this repository:
 
 - `minbase` debootstrap variant, `--apt-recommends false` when supported,
-  `--apt-indices false`, and xz squashfs compression.
+  `--apt-indices false`, and zstd level 19 squashfs compression (`COMPRESSION=xz`
+  remains available as an override).
+- The kernel fragment builds common storage drivers and live filesystems in,
+  enables full preemption and THP `madvise`, compresses modules with zstd, and
+  disables `KALLSYMS_ALL`, `SLUB_DEBUG`, `MAXSMP` and `INIT_ON_ALLOC_DEFAULT_ON`.
+- The live/installer initramfs runs in `MODULES=list` mode with `COMPRESS=zstd`
+  and a short storage module list; the 0050 hook strips live-boot's network
+  module autodetection and the kms DRM bundle, and 0150 enforces a 64 MB limit
+  with no GPU firmware or modules. The 1.0.1 initrd was 132 MB. The installer
+  restores full `MODULES=most` coverage for the installed system.
+- Xfce, Firefox and GTK defaults reduce startup and idle work: GTK animations
+  and desktop zoom are off, Firefox uses 2 content processes with bounded disk
+  and memory caches plus prefetch/predictor/speculative connections disabled,
+  and the duplicate wallpaper autostart entry is removed.
 - `zram-tools` provides compressed swap in RAM (`ALGO=zstd`, `PERCENT=50`,
   `PRIORITY=100`), enabled by `0500-performance.hook.chroot`. `vm.swappiness`
   is raised to 100 and `vm.page-cluster` is 0, so the kernel prefers compressed

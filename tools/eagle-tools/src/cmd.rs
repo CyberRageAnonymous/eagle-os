@@ -6,6 +6,7 @@ use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::sync::OnceLock;
 
 /// The Rust equivalent of bash `command -v`: is `name` an executable file
 /// reachable through `PATH`?  Absolute/relative paths containing `/` are
@@ -21,8 +22,13 @@ pub fn have_cmd(name: &str) -> bool {
 }
 
 /// Effective uid, effective gid and supplementary groups of this process,
-/// read from `/proc/self/status` (Linux-only, like the target OS).
-fn effective_ids() -> Option<(u32, u32, Vec<u32>)> {
+/// read once from `/proc/self/status` (Linux-only, like the target OS).
+fn effective_ids() -> &'static Option<(u32, u32, Vec<u32>)> {
+    static CACHE: OnceLock<Option<(u32, u32, Vec<u32>)>> = OnceLock::new();
+    CACHE.get_or_init(read_effective_ids)
+}
+
+fn read_effective_ids() -> Option<(u32, u32, Vec<u32>)> {
     let status = fs::read_to_string("/proc/self/status").ok()?;
     let mut uid = None;
     let mut gid = None;
@@ -57,7 +63,7 @@ pub fn is_executable(path: &Path) -> bool {
     };
     let mode = meta.mode();
     let (euid, egid, groups) = match effective_ids() {
-        Some(ids) => ids,
+        Some((euid, egid, groups)) => (*euid, *egid, groups.as_slice()),
         // Without /proc, fall back to the broad any-execute-bit check.
         None => return mode & 0o111 != 0,
     };

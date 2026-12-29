@@ -1,0 +1,71 @@
+#!/bin/bash
+# 0050-initramfs-config.hook.chroot
+# Keep the live/installer initramfs small and fast.  initramfs-tools runs in
+# MODULES=list mode with a short module list instead of pulling in every
+# network and GPU driver plus their firmware.  The installer restores the
+# default module mode when it regenerates the installed system's initramfs.
+set -e
+
+log() { printf '[0050-initramfs-config] %s\n' "$*"; }
+
+# --- minimal module mode -----------------------------------------------------
+CONF=/etc/initramfs-tools/conf.d/99-eagle.conf
+if [ ! -f "$CONF" ]; then
+    mkdir -p "$(dirname "$CONF")"
+    cat > "$CONF" <<'CONFEOF'
+# Eagle OS - minimal initramfs for the live/installer image.
+MODULES=list
+COMPRESS=zstd
+CONFEOF
+    log "wrote $CONF fallback"
+fi
+if ! grep -qx 'MODULES=list' "$CONF" || ! grep -qx 'COMPRESS=zstd' "$CONF"; then
+    echo "0050-initramfs-config: $CONF must set MODULES=list and COMPRESS=zstd" >&2
+    exit 1
+fi
+
+MODULES_FILE=/etc/initramfs-tools/modules
+if [ ! -f "$MODULES_FILE" ]; then
+    cat > "$MODULES_FILE" <<'MODEOF'
+# Eagle OS - extra modules for the minimal list-mode initramfs.
+vmd
+mmc_block
+sdhci_pci
+sdhci_acpi
+rtsx_pci
+rtsx_pci_sdmmc
+MODEOF
+    log "wrote $MODULES_FILE fallback"
+fi
+
+# --- live-boot hook: do not autodetect every network driver ----------------
+LIVE_HOOK=/usr/share/initramfs-tools/hooks/live
+if [ -f "$LIVE_HOOK" ]; then
+    if grep -qE '^[[:space:]]*auto_add_modules[[:space:]]+net([[:space:]]|$)' "$LIVE_HOOK"; then
+        sed -i -E 's@^[[:space:]]*auto_add_modules[[:space:]]+net([[:space:]]|$).*$@# Eagle OS: network driver autodetection omitted from the live initramfs@' \
+            "$LIVE_HOOK"
+        log "disabled live-hook network module autodetection"
+    fi
+    if grep -qE '^[[:space:]]*auto_add_modules[[:space:]]+net([[:space:]]|$)' "$LIVE_HOOK"; then
+        echo "0050-initramfs-config: live hook still autodetects network modules" >&2
+        exit 1
+    fi
+fi
+
+# --- kms hook: respect MODULES=list ------------------------------------------
+KMS_HOOK=/usr/share/initramfs-tools/hooks/kms
+if [ -f "$KMS_HOOK" ]; then
+    if ! grep -q 'Eagle OS: skip DRM modules in list mode' "$KMS_HOOK"; then
+        if grep -q '^\. /usr/share/initramfs-tools/hook-functions$' "$KMS_HOOK"; then
+            sed -i 's@^\. /usr/share/initramfs-tools/hook-functions$@&\n\n# Eagle OS: skip DRM modules in list mode\nif [ "$MODULES" = "list" ]; then\n    exit 0\nfi@' \
+                "$KMS_HOOK"
+            log "made kms hook respect MODULES=list"
+        fi
+    fi
+    if ! grep -q 'Eagle OS: skip DRM modules in list mode' "$KMS_HOOK"; then
+        echo "0050-initramfs-config: could not make kms hook respect MODULES=list" >&2
+        exit 1
+    fi
+fi
+
+log "initramfs configuration hook finished"

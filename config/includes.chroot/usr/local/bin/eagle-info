@@ -160,7 +160,7 @@ print_logo() {
         "$AMBER |  _|   / _ \\| |  _| |   |  _|  | | | \\___ \\ $RESET" \
         "$AMBER | |___ / ___ \\ |_| | |___| |___ | |_| |___) |$RESET" \
         "$AMBER |_____/_/   \\_\\____|_____|_____| \\___/|____/ $RESET" \
-        "$AMBER            ${OS_PRETTY:-Eagle OS 1.0.1 (Genesis)}$RESET"
+        "$AMBER            ${OS_PRETTY:-Eagle OS 1.0.2 (Genesis)}$RESET"
 }
 
 row() {

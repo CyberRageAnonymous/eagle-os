@@ -5,6 +5,7 @@
 
 pub mod cmd;
 pub mod osrelease;
+pub mod seeder;
 pub mod sha256;
 pub mod sysinfo;
 pub mod wallpaper;

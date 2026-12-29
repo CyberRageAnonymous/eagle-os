@@ -5,7 +5,7 @@
 
 SHELL := /bin/bash
 PROJECT := Eagle OS
-VERSION := 1.0.1
+VERSION := 1.0.2
 
 .PHONY: help lint helpers kernel iso docker-iso smoke clean distclean
 

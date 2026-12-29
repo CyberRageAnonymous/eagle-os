@@ -27,7 +27,7 @@
     <property name="wrap_windows" type="bool" value="true"/>
     <property name="wrap_layout" type="bool" value="true"/>
     <property name="wrap_workspace" type="bool" value="true"/>
-    <property name="zoom_desktop" type="bool" value="true"/>
+    <property name="zoom_desktop" type="bool" value="false"/>
     <property name="cycle_workspaces" type="bool" value="false"/>
     <property name="cycle_to_all" type="bool" value="true"/>
     <property name="cycle_hidden" type="bool" value="true"/>

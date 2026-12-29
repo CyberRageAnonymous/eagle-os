@@ -194,6 +194,15 @@ GRUB_TERMINAL=console
 EOF
 log "wrote /etc/default/grub (update-grub is not run here)"
 
+# hardening-runtime installs a drop-in that appends slab_nomerge, slub_debug,
+# page_poison, nosmt and similar KSPP arguments after our GRUB defaults.  They
+# hurt boot time, memory and CPU on a 2 GB desktop and are not visible in
+# /etc/default/grub; remove the drop-in from the live image and target tree.
+if [ -e /etc/default/grub.d/01_hardening.cfg ]; then
+    rm -f /etc/default/grub.d/01_hardening.cfg
+    log "removed hardening-runtime GRUB drop-in"
+fi
+
 # Keep the installed fallback menu minimal: no BIOS/UEFI setup shortcut.
 if [ -e /etc/grub.d/30_uefi-firmware ]; then
     chmod -x /etc/grub.d/30_uefi-firmware

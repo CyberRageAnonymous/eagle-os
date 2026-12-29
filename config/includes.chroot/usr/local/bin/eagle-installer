@@ -916,7 +916,7 @@ write_fstab() {
 ask_language() {
     local choice
     choice=$(ui_menu "Language" \
-        "Eagle OS 1.0.1 is English-only. Choose the system language:" \
+        "Eagle OS 1.0.2 is English-only. Choose the system language:" \
         14 70 4 --default-item "$LANGUAGE_VALUE" \
         "en_US.UTF-8" "English (United States)") || return 10
     LANGUAGE_VALUE=$choice
@@ -1229,6 +1229,13 @@ configure_grub_defaults() {
             fi
         done < <(find "$TARGET/etc/default/grub.d" -type f 2>/dev/null)
     fi
+    # hardening-runtime's drop-in appends slab_nomerge, slub_debug,
+    # page_poison and nosmt after our defaults, which slows boot and reduces
+    # usable memory; drop it from the installed system as well.
+    if [ -e "$TARGET/etc/default/grub.d/01_hardening.cfg" ]; then
+        rm -f "$TARGET/etc/default/grub.d/01_hardening.cfg"
+        log "removed hardening-runtime GRUB drop-in"
+    fi
     {
         printf 'GRUB_DEFAULT=0\n'
         printf 'GRUB_TIMEOUT=2\n'
@@ -1413,6 +1420,30 @@ regenerate_initramfs() {
         fail "No kernel modules were found in the target."
     # Never ship the live initramfs; regenerate it from the installed system.
     rm -f "$TARGET"/boot/initrd.img-*
+    # The live image uses MODULES=list with a short module list to keep its
+    # initramfs small.  The installed system removes that drop-in and resets
+    # the extra-modules file so it gets initramfs-tools' full hardware and GPU
+    # coverage for the boot splash.
+    if [ -e "$TARGET/etc/initramfs-tools/conf.d/99-eagle.conf" ]; then
+        rm -f "$TARGET/etc/initramfs-tools/conf.d/99-eagle.conf"
+        log "restored default initramfs module mode for the installed system"
+    fi
+    if [ -e "$TARGET/etc/initramfs-tools/modules" ]; then
+        cat > "$TARGET/etc/initramfs-tools/modules" <<'MODEOF'
+# List of modules that you want to include in your initramfs.
+# They will be loaded at boot time in the order below.
+#
+# Syntax:  module_name [args ...]
+#
+# You must run update-initramfs(8) to effect this change.
+#
+# Examples:
+#
+# raid1
+# sd_mod
+MODEOF
+        log "restored default initramfs modules list for the installed system"
+    fi
     info "Initramfs" "Generating the initramfs for the installed system..."
     run_target update-initramfs -c -k all
     for ver in "${versions[@]}"; do

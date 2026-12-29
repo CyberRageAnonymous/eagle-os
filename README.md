@@ -1,8 +1,8 @@
-# Eagle OS 1.0.1 "Genesis"
+# Eagle OS 1.0.2 "Genesis"
 
 **Built to fly.**
 
-Eagle OS 1.0.1 "Genesis" is an install-only, fully English XFCE system
+Eagle OS 1.0.2 "Genesis" is an install-only, fully English XFCE system
 based on Debian 13 (trixie), with a custom `6.12.121-eagle` kernel, a
 guided terminal installer, and a broad penetration-testing and forensics
 toolkit. It targets modest hardware: 2 GB of RAM is usable, 4 GB is
@@ -47,12 +47,12 @@ OS" workflow:
    [Build Eagle OS workflow](https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml).
 2. Select the newest successful run and download the `iso` artifact from
    the workflow run page's Artifacts section. It is a zip containing
-   `eagle-os-1.0.1-amd64.hybrid.iso` and its `.sha256` file, and is
+   `eagle-os-1.0.2-amd64.hybrid.iso` and its `.sha256` file, and is
    retained for 30 days.
 3. Verify the checksum before writing the image:
 
    ```bash
-   sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256
+   sha256sum -c eagle-os-1.0.2-amd64.hybrid.iso.sha256
    ```
 
 With the GitHub CLI:
@@ -79,7 +79,7 @@ or more recommended) for the expanded toolkit and desktop.
 
 1. **Get the image.** Download the `iso` artifact (see above) and verify
    the ISO with
-   `sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256`.
+   `sha256sum -c eagle-os-1.0.2-amd64.hybrid.iso.sha256`.
 2. **Write USB and boot.** Write the ISO to a USB stick in DD/image mode
    (balenaEtcher, Rufus in DD mode - not ISO mode - or `dd`), disable
    Secure Boot in firmware, and boot the stick. The first boot screen is
@@ -205,11 +205,11 @@ machine-id, and live-boot configs).
 | Area | What is included |
 | --- | --- |
 | Base | Debian 13 (trixie), amd64, `main contrib non-free non-free-firmware`, XFCE desktop, Firefox ESR, Kali-style QTerminal (Kali-Dark, Fira Code, two-line prompt) |
-| Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input, enforced at build time |
+| Kernel | Custom Linux 6.12.121-eagle (6.12.y series, Debian-derived config plus fragment); x86-64 baseline ISA for the kernel, decompressor and UEFI EFI stub, plus built-in USB/HID/PS/2/I2C input and common SATA/PATA/SCSI/NVMe/CD-ROM storage, enforced at build time. Full preemption (dynamically switchable), THP madvise, zstd-compressed modules, and debug/server overhead trimmed |
 | Installer | Guided text (whiptail) wizard that runs directly from the boot medium - no live desktop: language, keyboard, time zone, hostname/domain, and user account prompts first, backup confirmation, whole-disk erase ("Guided") or existing-partition ("Manual") mode, UEFI ESP handling, BIOS or UEFI GRUB, `ext4`/`btrfs`, installation summary before anything is written, reversible **Back** navigation on pre-destructive steps, and live-state cleanup |
 | Everyday tools | Root Terminal, PowerShell 7, Notepad/Mousepad, Firefox ESR, Thunar, Galculator and the Xfce utilities |
 | Security tools | 594-package pentest/forensics toolkit (144 core plus a 450-package extended set: 385 in 1.0 plus 65 added in 1.0.1, covering recon/DNS/IPv6, web, VoIP, wireless, passwords, exploitation, forensics, reverse engineering, hardware/embedded/NFC/mobile/SDR, anonymity, and host hardening). All are Debian trixie packages except `metasploit-framework`, which comes from a strictly pinned Kali source. 149 curated launchers sit under **Applications > Eagle Security** (including a new Hardware and Embedded submenu, Wireshark, Zenmap, Gufw and ClamTK as graphical front ends, plus a Metasploit terminal launcher); the remaining CLI tools run from any terminal. Optional security daemons, including USBGuard, ship installed but disabled at boot. PowerShell 7 comes from the same pinned source and uses Debian's ICU 76 |
-| Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts; usable at 2 GB, better at 4 GB |
+| Low RAM | zram compressed swap, a single `earlyoom` policy (systemd-oomd masked), TLP, small volatile journal, socket-activated CUPS, trimmed boot services and bounded stop timeouts, a minimal zstd live/installer initramfs without bundled GPU/network firmware, zstd-level-19 squashfs by default, and performance sysctl overrides that keep browser sandboxes and profiling tools usable; usable at 2 GB, better at 4 GB |
 | Hardware | Broad Xorg drivers, Wi-Fi/GPU firmware, WWAN modem tools, NVMe/SMART tools, extra filesystems |
 | Boot | One hybrid install-only ISO with the same plain text GRUB menu on BIOS and UEFI: on a fresh boot the menu is visible for 10 seconds with **Install Eagle OS** as the default (no live or safe-graphics entries); once an installation is detected, **Boot installed Eagle OS** is the default and starts automatically after a 2-second hidden delay (hold Esc to show the menu). Installer boots straight to the local text console (Plymouth off on the boot medium); the installed system boots automatically with a hidden 2-second text menu and keeps the branded Plymouth splash |
 | Identity | Branded os-release/motd, six wallpapers (default: cobalt "cobalt-halo"), Plymouth splash theme, `eagle-info` |
@@ -226,13 +226,13 @@ machine-id, and live-boot configs).
   account, autologin, and the live sudo rule) from the installed system.
 - AppArmor profiles are loaded and UFW is enabled with a default-deny
   incoming policy (`sudo ufw status verbose`, `sudo aa-status`).
-  Hardened sysctl defaults ship in the image.
+  Hardened sysctl defaults ship in the image, with performance overrides that keep browser sandboxes and profiling tools usable.
 - No SSH server is installed, so no remote-login service listens by
   default.
 - The custom kernel is unsigned: Secure Boot is not supported, so boot
   with Secure Boot disabled (or in Setup Mode/CSM as appropriate for
   your firmware) and keep it that way on the installed system. Downloads
-  are verified by SHA-256 checksum only (no release signing yet in v1.0.1).
+  are verified by SHA-256 checksum only (no release signing yet in v1.0.2).
 
 ## Documentation
 
@@ -240,8 +240,9 @@ machine-id, and live-boot configs).
   installation, first boot on the installed system, updates, recovery
 - [Troubleshooting](docs/TROUBLESHOOTING.md) - boot, graphics, VM mouse,
   Wi-Fi firmware, installer, checksum, and low-RAM problems
-- [Release notes](docs/RELEASE_NOTES_1.0.1.md) - 1.0.1 "Genesis"
-  highlights and known limitations (see also the historical
+- [Release notes](docs/RELEASE_NOTES_1.0.2.md) - 1.0.2 "Genesis"
+  performance and low-RAM highlights (see also the historical
+  [1.0.1 release notes](docs/RELEASE_NOTES_1.0.1.md) and
   [1.0 release notes](docs/RELEASE_NOTES.md))
 - [Security tools](docs/SECURITY_TOOLS.md) - toolkit contents and
   repository policy

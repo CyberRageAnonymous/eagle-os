@@ -8,7 +8,7 @@
 log() { printf '[0700-customization] %s\n' "$*"; }
 
 XFCE_XML_DIR=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
-mkdir -p "$XFCE_XML_DIR" /etc/xdg/xfce4/terminal /etc/gtk-3.0
+mkdir -p "$XFCE_XML_DIR" /etc/xdg/xfce4/terminal /etc/gtk-3.0 /etc/gtk-4.0
 
 # --- Terminal defaults for new users (mirrors the system terminalrc) --------
 SKEL_TERMINAL_DIR=/etc/skel/.config/xfce4/terminal
@@ -48,9 +48,30 @@ gtk-font-name=Noto Sans 10
 gtk-application-prefer-dark-theme=1
 gtk-cursor-theme-name=Adwaita
 gtk-cursor-theme-size=24
+gtk-enable-animations=0
 EOF
     chmod 0644 "$SKEL_GTK_DIR/settings.ini" 2>/dev/null || true
     log "wrote /etc/skel gtk settings"
+fi
+
+# --- GTK4 defaults for new users (mirrors /etc/gtk-4.0/settings.ini) ---------
+# GTK4 apps read settings.ini too; keeping it identical means animations stay
+# off and the theme matches across GTK3 and GTK4.
+SKEL_GTK4_DIR=/etc/skel/.config/gtk-4.0
+if [ -d /etc/skel ]; then
+    mkdir -p "$SKEL_GTK4_DIR"
+    cat > "$SKEL_GTK4_DIR/settings.ini" <<'EOF'
+[Settings]
+gtk-theme-name=Arc-Dark
+gtk-icon-theme-name=Papirus-Dark
+gtk-font-name=Noto Sans 10
+gtk-application-prefer-dark-theme=1
+gtk-cursor-theme-name=Adwaita
+gtk-cursor-theme-size=24
+gtk-enable-animations=0
+EOF
+    chmod 0644 "$SKEL_GTK4_DIR/settings.ini" 2>/dev/null || true
+    log "wrote /etc/skel gtk4 settings"
 fi
 
 # --- Qt applications follow the GTK theme --------------------------------
@@ -96,6 +117,9 @@ if [ -f /etc/xdg/xfce4/terminal/terminalrc ]; then
 fi
 if [ -f /etc/gtk-3.0/settings.ini ]; then
     chmod 0644 /etc/gtk-3.0/settings.ini 2>/dev/null || true
+fi
+if [ -f /etc/gtk-4.0/settings.ini ]; then
+    chmod 0644 /etc/gtk-4.0/settings.ini 2>/dev/null || true
 fi
 
 log "customization hook finished"

@@ -1,6 +1,6 @@
 # Security tools
 
-Eagle OS 1.0.1 ships a 594-entry penetration-testing and forensics toolkit on
+Eagle OS 1.0.2 ships a 594-entry penetration-testing and forensics toolkit on
 top of Debian 13 (trixie). The list is **144 core tools plus a 450-package
 extended toolkit** (385 entries from 1.0 plus 65 added in 1.0.1), covering
 major offensive, defensive, forensic, hardware and cryptography workflows

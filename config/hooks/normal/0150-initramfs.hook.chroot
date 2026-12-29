@@ -30,13 +30,33 @@ kernels=(/boot/vmlinuz-*)
 log "creating initramfs for: ${kernels[*]##*/}"
 update-initramfs -c -k all
 
+MAX_LIVE_INITRD_BYTES=$((64 * 1024 * 1024))
 for kernel in "${kernels[@]}"; do
     version="${kernel#/boot/vmlinuz-}"
-    if [ ! -s "/boot/initrd.img-${version}" ]; then
-        echo "0150-initramfs: /boot/initrd.img-${version} was not created" >&2
+    initrd="/boot/initrd.img-${version}"
+    if [ ! -s "$initrd" ]; then
+        echo "0150-initramfs: $initrd was not created" >&2
         exit 1
     fi
-    log "ready: /boot/initrd.img-${version} ($(du -h "/boot/initrd.img-${version}" | cut -f1))"
+    size_bytes=$(stat -c%s "$initrd")
+    if [ "$size_bytes" -gt "$MAX_LIVE_INITRD_BYTES" ]; then
+        echo "0150-initramfs: $initrd is ${size_bytes} bytes (limit ${MAX_LIVE_INITRD_BYTES}); minimal initramfs config did not take effect" >&2
+        exit 1
+    fi
+    if command -v lsinitramfs >/dev/null 2>&1; then
+        listing=$(lsinitramfs "$initrd" 2>/dev/null || true)
+        if [ -n "$listing" ]; then
+            fw_count=$(grep -cE '^usr/lib/firmware/' <<<"$listing" || true)
+            drm_count=$(grep -cE '^usr/lib/modules/.*/kernel/drivers/gpu/drm/.*\.ko(\.|$)' <<<"$listing" || true)
+            if [ "$fw_count" -ne 0 ] || [ "$drm_count" -ne 0 ]; then
+                echo "0150-initramfs: $initrd still contains GPU firmware/modules (firmware=$fw_count drm=$drm_count)" >&2
+                exit 1
+            fi
+        fi
+    else
+        log "warning: lsinitramfs not available; skipped initramfs content check"
+    fi
+    log "ready: $initrd ($(du -h "$initrd" | cut -f1))"
 done
 
 log "initramfs hook finished"

@@ -84,9 +84,17 @@ the build if any `CONFIG_*=y` symbol is missing from the final config.
 silently drops every `CONFIG_USB_*` line.) A third check covers the UEFI
 handoff and live-image plumbing - `EFI`, `EFI_STUB`, `EFIVAR_FS`,
 `FB_EFI`, `FRAMEBUFFER_CONSOLE`, `VT`, `SQUASHFS`, `SQUASHFS_XZ`,
-`OVERLAY_FS`, `BLK_DEV_LOOP` and `ISO9660_FS` - so a config that cannot
-boot under OVMF or mount its squashfs root fails at kernel-build time
-instead of at the UEFI smoke test.
+`SQUASHFS_ZSTD`, `OVERLAY_FS`, `BLK_DEV_LOOP` and `ISO9660_FS`, plus the
+common built-in storage drivers (`SATA_AHCI`, `ATA_PIIX`, `ATA_GENERIC`,
+`BLK_DEV_SD`, `BLK_DEV_SR`, `CDROM`, `NVME_CORE`, `BLK_DEV_NVME`) - so a
+config that cannot boot under OVMF or mount its squashfs root fails at
+kernel-build time instead of at the UEFI smoke test. A fourth check verifies
+the performance and size tuning survived `olddefconfig`: `PREEMPT`,
+`PREEMPT_DYNAMIC`, `TRANSPARENT_HUGEPAGE_MADVISE`, `KALLSYMS`,
+`MODULE_COMPRESS_ZSTD` and `NR_CPUS=64`, with `PREEMPT_VOLUNTARY`,
+`PREEMPT_NONE`, `TRANSPARENT_HUGEPAGE_ALWAYS`, `KALLSYMS_ALL`,
+`SLUB_DEBUG`, `MAXSMP`, `INIT_ON_ALLOC_DEFAULT_ON` and the xz/gzip module
+compressors disabled.
 
 The script also patches `scripts/package/mkdebian` so the image package
 declares `Provides: wireguard-modules (= 1.0.0)` (the kernel has
@@ -116,7 +124,7 @@ Environment variables:
 | `JOBS` | `nproc` | Parallel `make` jobs |
 | `OUT` | `<repo>/out/kernel` | Directory for `.deb` packages, config and manifest |
 | `WORK` | `<repo>/work-kernel` | Scratch directory for the tarball and source tree |
-| `KDEB_PKGVERSION` | `<VERSION_ID>-1` from branding (currently `1.0.1-1`) | Debian package version passed to `bindeb-pkg` |
+| `KDEB_PKGVERSION` | `<VERSION_ID>-1` from branding (currently `1.0.2-1`) | Debian package version passed to `bindeb-pkg` |
 
 Pin a version and control parallelism like this:
 
@@ -141,7 +149,7 @@ scripts, but the image ships four compiled Rust helpers built from
 | --- | --- |
 | `eagle-info` | system summary (`info` alias, `--boot-greeting`) |
 | `eagle-wallpaper-init` | seed the Xfce wallpaper keys once (`EAGLE_WALLPAPER` override) |
-| `eagle-xfdesktop` | seed wallpaper, then exec `xfdesktop` |
+| `eagle-xfdesktop` | seed wallpaper in-process, then exec `xfdesktop` |
 | `eagle-trust-launchers` | mark live-session desktop launchers trusted via `gio set` |
 
 Build and test them in a clean `debian:trixie` container (rustc/cargo 1.85,
@@ -186,20 +194,20 @@ mounted at `/build`, installs the live-build toolchain and `file`, runs
 `build.sh` stages the Rust helpers over the fallback scripts, copies all
 `packages*.list.chroot` files, stages the branding and the custom kernel image
 package, then runs `lb config` and `lb build`. The kernel package version must
-start with the branded `VERSION_ID` (currently `1.0.1-`), so a stale kernel
+start with the branded `VERSION_ID` (currently `1.0.2-`), so a stale kernel
 `.deb` cannot be mixed into a new image. This produces:
 
 ```
-out/eagle-os-1.0.1-amd64.hybrid.iso
-out/eagle-os-1.0.1-amd64.hybrid.iso.sha256
+out/eagle-os-1.0.2-amd64.hybrid.iso
+out/eagle-os-1.0.2-amd64.hybrid.iso.sha256
 ```
 
 The version string comes from `VERSION_ID` in `config/branding/os-release`
-(falling back to `1.0.1`), so the output name follows
-`eagle-os-<VERSION>-amd64.hybrid.iso`. Squashfs compression defaults to `xz`
-to keep the ISO small for weak connections; set `COMPRESSION=zstd` (and
-optionally `SQUASHFS_LEVEL=<n>`) to build a faster-compressing zstd image
-for local testing. To build directly on a Debian trixie host instead of
+(falling back to `1.0.2`), so the output name follows
+`eagle-os-<VERSION>-amd64.hybrid.iso`. Squashfs compression defaults to
+`zstd` at level 19, which decompresses faster at boot and install time while
+still keeping the ISO small for weak connections; set `COMPRESSION=xz` (and
+optionally `SQUASHFS_LEVEL=<n>`) to override the compressor or level. To build directly on a Debian trixie host instead of
 using Docker, install the live-build toolchain and `rustc`/`cargo`, then run
 `sudo make iso` (it runs `scripts/build-helpers.sh --native` before
 `build.sh`).
@@ -212,7 +220,10 @@ unexpected service/timer/socket is enabled (mail, proxy, flow, DNS, integrity
 and optional security daemons), if a stale unit alias or pruned XDG autostart
 entry is still present, if required networking/Bluetooth/CUPS/firewall/auditd/
 AppArmor units or Xfce/Eagle autostart entries are missing, if any helper is
-not the staged x86-64 ELF binary, or if `/usr/bin/gio` is missing.
+not the staged x86-64 ELF binary, if `/usr/bin/gio` is missing, if
+hardening-runtime's GRUB drop-in leaked into the image, or if the live
+`MODULES=list` initramfs config or the performance sysctl overrides are
+missing.
 
 ## Full local sequence
 

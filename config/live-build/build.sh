@@ -11,8 +11,8 @@
 #   KERNEL_DEBS  directory with kernel .debs (default: <repo>/out/kernel)
 #   HELPERS_DIR  directory with Rust helper binaries (default: <repo>/out/helpers)
 #   VERSION      image version string       (default: VERSION_ID from branding)
-#   COMPRESSION  squashfs compression xz|zstd (default: xz; xz keeps ISOs small)
-#   SQUASHFS_LEVEL  optional mksquashfs compression level
+#   COMPRESSION  squashfs compression xz|zstd (default: zstd; xz is a manual override)
+#   SQUASHFS_LEVEL  optional mksquashfs compression level (default: 19 for zstd)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -29,15 +29,18 @@ die()  { printf '\033[1;31m[iso:error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 BRAND_VERSION="$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
     "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)"
-VERSION="${VERSION:-${BRAND_VERSION:-1.0.1}}"
+VERSION="${VERSION:-${BRAND_VERSION:-1.0.2}}"
 IMAGE_NAME="eagle-os"
 DISTRIBUTION="trixie"
-SQUASHFS_COMPRESSION="${COMPRESSION:-xz}"
+SQUASHFS_COMPRESSION="${COMPRESSION:-zstd}"
 case "$SQUASHFS_COMPRESSION" in
     xz|zstd) ;;
     *) die "unsupported COMPRESSION '$SQUASHFS_COMPRESSION' (expected xz or zstd)" ;;
 esac
 SQUASHFS_LEVEL="${SQUASHFS_LEVEL:-}"
+if [ -z "$SQUASHFS_LEVEL" ] && [ "$SQUASHFS_COMPRESSION" = "zstd" ]; then
+    SQUASHFS_LEVEL=19
+fi
 if [ -n "$SQUASHFS_LEVEL" ] && ! [[ "$SQUASHFS_LEVEL" =~ ^[0-9]+$ ]]; then
     die "SQUASHFS_LEVEL must be a number"
 fi
@@ -426,7 +429,8 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         grep -oE 'squashfs-root/etc/xdg/autostart/[^[:space:]]+' | sort -u)"
     pruned_autostart=(blueman.desktop solaar.desktop print-applet.desktop
         opensnitch_ui.desktop usbauth-notifier.desktop kglobalacceld.desktop
-        org.gnome.SettingsDaemon.DiskUtilityNotify.desktop)
+        org.gnome.SettingsDaemon.DiskUtilityNotify.desktop
+        eagle-wallpaper.desktop)
     leaked_autostart=()
     for entry in "${pruned_autostart[@]}"; do
         if printf '%s\n' "$autostart_paths" |
@@ -435,12 +439,12 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         fi
     done
     if [ "${#leaked_autostart[@]}" -eq 0 ]; then
-        log "OK: optional tray applets are not auto-started"
+        log "OK: optional tray applets and the duplicate wallpaper entry are not auto-started"
     else
         printf '%s\n' "${leaked_autostart[@]}" >&2
         die "pruned XDG autostart entries are still present"
     fi
-    for entry in eagle-trust-launchers.desktop eagle-wallpaper.desktop \
+    for entry in eagle-trust-launchers.desktop \
         nm-applet.desktop lxpolkit.desktop light-locker.desktop \
         xfsettingsd.desktop xfce4-power-manager.desktop xfce4-notifyd.desktop; do
         if printf '%s\n' "$autostart_paths" |
@@ -497,6 +501,26 @@ if [ -f "$SQUASH" ] && command -v unsquashfs >/dev/null 2>&1; then
         log "OK: installed GRUB defaults to hidden text auto-boot"
     else
         die "installed /etc/default/grub is missing hidden text auto-boot settings"
+    fi
+    if unsquashfs -cat "$SQUASH" etc/default/grub.d/01_hardening.cfg >/dev/null 2>&1; then
+        die "hardening-runtime GRUB drop-in leaked into the image"
+    else
+        log "OK: hardening-runtime GRUB drop-in is absent"
+    fi
+    initramfs_conf="$(unsquashfs -cat "$SQUASH" etc/initramfs-tools/conf.d/99-eagle.conf 2>/dev/null || true)"
+    if grep -qx 'MODULES=list' <<<"$initramfs_conf" &&
+        grep -qx 'COMPRESS=zstd' <<<"$initramfs_conf"; then
+        log "OK: live image uses the minimal zstd list-mode initramfs configuration"
+    else
+        die "live initramfs configuration (MODULES=list, COMPRESS=zstd) is missing from the image"
+    fi
+    performance_sysctl="$(unsquashfs -cat "$SQUASH" etc/sysctl.d/99-eagle-performance.conf 2>/dev/null || true)"
+    if grep -qx 'user.max_user_namespaces=15000' <<<"$performance_sysctl" &&
+        grep -qx 'kernel.perf_event_paranoid=2' <<<"$performance_sysctl" &&
+        grep -qx 'net.core.bpf_jit_harden=0' <<<"$performance_sysctl"; then
+        log "OK: sysctl performance overrides are installed"
+    else
+        die "sysctl performance overrides are missing from the image"
     fi
     # The final image must default to the Kali-styled QTerminal.
     if unsquashfs -cat "$SQUASH" etc/xdg/qterminal.org/qterminal.ini 2>/dev/null |

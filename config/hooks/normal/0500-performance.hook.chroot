@@ -122,6 +122,18 @@ EOF
     log "wrote /etc/sysctl.d/90-eagle-lowram.conf fallback"
 fi
 
+# --- sysctl performance overrides (fallback) --------------------------------
+if [ ! -f /etc/sysctl.d/99-eagle-performance.conf ]; then
+    mkdir -p /etc/sysctl.d
+    cat > /etc/sysctl.d/99-eagle-performance.conf <<'EOF'
+# Eagle OS - performance overrides for settings installed by hardening-runtime.
+user.max_user_namespaces=15000
+kernel.perf_event_paranoid=2
+net.core.bpf_jit_harden=0
+EOF
+    log "wrote /etc/sysctl.d/99-eagle-performance.conf fallback"
+fi
+
 # --- journald kept small and volatile (fallback) ----------------------------
 if [ ! -f /etc/systemd/journald.conf.d/90-eagle.conf ]; then
     mkdir -p /etc/systemd/journald.conf.d
@@ -318,7 +330,8 @@ mask_if_present iodined.service
 for entry in blueman.desktop solaar.desktop print-applet.desktop \
              opensnitch_ui.desktop usbauth-notifier.desktop \
              kglobalacceld.desktop \
-             org.gnome.SettingsDaemon.DiskUtilityNotify.desktop; do
+             org.gnome.SettingsDaemon.DiskUtilityNotify.desktop \
+             eagle-wallpaper.desktop; do
     remove_autostart "$entry"
 done
 

@@ -1,6 +1,6 @@
-# Eagle OS 1.0.1 "Genesis" - usage guide
+# Eagle OS 1.0.2 "Genesis" - usage guide
 
-Eagle OS 1.0.1 "Genesis" is an install-only operating system based on
+Eagle OS 1.0.2 "Genesis" is an install-only operating system based on
 Debian 13 (trixie). It provides an XFCE desktop, a custom
 `6.12.121-eagle` kernel, a guided terminal installer, and a broad
 penetration-testing and forensics toolkit. It is intended for people who
@@ -73,8 +73,8 @@ owner approves with the **Publish approved build** workflow:
 
 - Workflow:
   https://github.com/CyberRageAnonymous/eagle-os/actions/workflows/build.yml
-- Artifact: `iso` (a zip containing `eagle-os-1.0.1-amd64.hybrid.iso` and
-  `eagle-os-1.0.1-amd64.hybrid.iso.sha256`); retained for 30 days.
+- Artifact: `iso` (a zip containing `eagle-os-1.0.2-amd64.hybrid.iso` and
+  `eagle-os-1.0.2-amd64.hybrid.iso.sha256`); retained for 30 days.
 
 Open the newest successful run on the Actions page, go to the Artifacts
 section, and download the `iso` artifact, or use the GitHub CLI:
@@ -91,21 +91,21 @@ Verify the ISO before writing it to USB.
 Linux/macOS:
 
 ```bash
-sha256sum -c eagle-os-1.0.1-amd64.hybrid.iso.sha256
+sha256sum -c eagle-os-1.0.2-amd64.hybrid.iso.sha256
 ```
 
-The command must print `OK` for `eagle-os-1.0.1-amd64.hybrid.iso`. If it
+The command must print `OK` for `eagle-os-1.0.2-amd64.hybrid.iso`. If it
 reports a missing or mismatching file, the download is incomplete or
 corrupted: download the artifact again.
 
 Windows (`cmd.exe`, after unzipping the artifact):
 
 ```bat
-certutil -hashfile eagle-os-1.0.1-amd64.hybrid.iso SHA256
+certutil -hashfile eagle-os-1.0.2-amd64.hybrid.iso SHA256
 ```
 
 Compare the printed hash with the value in
-`eagle-os-1.0.1-amd64.hybrid.iso.sha256`. They must match. If they
+`eagle-os-1.0.2-amd64.hybrid.iso.sha256`. They must match. If they
 do not, do not write the image; download the artifact again.
 
 ## Create the USB stick
@@ -117,7 +117,7 @@ first. You need a stick of 8 GB or larger; the ISO is well over 2 GiB.
 
 1. Install balenaEtcher from https://www.balena.io/etcher/
 2. Choose "Flash from file" and select
-   `eagle-os-1.0.1-amd64.hybrid.iso`.
+   `eagle-os-1.0.2-amd64.hybrid.iso`.
 3. Select your USB stick as the target. Double-check that it is not a
    hard disk.
 4. Flash the image and wait for verification to finish.
@@ -138,7 +138,7 @@ the whole device, such as `/dev/sdX`, never a partition such as
 
 ```bash
 lsblk
-sudo dd if=eagle-os-1.0.1-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=eagle-os-1.0.2-amd64.hybrid.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 Replace `/dev/sdX` with your USB device. **Warning:** `dd` destroys
@@ -154,7 +154,7 @@ where `N` is the disk number shown by `diskutil`):
 
 ```bash
 diskutil list
-sudo dd if=eagle-os-1.0.1-amd64.hybrid.iso of=/dev/rdiskN bs=4m
+sudo dd if=eagle-os-1.0.2-amd64.hybrid.iso of=/dev/rdiskN bs=4m
 diskutil eject /dev/rdiskN
 ```
 
@@ -488,9 +488,9 @@ RAID or Intel RST storage mode in firmware - see
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 - On a 2 GB machine the desktop is usable but not roomy: keep the number
-  of open applications small. Compressed swap (zram) and an
-  out-of-memory guard are configured by default, and 4 GB of RAM is
-  noticeably more comfortable.
+  of open applications small. Compressed swap (zram), an out-of-memory
+  guard, a trimmed live/installer initramfs and a zstd squashfs image are
+  configured by default, and 4 GB of RAM is noticeably more comfortable.
 
 ### Updates and security checks
 

@@ -21,7 +21,7 @@ OUT="${OUT:-$ROOT/out/kernel}"
 WORK="${WORK:-$ROOT/work-kernel}"
 BRAND_VERSION="$(sed -n 's/^VERSION_ID="\(.*\)"/\1/p' \
     "$ROOT/config/branding/os-release" 2>/dev/null | head -n1)"
-PKGVER="${KDEB_PKGVERSION:-${BRAND_VERSION:-1.0.1}-1}"
+PKGVER="${KDEB_PKGVERSION:-${BRAND_VERSION:-1.0.2}-1}"
 FRAGMENT="$ROOT/config/kernel/fragment.config"
 
 log()  { printf '\033[1;33m[kernel]\033[0m %s\n' "$*"; }
@@ -263,13 +263,47 @@ for sym in "${firmware_required[@]}"; do
         die "required UEFI/framebuffer symbol CONFIG_${sym}=y is missing from the final kernel config"
     fi
 done
-live_required=(SQUASHFS SQUASHFS_XZ OVERLAY_FS BLK_DEV_LOOP ISO9660_FS)
+live_required=(SQUASHFS SQUASHFS_XZ SQUASHFS_ZSTD OVERLAY_FS BLK_DEV_LOOP ISO9660_FS)
 for sym in "${live_required[@]}"; do
     if ! grep -q "^CONFIG_${sym}=y$" .config; then
         die "required live-image symbol CONFIG_${sym}=y is missing from the final kernel config"
     fi
 done
-log "OK: UEFI handoff, framebuffer console and live-image filesystems are built in"
+storage_required=(
+    SATA_AHCI ATA_PIIX ATA_GENERIC BLK_DEV_SD BLK_DEV_SR CDROM NVME_CORE BLK_DEV_NVME
+)
+for sym in "${storage_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required storage symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+log "OK: UEFI handoff, framebuffer console, live-image filesystems and storage drivers are built in"
+
+# Performance and size tuning must survive olddefconfig as well.  These
+# options are what keep the live initramfs small and the desktop responsive.
+performance_required=(
+    PREEMPT PREEMPT_DYNAMIC TRANSPARENT_HUGEPAGE TRANSPARENT_HUGEPAGE_MADVISE
+    KALLSYMS MODULE_COMPRESS MODULE_COMPRESS_ZSTD
+)
+for sym in "${performance_required[@]}"; do
+    if ! grep -q "^CONFIG_${sym}=y$" .config; then
+        die "required performance symbol CONFIG_${sym}=y is missing from the final kernel config"
+    fi
+done
+performance_disabled=(
+    PREEMPT_VOLUNTARY PREEMPT_NONE TRANSPARENT_HUGEPAGE_ALWAYS KALLSYMS_ALL
+    SLUB_DEBUG MAXSMP INIT_ON_ALLOC_DEFAULT_ON MODULE_COMPRESS_XZ
+    MODULE_COMPRESS_GZIP
+)
+for sym in "${performance_disabled[@]}"; do
+    if grep -q "^CONFIG_${sym}=y$" .config; then
+        die "performance symbol CONFIG_${sym}=y must stay disabled in the final kernel config"
+    fi
+done
+if ! grep -qx 'CONFIG_NR_CPUS=64' .config; then
+    die "CONFIG_NR_CPUS must stay 64 (MAXSMP is disabled)"
+fi
+log "OK: preemption, THP, module compression and size tuning are configured"
 
 # AppArmor and the hardening options must survive olddefconfig as well.
 security_required=(
