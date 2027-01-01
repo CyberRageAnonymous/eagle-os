@@ -11,8 +11,8 @@ logic in Rust. For historical notes, see
 [RELEASE_NOTES_1.0.1.md](RELEASE_NOTES_1.0.1.md) and
 [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-These notes describe Eagle OS 1.0.2. See **Verification status** below for
-the CI build and smoke-test result.
+These notes describe Eagle OS 1.0.2. The 1.0.2 ISO has been built and
+smoke-tested in CI; see **Verification status** below.
 
 ## Version and branding
 
@@ -52,8 +52,9 @@ the CI build and smoke-test result.
 ## Smaller, faster live initramfs
 
 The 1.0.1 initrd was 132,045,850 bytes (about 126 MiB) because it bundled the
-full DRM/GPU module set plus 201 MB of uncompressed GPU and network firmware
-(1,040 files). The live image now builds a minimal initramfs:
+full DRM/GPU module set (32 modules) plus 198 MiB (208 MB) of uncompressed GPU
+and network firmware across 1,040 files. The live image now builds a minimal
+initramfs:
 
 - `config/includes.chroot/etc/initramfs-tools/conf.d/99-eagle.conf` sets
   `MODULES=list` and `COMPRESS=zstd`.
@@ -141,16 +142,26 @@ neutralised:
 
 ## Website and publication status
 
-The website remains on the previously tested 1.0 (Genesis) build until the
-1.0.2 ISO completes build and smoke tests and is explicitly approved via the
-**Publish approved build** workflow (protected `release` environment). The
-ISO is distributed as a GitHub Actions `iso` artifact, not a GitHub Release;
-there is no release signing in 1.0.2, so verification is by SHA-256 checksum
-only.
+The website remains on the previously tested 1.0 (Genesis) build until
+publishing 1.0.2 is explicitly approved via the **Publish approved build**
+workflow (protected `release` environment). The ISO is distributed as a
+GitHub Actions `iso` artifact, not a GitHub Release; there is no release
+signing in 1.0.2, so verification is by SHA-256 checksum only.
 
 ## Verification status
 
-Pending CI build and smoke-test results for 1.0.2.
+Eagle OS 1.0.2 was built and tested by the `Build Eagle OS` workflow in run
+`52641173674` on commit `69cc773682a0811575d908ea31256d6badaa4cb3`:
+
+- `Lint`, the pinned `6.12.121-eagle` kernel build with its baseline-CPU QEMU
+  boot test, the ISO build, the QEMU BIOS smoke test and the QEMU UEFI (OVMF)
+  smoke test all passed.
+- ISO artifact `18202791256` (`iso.zip`) has size 3517983162 bytes; its
+  `eagle-os-1.0.2-amd64.hybrid.iso` is 3517982720 bytes with SHA-256
+  `72f091e92f18a1ba7d69fbd9f310329a9f54ec1595e0f0150640f066dcc58df6`.
+
+Publication of 1.0.2 and the website update still require explicit approval;
+until then the public website remains on the tested 1.0 build.
 
 Source: https://github.com/CyberRageAnonymous/eagle-os - see [BUILD.md](BUILD.md)
 and [ARCHITECTURE.md](ARCHITECTURE.md).
